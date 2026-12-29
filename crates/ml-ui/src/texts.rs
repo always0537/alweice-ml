@@ -14,6 +14,7 @@ pub const HIDE_LEFT_PANEL: &str = "隱藏縮圖面板";
 pub const SHOW_RIGHT_PANEL: &str = "顯示標註面板";
 pub const HIDE_RIGHT_PANEL: &str = "隱藏標註面板";
 pub const OPEN_FOLDER: &str = "開啟資料夾 (Ctrl+O)";
+pub const SWITCH_MODE: &str = "切換工作模式";
 
 pub const IMAGE_LIST: &str = "圖片列表";
 pub const NO_FOLDER_IN_LIST: &str = "尚未開啟資料夾";
@@ -22,6 +23,8 @@ pub const NO_IMAGES: &str = "資料夾內沒有圖片";
 
 pub const SCANNING: &str = "正在掃描資料夾...";
 pub const CANCEL: &str = "取消";
+pub const CONFIRM: &str = "確定";
+pub const CHOOSE_MODE: &str = "選擇工作模式";
 
 pub fn image_count(count: usize) -> String {
     format!("{count} 張")
@@ -42,6 +45,22 @@ pub fn folder_not_found(folder: &Path) -> String {
 
 pub fn folder_unreadable(folder: &Path) -> String {
     format!("無法讀取資料夾：{}", folder.display())
+}
+
+pub fn suggested(reason: &str) -> String {
+    format!("建議：{reason}")
+}
+
+pub fn not_usable(missing: &str) -> String {
+    format!("不能使用：{missing}")
+}
+
+pub fn lost_mode(reason: &str) -> String {
+    format!("上次的工作模式不能用了：{reason}")
+}
+
+pub fn labels_look_wrong(mode: &str) -> String {
+    format!("標註檔的格式跟「{mode}」不同，可能選錯工作模式")
 }
 
 pub fn unreadable(name: &str) -> String {

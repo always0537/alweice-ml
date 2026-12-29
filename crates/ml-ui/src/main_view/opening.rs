@@ -16,6 +16,7 @@ use ml_files::ScanEnd;
 use ml_session::{ModeId, Next, Prepared};
 
 use super::MainView;
+use super::mode_picker::Question;
 use super::notice::{self, FolderNotice};
 use crate::texts;
 
@@ -111,10 +112,24 @@ impl MainView {
             Outcome::NotFound => texts::folder_not_found(root),
             Outcome::Unreadable => texts::folder_unreadable(root),
             Outcome::Ready(prepared) => {
-                match prepared.next {
+                match &prepared.next {
                     Next::Empty => self.open(prepared, None, window, cx),
-                    Next::Ready(mode) => self.open(prepared, Some(mode), window, cx),
-                    Next::Ask { .. } => {}
+                    &Next::Ready(mode) => self.open(prepared, Some(mode), window, cx),
+                    Next::Ask {
+                        choices,
+                        suggested,
+                        lost,
+                    } => {
+                        let question = Question {
+                            choices: choices.clone(),
+                            selected: suggested,
+                            is_suggestion: true,
+                            lost: lost.clone(),
+                        };
+                        self.ask_for_mode(question, window, cx, move |this, mode, window, cx| {
+                            this.open(prepared, Some(mode), window, cx);
+                        });
+                    }
                 }
                 return;
             }
@@ -138,6 +153,7 @@ impl MainView {
         self.session.open(prepared, mode);
         notice::clear(window, cx);
         self.show_current(cx);
+        self.check_labels(window, cx);
     }
 
     pub(super) fn scan_screen(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {

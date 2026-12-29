@@ -1,6 +1,8 @@
 #[cfg(test)]
 mod tests;
 
+mod dialog;
+mod mode_picker;
 mod notice;
 mod opening;
 mod toolbar;

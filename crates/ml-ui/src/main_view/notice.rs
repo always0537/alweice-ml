@@ -6,6 +6,9 @@ use gpui_kit::{App, SharedString, TestSupportExt, Window, div};
 /// The folder cannot be opened.
 pub struct FolderNotice;
 
+/// The labels are in the format of another mode.
+pub struct LabelsNotice;
+
 /// Stays until the user closes it. Replaces an earlier notice of the same kind.
 pub fn show<Kind: 'static>(
     id: &'static str,
@@ -34,4 +37,5 @@ pub fn show<Kind: 'static>(
 
 pub fn clear(window: &mut Window, cx: &mut App) {
     window.remove_notification::<FolderNotice>(cx);
+    window.remove_notification::<LabelsNotice>(cx);
 }

@@ -2,6 +2,7 @@
 //! folder for the images and the state file.
 
 mod common;
+mod modes;
 mod opening;
 mod panels;
 mod reopening;

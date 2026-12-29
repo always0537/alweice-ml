@@ -48,6 +48,8 @@ impl MainView {
                     .small()
                     .ghost()
                     .label(mode.name().to_string())
+                    .tooltip(texts::SWITCH_MODE)
+                    .on_click(Self::on_free(cx, Self::choose_mode))
             }))
             .child(
                 tool("toolbar-right-panel", right_text)
