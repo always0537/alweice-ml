@@ -3,7 +3,7 @@
 use std::fs::{self, File, OpenOptions};
 use std::io::Read;
 use std::os::windows::fs::OpenOptionsExt;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use gpui_kit::TestAppContext;
 use zip::ZipArchive;
@@ -185,13 +185,18 @@ fn start_packing(screen: &mut Screen, zip: &Path) {
     wait_for_label(screen, "pack-progress", "打包中…");
 }
 
-/// The names of the files next to the folders of images.
-fn files_in(place: &Place) -> Vec<String> {
-    let mut names: Vec<_> = fs::read_dir(place.path(""))
+/// A folder of its own for the zip. The app saves its state next to the folders of
+/// images at any time, and that also makes a temporary file.
+fn zip_folder(place: &Place) -> PathBuf {
+    let folder = place.path("out");
+    fs::create_dir(&folder).unwrap();
+    folder
+}
+
+fn files_in(folder: &Path) -> Vec<String> {
+    let mut names: Vec<_> = fs::read_dir(folder)
         .unwrap()
-        .map(|entry| entry.unwrap())
-        .filter(|entry| entry.file_type().unwrap().is_file())
-        .map(|entry| entry.file_name().into_string().unwrap())
+        .map(|entry| entry.unwrap().file_name().into_string().unwrap())
         .collect();
     names.sort();
     names
@@ -227,7 +232,8 @@ fn the_user_can_go_on_while_packing(cx: &mut TestAppContext) {
 fn packing_can_be_cancelled(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = place.known_folder("a", 3);
-    let zip = place.path("b.zip");
+    let out = zip_folder(&place);
+    let zip = out.join("b.zip");
     let mut screen = Screen::start(&place, cx);
     screen.open(&folder);
 
@@ -235,14 +241,14 @@ fn packing_can_be_cancelled(cx: &mut TestAppContext) {
         if has_old_zip {
             fs::write(&zip, OLD_ZIP).unwrap();
         }
-        let files = files_in(&place);
+        let files = files_in(&out);
         start_packing(&mut screen, &zip);
         screen.click_without_waiting("pack-cancel");
         assert!(screen.is_disabled("pack-cancel"));
         screen.cx.run_until_parked();
         screen.assert_label("notice-pack", "已取消打包");
         assert!(screen.shows("toolbar-pack"));
-        assert_eq!(files_in(&place), files);
+        assert_eq!(files_in(&out), files);
         assert_eq!(
             fs::read(&zip).ok().as_deref(),
             has_old_zip.then_some(OLD_ZIP)
@@ -307,12 +313,12 @@ fn closing_can_cancel_the_packing(cx: &mut TestAppContext) {
     let folder = place.known_folder("a", 3);
     let mut screen = Screen::start(&place, cx);
     screen.open(&folder);
-    let files = files_in(&place);
+    let out = zip_folder(&place);
 
-    start_packing(&mut screen, &place.path("b.zip"));
+    start_packing(&mut screen, &out.join("b.zip"));
     cancel_and_close(&mut screen);
     assert!(screen.is_gone());
-    assert_eq!(files_in(&place), files);
+    assert!(files_in(&out).is_empty());
 }
 
 #[gpui_kit::test]
@@ -321,13 +327,13 @@ fn closing_can_cancel_before_the_packing(cx: &mut TestAppContext) {
     let folder = place.known_folder("a", 3);
     let mut screen = Screen::start(&place, cx);
     screen.open(&folder);
-    let files = files_in(&place);
+    let out = zip_folder(&place);
 
-    choose_zip(&mut screen, Some(&place.path("b.zip")));
+    choose_zip(&mut screen, Some(&out.join("b.zip")));
     wait_for_label(&mut screen, "pack-progress", "正在存檔…");
     cancel_and_close(&mut screen);
     assert!(screen.is_gone());
-    assert_eq!(files_in(&place), files);
+    assert!(files_in(&out).is_empty());
 }
 
 #[gpui_kit::test]
