@@ -85,7 +85,6 @@ impl MainView {
             confirm,
         };
         let focus = cx.focus_handle();
-        let selected_is_disabled = lines[*selected.read(cx)].disabled;
         let picker_focus = focus.clone();
 
         window.open_dialog(cx, move |dialog, _, cx| {
@@ -101,11 +100,9 @@ impl MainView {
             let dialog = dialog.title(texts::CHOOSE_MODE).child(body);
             buttons.add_to(dialog, can_confirm)
         });
-        // The dialog focuses its first control. That would be the button that
-        // cancels here, and Enter must not do that.
-        if selected_is_disabled {
-            focus.focus(window, cx);
-        }
+        // Otherwise the dialog focuses the button that cancels, and Enter would
+        // press it: the radio buttons cannot be focused in the first frame.
+        focus.focus(window, cx);
     }
 
     pub(super) fn choose_mode(&mut self, window: &mut Window, cx: &mut Context<Self>) {

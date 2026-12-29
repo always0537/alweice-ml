@@ -55,6 +55,24 @@ fn asks_for_the_mode(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn enter_accepts_the_suggested_mode_at_once(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let mut screen = Screen::start(&place, cx);
+
+    for (name, has_file, mode) in [("a", true, NEEDS_FILE), ("b", false, ALWAYS)] {
+        let folder = place.image_folder(name, 1);
+        if has_file {
+            fs::write(folder.join(MODE_FILE), "").unwrap();
+        }
+        screen.open(&folder);
+        // Nothing touches the dialog before this.
+        screen.press("enter");
+        assert!(!screen.shows("mode-picker"));
+        screen.assert_label("fake-panel", mode);
+    }
+}
+
+#[gpui_kit::test]
 fn uses_the_chosen_mode(cx: &mut TestAppContext) {
     let place = Place::new();
     let mut screen = Screen::start(&place, cx);
