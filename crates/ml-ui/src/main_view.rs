@@ -13,8 +13,9 @@ use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
-use gpui_kit::component::{ActiveTheme, Theme, ThemeMode, WindowExt};
+use gpui_kit::component::{ActiveTheme, Sizable, Theme, ThemeMode, WindowExt};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Context, Entity, FocusHandle, KeyBinding, Pixels, Subscription, TestSupportExt, Window,
@@ -120,6 +121,7 @@ impl MainView {
         });
         // Logging off does not close the window first, and nobody can be asked then.
         let quit = cx.on_app_quit(|this, _| {
+            this.save_place_outside();
             this.session.finish();
             async {}
         });
@@ -237,13 +239,29 @@ impl MainView {
             .when(has_image, |this| {
                 this.child(
                     // Otherwise a click on the button is also one on the canvas.
-                    div().absolute().top_2().right_2().occlude().child(
-                        tool("canvas-fit", texts::FIT)
-                            .icon(IconName::Maximize)
-                            .on_click(Self::on_free(cx, |this, _, cx| {
-                                this.canvas.update(cx, |canvas, cx| canvas.fit(cx));
-                            })),
-                    ),
+                    div()
+                        .absolute()
+                        .top_2()
+                        .right_2()
+                        .flex()
+                        .gap_1()
+                        .occlude()
+                        .when(self.session.is_trash(), |this| {
+                            this.child(
+                                Button::new("canvas-restore")
+                                    .small()
+                                    .icon(IconName::ArchiveRestore)
+                                    .label(texts::RESTORE_IMAGE)
+                                    .on_click(Self::on_free(cx, Self::restore_current)),
+                            )
+                        })
+                        .child(
+                            tool("canvas-fit", texts::FIT)
+                                .icon(IconName::Maximize)
+                                .on_click(Self::on_free(cx, |this, _, cx| {
+                                    this.canvas.update(cx, |canvas, cx| canvas.fit(cx));
+                                })),
+                        ),
                 )
             })
             .when_some(self.message(), |this, message| {

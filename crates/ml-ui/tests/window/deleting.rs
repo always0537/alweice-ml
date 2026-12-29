@@ -1,25 +1,13 @@
 //! Moving the current image to `.deleted`.
 
 use std::fs;
-use std::path::Path;
 
 use gpui_kit::test::TestEventExt;
 use gpui_kit::{MouseButton, TestAppContext};
 
-use crate::common::{MODE_FILE, Place, Screen, hold, own_label, text};
-
-/// Whether the image is in its folder, and whether it is in `.deleted`.
-fn places(folder: &Path, name: &str) -> (bool, bool) {
-    let deleted = folder.join(".deleted");
-    (folder.join(name).exists(), deleted.join(name).exists())
-}
-
-const STAYED: (bool, bool) = (true, false);
-const MOVED: (bool, bool) = (false, true);
-
-fn lines(text: &str) -> Option<Vec<String>> {
-    Some(text.lines().map(str::to_string).collect())
-}
+use crate::common::{
+    MODE_FILE, MOVED, Place, STAYED, Screen, hold, lines, own_label, places, text,
+};
 
 #[gpui_kit::test]
 fn delete_moves_the_image_and_shows_the_next(cx: &mut TestAppContext) {

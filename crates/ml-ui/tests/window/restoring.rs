@@ -4,11 +4,7 @@ use std::fs;
 
 use gpui_kit::TestAppContext;
 
-use crate::common::{Place, Screen, own_label, text};
-
-fn lines(text: &str) -> Option<Vec<String>> {
-    Some(text.lines().map(str::to_string).collect())
-}
+use crate::common::{Place, Screen, lines, own_label, text};
 
 #[gpui_kit::test]
 fn restoring_goes_back_step_by_step(cx: &mut TestAppContext) {

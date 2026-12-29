@@ -17,7 +17,9 @@ use gpui_kit::component::WindowExt;
 use gpui_kit::component::notification::NotificationType;
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, KeyDownEvent, SharedString, TestSupportExt, Window, div};
-use ml_files::{MoveProblem, Restored, delete_image, label_path, restore_image};
+use ml_files::{
+    ImageFile, MoveProblem, Restored, delete_image, folder_key, label_path, restore_image,
+};
 use ml_session::{DELETED_FOLDER, Saver};
 
 use super::MainView;
@@ -240,6 +242,53 @@ impl MainView {
         self.move_files((opened, index), None, restore, end, window, cx);
     }
 
+    /// Restores a deleted image that is shown.
+    pub(super) fn restore_current(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if !self.session.is_trash() {
+            return;
+        }
+        let (Some((opened, index)), Some(folder), Some(image)) =
+            (self.current(), self.session.folder(), self.current_file())
+        else {
+            return;
+        };
+        let (trash, image) = (folder.root.clone(), image.clone());
+        let restore = {
+            let file = image.path.clone();
+            move || restore_image(&trash, &file).map_err(Problem::Move)
+        };
+        let end = move |this: &mut Self,
+                        result: Result<Restored, Problem>,
+                        window: &mut Window,
+                        cx: &mut Context<Self>| {
+            match result {
+                Ok(restored) => {
+                    let file = folder_key(&image.path);
+                    this.deleted
+                        .retain(|deleted| folder_key(&deleted.file) != file);
+                    let image = moved_to(restored.image, image);
+                    if restored.kept_label {
+                        let text = texts::kept_label(&image.name);
+                        notice::show_move(NotificationType::Info, text, window, cx);
+                    }
+                    if let Some(outside) = &mut this.outside {
+                        outside.restored.push(image);
+                    }
+                    this.change_session(|session| session.remove(index), window, cx);
+                    false
+                }
+                Err(problem) => {
+                    this.reread(opened, index, window, cx);
+                    let text = problem.not_restored(this.root());
+                    notice::show_move(NotificationType::Error, text, window, cx);
+                    true
+                }
+            }
+        };
+        let work = self.working.as_ref().map(|working| working.work.clone());
+        self.move_files((opened, index), work, restore, end, window, cx);
+    }
+
     /// Runs `job` in the background and then `end`, which returns whether the image
     /// is listed after that. `image` is which time the folder was opened and the index.
     /// `work` has to stop editing it first; `None` when it is deleted already.
@@ -314,7 +363,13 @@ impl MainView {
 
     /// The files of this image are back, or never left. While they were on their way,
     /// a read may have found no file or half of one.
-    fn reread(&mut self, opened: u64, index: usize, window: &Window, cx: &mut Context<Self>) {
+    pub(super) fn reread(
+        &mut self,
+        opened: u64,
+        index: usize,
+        window: &Window,
+        cx: &mut Context<Self>,
+    ) {
         self.canvas
             .update(cx, |canvas, cx| canvas.forget(opened, index, cx));
         self.thumbnails
@@ -340,8 +395,24 @@ impl MainView {
         })
     }
 
+    /// The folder that the user opened.
     fn root(&self) -> Option<&Path> {
-        self.session.folder().map(|folder| folder.root.as_path())
+        match &self.outside {
+            Some(outside) => Some(&outside.root),
+            None => self.session.folder().map(|folder| folder.root.as_path()),
+        }
+    }
+}
+
+/// The name can be another one now: deleting may have added a number to it.
+fn moved_to(path: PathBuf, image: ImageFile) -> ImageFile {
+    let name = path
+        .file_name()
+        .map_or(image.name, |name| name.to_string_lossy().into_owned());
+    ImageFile {
+        path,
+        name,
+        bytes: image.bytes,
     }
 }
 

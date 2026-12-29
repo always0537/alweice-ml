@@ -44,6 +44,7 @@ pub const DISCARD_AND_CLOSE: &str = "放棄並關閉";
 pub const DELETE_IMAGE_BUTTON: &str = "刪除目前圖片 (Delete)";
 pub const DELETE_IMAGE: &str = "刪除目前圖片";
 pub const DELETE: &str = "刪除";
+pub const RESTORE_IMAGE: &str = "復原此圖片";
 pub const RESTORE_LAST: &str = "還原上一次刪除";
 pub const OPEN_TRASH: &str = "瀏覽 .deleted 資料夾";
 pub const LEAVE_TRASH: &str = "離開 .deleted 檢視";

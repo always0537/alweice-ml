@@ -35,6 +35,20 @@ pub fn text(file: impl AsRef<Path>) -> Option<String> {
     fs::read_to_string(file).ok()
 }
 
+/// The label that a fake mode reads from this text.
+pub fn lines(text: &str) -> Option<Lines> {
+    Some(text.lines().map(str::to_string).collect())
+}
+
+/// Whether the file is in the folder, and whether it is in `.deleted`.
+pub fn places(folder: &Path, name: &str) -> (bool, bool) {
+    let deleted = folder.join(".deleted");
+    (folder.join(name).exists(), deleted.join(name).exists())
+}
+
+pub const STAYED: (bool, bool) = (true, false);
+pub const MOVED: (bool, bool) = (false, true);
+
 pub fn bmp(width: u32, height: u32) -> Vec<u8> {
     let mut bytes = Cursor::new(Vec::new());
     RgbImage::from_pixel(width, height, Rgb([200, 100, 50]))

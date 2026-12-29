@@ -16,6 +16,9 @@ pub struct Outside {
     pub root: PathBuf,
     /// Goes on reading labels meanwhile, and keeps the steps to undo.
     working: Option<Working>,
+    /// The images that were restored, with the path they have now. The folder does not
+    /// know of them yet.
+    pub restored: Vec<ImageFile>,
 }
 
 impl MainView {
@@ -48,18 +51,53 @@ impl MainView {
         self.session.enter_trash(images);
         // Before the new work starts, because that drops the one that is there.
         let working = self.working.take();
-        self.outside = Some(Outside { root, working });
+        self.outside = Some(Outside {
+            root,
+            working,
+            restored: Vec::new(),
+        });
         self.start_work(window, cx);
         self.show_current(cx);
     }
 
-    pub(super) fn leave_trash(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+    /// For the user, who stays in this folder.
+    pub(super) fn close_trash(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let root = self.outside.as_ref().map(|outside| outside.root.clone());
+        let has_first_images = self.leave_trash(window, cx);
+        if let Some(root) = root.filter(|_| has_first_images) {
+            // The folder is on the screen again by now. The user can still cancel.
+            self.open_folder(root, window, cx);
+        }
+    }
+
+    /// Returns whether the folder had no images when it was opened and has some now,
+    /// so that it has to be opened again. Does nothing outside of the trash.
+    pub(super) fn leave_trash(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         let Some(outside) = self.outside.take() else {
-            return;
+            return false;
         };
-        self.session.leave_trash(Vec::new());
+        let back = self.session.leave_trash(outside.restored);
         self.use_work(outside.working, cx);
+        let Some(folder) = self.session.folder() else {
+            return false;
+        };
+        let (opened, images) = (folder.opened, folder.images.clone());
+        for index in back.returned {
+            self.reread(opened, index, window, cx);
+        }
+        if let Some(working) = self.working.as_ref().filter(|_| !back.added.is_empty()) {
+            let work = working.work.clone();
+            window.defer(cx, move |_, cx| work.added(images, cx));
+        }
         self.show_current(cx);
         self.show_in_work(window, cx);
+        back.reopen
+    }
+
+    /// The part of `leave_trash` that counts when the app quits.
+    pub(super) fn save_place_outside(&mut self) {
+        if let Some(outside) = self.outside.take() {
+            self.session.leave_trash(outside.restored);
+        }
     }
 }

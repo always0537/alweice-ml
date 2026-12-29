@@ -44,7 +44,8 @@ pub struct Log {
     keys: Arc<Mutex<Vec<String>>>,
     seen: Arc<Mutex<Vec<Vec<usize>>>>,
     takes_i: Arc<AtomicBool>,
-    desk: Arc<Mutex<Option<WeakEntity<Seat>>>>,
+    /// Of all works, also of those that are gone.
+    seats: Arc<Mutex<Vec<WeakEntity<Seat>>>>,
     main_view: Arc<Mutex<Option<WeakEntity<MainView>>>>,
 }
 
@@ -74,10 +75,10 @@ impl Log {
         self.seat().read(cx).labels(cx)
     }
 
-    /// The work that started last. Not there any more once that is dropped.
+    /// The work that started last of those that are still there.
     pub fn seat(&self) -> Entity<Seat> {
-        let seat = self.desk.lock().unwrap().clone().unwrap();
-        seat.upgrade().unwrap()
+        let seats = self.seats.lock().unwrap();
+        seats.iter().rev().find_map(WeakEntity::upgrade).unwrap()
     }
 
     pub fn watch(&self, main_view: &Entity<MainView>) {
@@ -197,7 +198,7 @@ impl ModeView for FakeMode {
             labels: labels.clone(),
             list_only: desk.list_only,
         });
-        *self.log.desk.lock().unwrap() = Some(seat.downgrade());
+        self.log.seats.lock().unwrap().push(seat.downgrade());
         let marks_changed = desk.marks_changed;
         cx.observe(&labels, move |_, cx| marks_changed(cx)).detach();
         let work = FakeWork {

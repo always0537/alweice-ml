@@ -32,6 +32,7 @@ fn every_icon_is_there() {
         IconName::FolderOpen,
         IconName::ImageMinus,
         IconName::RotateCcw,
+        IconName::ArchiveRestore,
     ] {
         let path = icon.path();
         assert!(Icons.load(&path).unwrap().is_some(), "{path}");

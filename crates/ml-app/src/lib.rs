@@ -19,6 +19,7 @@ use ml_ui::{MainView, ModeView};
 icon_assets!(
     MoreIcons,
     [
+        ArchiveRestore,
         BrushCleaning,
         Crosshair,
         Eraser,

@@ -167,7 +167,6 @@ impl MainView {
         cx: &mut Context<Self>,
     ) {
         self.session.open(prepared, mode);
-        self.outside = None;
         self.deleted.clear();
         notice::clear(window, cx);
         self.update_save_notice(window, cx);
@@ -224,7 +223,10 @@ async fn look_into(
         // The reason is in the language of the system.
         ScanEnd::Failed(_) => return Outcome::Unreadable,
     };
-    let prepare = view.update(cx, |this, _| {
+    let prepare = view.update_in(cx, |this, window, cx| {
+        // Saves the position with the restored images. It is read now when this is
+        // the same folder.
+        this.leave_trash(window, cx);
         this.session.prepare(root.to_path_buf(), images)
     });
     match prepare {

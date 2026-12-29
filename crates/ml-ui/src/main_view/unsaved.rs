@@ -56,6 +56,7 @@ impl MainView {
         if self.close_after_move() {
             return false;
         }
+        self.leave_trash(window, cx);
         self.session.finish();
         if self.failed_saves().is_none() {
             return true;

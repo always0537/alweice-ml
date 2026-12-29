@@ -141,7 +141,7 @@ impl MainView {
         self.session.folder()?;
         if self.outside.is_some() {
             let leave = trash_button(texts::LEAVE_TRASH, true)
-                .on_click(Self::on_free(cx, Self::leave_trash));
+                .on_click(Self::on_free(cx, Self::close_trash));
             return Some(div().child(leave));
         }
         if self.session.is_trash() {
