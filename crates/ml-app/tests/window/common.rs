@@ -113,6 +113,15 @@ impl<'a> Screen<'a> {
         self.click("mode-confirm");
     }
 
+    /// Drags the mouse from corner to corner.
+    pub fn draw_over_the_picture(&mut self) {
+        self.frame(|window, cx| {
+            let picture = window.find("canvas-picture").bounds();
+            window.drag(picture.origin, picture.bottom_right(), cx);
+        });
+        self.cx.run_until_parked();
+    }
+
     pub fn shows(&mut self, id: &'static str) -> bool {
         self.frame(|window, _| window.try_find(id).is_some())
     }

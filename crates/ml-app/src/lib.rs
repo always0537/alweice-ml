@@ -3,15 +3,38 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use gpui_kit::assets::{Assets, icon_assets};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Entity, Window};
+use gpui_kit::{App, AssetSource, Entity, Result, SharedString, Window};
 use ml_mode_attr::AttrMode;
 use ml_mode_box::BoxMode;
 use ml_mode_char::CharMode;
 use ml_ui::{MainView, ModeView};
+
+icon_assets!(MoreIcons, [Crosshair, Eraser]);
+
+/// The icons of the app. GPUI Kit only brings the ones of its own components, and
+/// the source with all of its icons would make the program much larger.
+pub struct Icons;
+
+impl AssetSource for Icons {
+    fn load(&self, path: &str) -> Result<Option<Cow<'static, [u8]>>> {
+        match MoreIcons.load(path)? {
+            Some(icon) => Ok(Some(icon)),
+            None => Assets.load(path),
+        }
+    }
+
+    fn list(&self, path: &str) -> Result<Vec<SharedString>> {
+        let mut icons = MoreIcons.list(path)?;
+        icons.extend(Assets.list(path)?);
+        Ok(icons)
+    }
+}
 
 /// The app suggests the first mode that fits a folder, so the one that fits
 /// every folder goes last.

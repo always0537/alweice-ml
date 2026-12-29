@@ -126,7 +126,7 @@ impl<D: Clone + PartialEq + Default + Send + 'static> LabelSet<D> {
     }
 
     pub fn can_edit(&self, index: usize) -> bool {
-        !self.read_only && matches!(self.get(index), Label::Ready(_))
+        self.editable(index).is_some()
     }
 
     /// Like `undo` and `redo`, returns whether the label changed. It is saved
@@ -144,6 +144,14 @@ impl<D: Clone + PartialEq + Default + Send + 'static> LabelSet<D> {
         self.change(index, History::redo)
     }
 
+    pub fn can_undo(&self, index: usize) -> bool {
+        self.editable(index).is_some_and(History::can_undo)
+    }
+
+    pub fn can_redo(&self, index: usize) -> bool {
+        self.editable(index).is_some_and(History::can_redo)
+    }
+
     /// Makes a `Foreign` label empty, so that it can be edited. The file stays
     /// as it is until the first edit; after that, its text is gone for good.
     pub fn start_over(&mut self, index: usize) {
@@ -152,6 +160,13 @@ impl<D: Clone + PartialEq + Default + Send + 'static> LabelSet<D> {
         }
         if let Some(state @ State::Foreign(_)) = self.states.get_mut(index) {
             *state = State::Ready(History::new(D::default()));
+        }
+    }
+
+    fn editable(&self, index: usize) -> Option<&History<D>> {
+        match self.states.get(index)? {
+            State::Ready(history) if !self.read_only => Some(history),
+            _ => None,
         }
     }
 

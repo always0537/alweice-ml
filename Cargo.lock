@@ -4396,6 +4396,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "ml-box-ui"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "image",
+ "ml-label",
+ "ml-session",
+ "ml-ui",
+ "tempfile",
+]
+
+[[package]]
 name = "ml-files"
 version = "0.1.0"
 dependencies = [
@@ -4432,6 +4444,7 @@ name = "ml-mode-box"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "ml-box-ui",
  "ml-label",
  "ml-session",
  "ml-ui",
@@ -4442,6 +4455,7 @@ name = "ml-mode-char"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "ml-box-ui",
  "ml-label",
  "ml-session",
  "ml-ui",

@@ -1,0 +1,194 @@
+//! What the tool, the keys and the toolbar share.
+
+use std::path::Path;
+
+use gpui_kit::prelude::*;
+use gpui_kit::{App, Context, Entity, WeakEntity};
+use ml_label::{BoxLabels, LabelBox, parse_class_names};
+use ml_session::{Label, LabelSet, Saver};
+use ml_ui::{Canvas, Labels, Place};
+
+use crate::edit::apply;
+use crate::gesture::{Action, Gesture, Picture, Wish};
+
+const CLASSES_FILE: &str = "class.name";
+
+/// Makes the edits of the current image and keeps what is seen of them up to
+/// date.
+#[derive(Clone)]
+pub struct Board {
+    /// The canvas owns the tool, and the tool has a board.
+    canvas: WeakEntity<Canvas>,
+    pub labels: Entity<Labels<BoxLabels>>,
+    pub state: Entity<State>,
+}
+
+/// Starts anew with each folder and each mode.
+pub struct State {
+    /// Of the current image.
+    pub index: usize,
+    pub gesture: Gesture,
+    /// The names of the classes. Empty until they are read.
+    names: Vec<String>,
+}
+
+impl State {
+    pub fn new(root: &Path, saver: Saver, cx: &mut Context<Self>) -> Self {
+        let file = root.join(CLASSES_FILE);
+        let reading = cx.background_spawn(async move { saver.read(&file) });
+        cx.spawn(async move |this, cx| {
+            // Without the file, or when it is unreadable, the tags show numbers.
+            if let Ok(Some(text)) = reading.await {
+                this.update(cx, |this, cx| {
+                    this.names = parse_class_names(&text);
+                    cx.notify();
+                })
+                .ok();
+            }
+        })
+        .detach();
+        Self {
+            index: 0,
+            gesture: Gesture::default(),
+            names: Vec::new(),
+        }
+    }
+}
+
+impl Board {
+    pub fn new(
+        canvas: &Entity<Canvas>,
+        labels: Entity<Labels<BoxLabels>>,
+        state: Entity<State>,
+    ) -> Self {
+        Self {
+            canvas: canvas.downgrade(),
+            labels,
+            state,
+        }
+    }
+
+    /// Whether the picture is ready. Nothing can be edited before.
+    pub fn has_picture(&self, cx: &App) -> bool {
+        self.image_size(cx).is_some()
+    }
+
+    /// Lets the gesture see the current image.
+    pub fn look<R>(
+        &self,
+        place: &Place,
+        cx: &App,
+        look: impl FnOnce(&Gesture, &Picture) -> R,
+    ) -> R {
+        let state = self.state.read(cx);
+        let picture = self.picture(state.index, &state.names, place, cx);
+        look(&state.gesture, &picture)
+    }
+
+    /// Lets the gesture hear of the mouse and does what it asks for.
+    pub fn hear(
+        &self,
+        place: &Place,
+        cx: &mut App,
+        hear: impl FnOnce(&mut Gesture, &Picture) -> Option<Wish>,
+    ) {
+        let wish = self.state.update(cx, |state, cx| {
+            cx.notify();
+            let picture = self.picture(state.index, &state.names, place, cx);
+            hear(&mut state.gesture, &picture)
+        });
+        if let Some(wish) = wish {
+            self.grant(wish, cx);
+        }
+    }
+
+    /// For what the gesture does without looking at the image.
+    pub fn tell<R>(&self, cx: &mut App, tell: impl FnOnce(&mut Gesture) -> R) -> R {
+        self.state.update(cx, |state, cx| {
+            cx.notify();
+            tell(&mut state.gesture)
+        })
+    }
+
+    /// Whether there was something to do, as far as that matters to others:
+    /// without a selection, the key that deletes is free for them.
+    pub fn act(&self, action: Action, cx: &mut App) -> bool {
+        let wish = self.state.update(cx, |state, cx| {
+            cx.notify();
+            let boxes = boxes(self.labels.read(cx).set(), state.index);
+            state.gesture.act(action, boxes)
+        });
+        let is_done = action != Action::Delete || wish.is_some();
+        if let Some(wish) = wish {
+            self.grant(wish, cx);
+        }
+        is_done
+    }
+
+    fn grant(&self, wish: Wish, cx: &mut App) {
+        let Some(image) = self.image_size(cx) else {
+            return;
+        };
+        let index = self.state.read(cx).index;
+        match wish {
+            Wish::Edit(edit) => {
+                let set = self.labels.read(cx).set();
+                let Label::Ready(before) = set.get(index) else {
+                    return;
+                };
+                let Some(new) = apply(&edit, before, image) else {
+                    return;
+                };
+                let count = new.boxes.len();
+                if self.change(cx, |set| set.edit(index, new)) {
+                    self.tell(cx, |gesture| gesture.edited(&edit, count));
+                }
+            }
+            Wish::Undo => {
+                if self.change(cx, |set| set.undo(index)) {
+                    self.tell(cx, Gesture::restored);
+                }
+            }
+            Wish::Redo => {
+                if self.change(cx, |set| set.redo(index)) {
+                    self.tell(cx, Gesture::restored);
+                }
+            }
+            // There is no window to choose a class in yet.
+            Wish::ChooseBoxClass { .. } | Wish::ChooseDrawingClass { .. } => {}
+        }
+    }
+
+    /// The set itself refuses to change labels that cannot be edited.
+    fn change(&self, cx: &mut App, change: impl FnOnce(&mut LabelSet<BoxLabels>) -> bool) -> bool {
+        self.labels
+            .update(cx, |labels, cx| labels.change(cx, change))
+    }
+
+    fn picture<'a>(
+        &self,
+        index: usize,
+        names: &'a [String],
+        place: &'a Place,
+        cx: &'a App,
+    ) -> Picture<'a> {
+        let set = self.labels.read(cx).set();
+        Picture {
+            place,
+            boxes: boxes(set, index),
+            names,
+            can_edit: set.can_edit(index),
+        }
+    }
+
+    fn image_size(&self, cx: &App) -> Option<(u32, u32)> {
+        self.canvas.upgrade()?.read(cx).image_size()
+    }
+}
+
+fn boxes(set: &LabelSet<BoxLabels>, index: usize) -> &[LabelBox] {
+    match set.get(index) {
+        Label::Ready(labels) => &labels.boxes,
+        _ => &[],
+    }
+}

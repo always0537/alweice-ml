@@ -1,0 +1,360 @@
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+use std::time::SystemTime;
+
+use gpui_kit::base::Root;
+use gpui_kit::prelude::*;
+use gpui_kit::test::{TestEventExt, TestWindowExt};
+use gpui_kit::{
+    AnyWindowHandle, App, ElementId, InputEvent, MouseButton, MouseDownEvent, Pixels, Point,
+    ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, Window, point, px, size,
+};
+use image::{Rgb, RgbImage};
+use ml_box_ui::BoxWork;
+use ml_label::{BoxLabels, LabelBox};
+use ml_session::{Fit, Mode, ModeId, Saver};
+use ml_ui::view::{self, View};
+use ml_ui::{Desk, MainView, ModeView, Work};
+use tempfile::TempDir;
+
+/// The size of the images, unless a test needs another one.
+pub const IMAGE: (u32, u32) = (100, 80);
+
+/// A temporary folder with room for a state file and folders of images.
+pub struct Place {
+    folder: TempDir,
+}
+
+impl Place {
+    pub fn new() -> Self {
+        Self {
+            folder: TempDir::new().unwrap(),
+        }
+    }
+
+    pub fn path(&self, name: &str) -> PathBuf {
+        self.folder.path().join(name)
+    }
+
+    /// A folder with images of 100 × 80, named `0.bmp`, `1.bmp` and so on, and
+    /// the given files.
+    pub fn image_folder(&self, name: &str, count: usize, files: &[(&str, &str)]) -> PathBuf {
+        self.folder_of(IMAGE, name, count, files)
+    }
+
+    pub fn folder_of(
+        &self,
+        (width, height): (u32, u32),
+        name: &str,
+        count: usize,
+        files: &[(&str, &str)],
+    ) -> PathBuf {
+        let root = self.path(name);
+        fs::create_dir(&root).unwrap();
+        for index in 0..count {
+            RgbImage::from_pixel(width, height, Rgb([200, 100, 50]))
+                .save(root.join(format!("{index}.bmp")))
+                .unwrap();
+        }
+        for (file, text) in files {
+            fs::write(root.join(file), text).unwrap();
+        }
+        root
+    }
+}
+
+/// The content and the time of the last change of each label file.
+pub fn label_files(folder: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
+    fs::read_dir(folder)
+        .unwrap()
+        .map(|entry| entry.unwrap().path())
+        .filter(|path| path.extension().is_some_and(|extension| extension == "txt"))
+        .map(|path| {
+            let modified = fs::metadata(&path).unwrap().modified().unwrap();
+            (path.clone(), (fs::read(path).unwrap(), modified))
+        })
+        .collect()
+}
+
+/// The text of a label file with boxes at these edges, in image pixels.
+pub fn text(boxes: &[(u32, [f64; 4])]) -> String {
+    let boxes = boxes
+        .iter()
+        .map(|(class, [left, top, right, bottom])| {
+            LabelBox::from_pixels(*class, *left, *top, *right, *bottom, IMAGE).unwrap()
+        })
+        .collect();
+    let labels = BoxLabels {
+        boxes,
+        kept: vec![],
+    };
+    labels.to_text().unwrap()
+}
+
+/// Nothing but the work of this crate.
+struct TestMode {
+    saver: Arc<Mutex<Option<Saver>>>,
+}
+
+impl Mode for TestMode {
+    fn id(&self) -> ModeId {
+        "test"
+    }
+
+    fn name(&self) -> &str {
+        "Test"
+    }
+
+    fn description(&self) -> &str {
+        "a mode for tests"
+    }
+
+    fn fit(&self, _: &dyn Fn(&str) -> Option<String>) -> Fit {
+        Fit::Fits("fits every folder".to_string())
+    }
+
+    fn label_fits(&self, _: &str) -> bool {
+        true
+    }
+}
+
+impl ModeView for TestMode {
+    fn start(&self, desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work> {
+        *self.saver.lock().unwrap() = Some(desk.saver.clone());
+        BoxWork::start(desk, window, cx)
+    }
+}
+
+pub struct Screen<'a> {
+    pub cx: &'a mut TestAppContext,
+    window: AnyWindowHandle,
+    folder: PathBuf,
+    saver: Arc<Mutex<Option<Saver>>>,
+    /// The size of the images.
+    image: (u32, u32),
+    /// Where the picture is on the canvas.
+    view: View,
+}
+
+impl<'a> Screen<'a> {
+    /// Opens the folder at its first image.
+    pub fn open(place: &Place, folder: &Path, cx: &'a mut TestAppContext) -> Self {
+        Self::open_with(IMAGE, (1200.0, 800.0), place, folder, cx)
+    }
+
+    pub fn open_with(
+        image: (u32, u32),
+        window: (f32, f32),
+        place: &Place,
+        folder: &Path,
+        cx: &'a mut TestAppContext,
+    ) -> Self {
+        // The thread that saves is not one of the test.
+        cx.executor().allow_parking();
+        cx.update(gpui_kit::init);
+        cx.update(|cx| cx.set_reduce_motion(true));
+        let state_file = place.path("state.json");
+        let saver = Arc::new(Mutex::new(None));
+        let mode = Arc::new(TestMode {
+            saver: saver.clone(),
+        });
+        let window = cx.open_window(size(px(window.0), px(window.1)), |window, cx| {
+            let view = cx.new(|cx| MainView::new(vec![mode], state_file, window, cx));
+            Root::new(view, window, cx)
+        });
+        cx.run_until_parked();
+        let mut screen = Self {
+            cx,
+            window: window.into(),
+            folder: folder.to_path_buf(),
+            saver,
+            image,
+            view: View {
+                scale: 1.0,
+                origin: view::Point { x: 0.0, y: 0.0 },
+            },
+        };
+        screen.open_folder(folder);
+        screen.click("mode-confirm");
+        screen.view = screen.fitted();
+        screen
+    }
+
+    pub fn open_folder(&mut self, folder: &Path) {
+        self.click("toolbar-open");
+        let folder = folder.to_path_buf();
+        self.cx
+            .simulate_path_prompt_response(|_| Some(vec![folder]));
+        self.cx.run_until_parked();
+    }
+
+    pub fn frame<T>(&mut self, act: impl FnOnce(&mut Window, &mut App) -> T) -> T {
+        self.cx
+            .update_window(self.window, |_, window, cx| {
+                window.render_frame(cx);
+                act(window, cx)
+            })
+            .unwrap()
+    }
+
+    /// How the canvas shows a picture at first.
+    fn fitted(&mut self) -> View {
+        let canvas = self.frame(|window, _| window.find("canvas").bounds().size);
+        let (width, height) = self.image;
+        View::fit(
+            view::Point {
+                x: canvas.width.into(),
+                y: canvas.height.into(),
+            },
+            view::Point {
+                x: width.into(),
+                y: height.into(),
+            },
+        )
+    }
+
+    /// The window position of a point of the image.
+    fn at(&mut self, x: f64, y: f64) -> Point<Pixels> {
+        let at = self.view.to_canvas(view::Point { x, y });
+        let canvas = self.frame(|window, _| window.find("canvas").bounds().origin);
+        canvas + point(px(at.x as f32), px(at.y as f32))
+    }
+
+    /// One step of the wheel over a point of the image.
+    pub fn zoom_in(&mut self, x: f64, y: f64) {
+        let position = self.at(x, y);
+        self.frame(|window, cx| {
+            let event = ScrollEvent {
+                position,
+                delta: ScrollDelta::Lines(point(0.0, 1.0)),
+                ..Default::default()
+            };
+            window.dispatch_event(event.to_platform_input(), cx);
+        });
+        let at = self.view.to_canvas(view::Point { x, y });
+        self.view = self.view.zoom_in(at);
+    }
+
+    pub fn move_to(&mut self, x: f64, y: f64) {
+        let at = self.at(x, y);
+        self.frame(|window, cx| window.pointer_move(at, None, cx));
+    }
+
+    pub fn down(&mut self, x: f64, y: f64) {
+        self.move_to(x, y);
+        let at = self.at(x, y);
+        self.frame(|window, cx| window.pointer_down(at, MouseButton::Left, cx));
+    }
+
+    /// With the left button down.
+    pub fn drag_to(&mut self, x: f64, y: f64) {
+        let at = self.at(x, y);
+        self.frame(|window, cx| window.pointer_move(at, Some(MouseButton::Left), cx));
+    }
+
+    pub fn up(&mut self, x: f64, y: f64) {
+        let at = self.at(x, y);
+        self.frame(|window, cx| window.pointer_up(at, MouseButton::Left, cx));
+        self.cx.run_until_parked();
+    }
+
+    pub fn click_at(&mut self, x: f64, y: f64) {
+        self.down(x, y);
+        self.up(x, y);
+    }
+
+    pub fn right_click_at(&mut self, x: f64, y: f64) {
+        self.move_to(x, y);
+        let at = self.at(x, y);
+        self.frame(|window, cx| {
+            window.pointer_down(at, MouseButton::Right, cx);
+            window.pointer_up(at, MouseButton::Right, cx);
+        });
+        self.cx.run_until_parked();
+    }
+
+    pub fn drag(&mut self, from: (f64, f64), to: (f64, f64)) {
+        self.down(from.0, from.1);
+        self.drag_to((from.0 + to.0) / 2.0, (from.1 + to.1) / 2.0);
+        self.drag_to(to.0, to.1);
+        self.up(to.0, to.1);
+    }
+
+    /// The mouse moves this many canvas pixels to the right before the release.
+    pub fn shaky_click_at(&mut self, x: f64, y: f64, shake: f32) {
+        self.shaky_press(x, y, shake, 1);
+    }
+
+    /// Only the second click is shaky.
+    pub fn shaky_double_click_at(&mut self, x: f64, y: f64, shake: f32) {
+        self.click_at(x, y);
+        self.shaky_press(x, y, shake, 2);
+    }
+
+    fn shaky_press(&mut self, x: f64, y: f64, shake: f32, click_count: usize) {
+        let at = self.at(x, y);
+        let shaken = at + point(px(shake), px(0.0));
+        self.frame(|window, cx| {
+            window.pointer_move(at, None, cx);
+            let event = MouseDownEvent {
+                button: MouseButton::Left,
+                position: at,
+                click_count,
+                ..Default::default()
+            };
+            window.dispatch_event(event.to_platform_input(), cx);
+            window.pointer_move(shaken, Some(MouseButton::Left), cx);
+            window.pointer_up(shaken, MouseButton::Left, cx);
+        });
+        self.cx.run_until_parked();
+    }
+
+    /// Whether the picture is shown as it was at first.
+    pub fn is_fitted(&mut self) -> bool {
+        let origin = self.fitted().origin;
+        let actual = self.frame(|window, _| {
+            let picture = window.find("canvas-picture").bounds().origin;
+            picture - window.find("canvas").bounds().origin
+        });
+        // Layout rounds to whole pixels.
+        (f64::from(actual.x) - origin.x).abs() <= 1.0
+            && (f64::from(actual.y) - origin.y).abs() <= 1.0
+    }
+
+    pub fn press(&mut self, key: &str) {
+        self.frame(|window, cx| window.press(key, cx));
+        self.cx.run_until_parked();
+    }
+
+    pub fn click(&mut self, id: &'static str) {
+        self.frame(|window, cx| window.click(id, cx));
+        self.cx.run_until_parked();
+    }
+
+    pub fn shows(&mut self, id: impl Into<ElementId>) -> bool {
+        self.frame(|window, _| window.try_find(id).is_some())
+    }
+
+    #[track_caller]
+    pub fn assert_label(&mut self, id: impl Into<ElementId>, expected: &str) {
+        let label = self.frame(|window, _| Some(window.try_find(id)?.label()?.to_string()));
+        assert_eq!(label.as_deref(), Some(expected));
+    }
+
+    /// What was saved last for an image, even when it is not on the disk yet.
+    #[track_caller]
+    pub fn assert_saved(&self, file: &str, expected: Option<&str>) {
+        let saver = self.saver.lock().unwrap().clone().unwrap();
+        let text = saver.read(&self.folder.join(file)).unwrap();
+        assert_eq!(text.as_deref(), expected, "{file}");
+    }
+
+    /// The way the user closes it. Everything is written after that.
+    pub fn close(self) {
+        let mut window = VisualTestContext::from_window(self.window, self.cx);
+        assert!(window.simulate_close(), "the window refused to close");
+    }
+}

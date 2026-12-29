@@ -48,18 +48,35 @@ fn uses_another_mode_than_the_suggested_one(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn every_right_panel_says_that_labeling_is_not_ready(cx: &mut TestAppContext) {
+fn every_right_panel_says_what_is_not_ready(cx: &mut TestAppContext) {
     let place = Place::new();
     let mut screen = Screen::start(&place, cx);
 
-    for (name, mode, panel) in [
-        ("a", "mode-attr", "attr-panel"),
-        ("b", "mode-char", "char-panel"),
-        ("c", "mode-box", "box-panel"),
+    for (name, mode, panel, text) in [
+        ("a", "mode-attr", "attr-panel", "這個模式的標記功能還沒完成"),
+        ("b", "mode-char", "labels-panel", "標註列表還沒完成"),
+        ("c", "mode-box", "labels-panel", "標註列表還沒完成"),
     ] {
         let folder = place.image_folder(name, &[PLATES, CHARACTERS]);
         screen.open_in(&folder, mode);
-        screen.assert_label(panel, "這個模式的標記功能還沒完成");
+        screen.assert_label(panel, text);
+    }
+}
+
+#[gpui_kit::test]
+fn both_box_modes_draw_boxes(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let mut screen = Screen::start(&place, cx);
+    let folders = [("a", "mode-char"), ("b", "mode-box")].map(|(name, mode)| {
+        let folder = place.image_folder(name, &[CHARACTERS]);
+        screen.open_in(&folder, mode);
+        screen.draw_over_the_picture();
+        folder
+    });
+    screen.close();
+    for folder in folders {
+        let label = fs::read_to_string(folder.join("0.txt")).unwrap();
+        assert_eq!(label, "0 0.5 0.5 1 1");
     }
 }
 
