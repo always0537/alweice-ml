@@ -81,6 +81,26 @@ fn both_box_modes_draw_boxes(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn only_the_character_mode_types_classes(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let mut screen = Screen::start(&place, cx);
+    let cases = [("a", "mode-char", true, "1"), ("b", "mode-box", false, "0")];
+    let folders = cases.map(|(name, mode, has_characters, class)| {
+        let folder = place.image_folder(name, &[CHARACTERS]);
+        screen.open_in(&folder, mode);
+        assert_eq!(screen.shows("labels-characters"), has_characters, "{mode}");
+        screen.press("a");
+        screen.draw_over_the_picture();
+        (folder, class)
+    });
+    screen.close();
+    for (folder, class) in folders {
+        let label = fs::read_to_string(folder.join("0.txt")).unwrap();
+        assert_eq!(label, format!("{class} 0.5 0.5 1 1"));
+    }
+}
+
+#[gpui_kit::test]
 fn asks_again_when_the_plates_are_gone(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = place.image_folder("a", &[PLATES]);

@@ -7,7 +7,7 @@ use gpui_kit::{Context, Entity, Pixels, Window, div, px};
 use crate::board::{Board, Target};
 use crate::classes::Reading;
 use crate::colors::class_color;
-use crate::gesture::{Action, Visibility};
+use crate::gesture::{Action, CharacterKeys, Visibility};
 use crate::paint::dot;
 use crate::picker::Picker;
 use crate::{settings_dialog, texts};
@@ -101,6 +101,11 @@ impl Render for Toolbar {
             Visibility::WithoutTags => (IconName::Eye, texts::ONLY_BOXES),
             Visibility::Hidden => (IconName::EyeOff, texts::ALL_HIDDEN),
         };
+        let characters = match gesture.character_keys() {
+            CharacterKeys::None => None,
+            CharacterKeys::On => Some((texts::CHARACTERS_ON, true)),
+            CharacterKeys::Paused => Some((texts::CHARACTERS_PAUSED, false)),
+        };
         let toggle = |button: Button, is_on| button.selected(is_on).toggled(is_on);
         div()
             .flex()
@@ -136,6 +141,13 @@ impl Render for Toolbar {
                 ),
                 gesture.is_erasing(),
             ))
+            .children(characters.map(|(text, is_on)| {
+                let action = Action::ToggleCharacters;
+                toggle(
+                    self.button("labels-characters", IconName::Type, text, action),
+                    is_on,
+                )
+            }))
             .child(self.settings_button(cx))
             .child(self.class_button(cx))
             .child(self.picker.clone())
