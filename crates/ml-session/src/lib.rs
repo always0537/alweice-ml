@@ -3,6 +3,7 @@
 
 mod mode;
 mod session;
+mod writer;
 
 pub use mode::{Fit, Mode, ModeId};
 pub use session::{Choice, Folder, Job, Next, Prepared, Session};
