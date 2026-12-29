@@ -4,7 +4,7 @@ use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, FontWeight, ObjectFit, Pixels, SharedString, TestSupportExt, canvas, div, px,
-    relative, size, white,
+    relative, size,
 };
 
 use crate::mode_view::{Badge, MarkBox};
@@ -79,7 +79,7 @@ pub fn badge(index: usize, badge: Badge, cx: &App) -> Option<AnyElement> {
                     .px_1()
                     .rounded_sm()
                     .bg(theme.primary)
-                    .text_color(white())
+                    .text_color(theme.primary_foreground)
                     .text_xs()
                     .font_weight(FontWeight::BOLD)
                     .child(count)
