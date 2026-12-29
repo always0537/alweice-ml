@@ -4531,6 +4531,7 @@ dependencies = [
  "ml-label",
  "ml-session",
  "ml-ui",
+ "svgtypes",
 ]
 
 [[package]]

@@ -1,5 +1,10 @@
 //! The mode that picks attributes for a whole image.
 
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the panel that draws the colors comes next")
+)]
+mod color;
 #[cfg(test)]
 mod tests;
 

@@ -10,3 +10,4 @@ gpui-kit.workspace = true
 ml-label = { path = "../ml-label" }
 ml-session = { path = "../ml-session" }
 ml-ui = { path = "../ml-ui" }
+svgtypes.workspace = true
