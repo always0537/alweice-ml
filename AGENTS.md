@@ -21,6 +21,7 @@ Alweice-ML is a Windows desktop app for labeling images, written in Rust with GP
 | `installer/` | The Inno Setup script of the installer, its test, and `test-app/`, a small program that stands in for the app in that test |
 | `.github/workflows/ci.yml` | Runs the same checks on pull requests and `main` |
 | `.github/workflows/installer.yml` | Builds the installer and runs `installer/test.ps1` on pull requests that can change it |
+| `.github/release-notes.md` | The text on the download page of every version, in English and Chinese |
 | `REVIEW_RULE.md` | What a review checks in this repo |
 
 Add a row when you add a crate.
@@ -73,6 +74,6 @@ The build uses the file as it is, so you can also replace it with your own icon.
 3. Put a test at the lowest level that can see the behavior: `tests.rs` next to the module for unit tests, `crates/<crate>/tests/` for tests that need a temporary folder or a UI without a window. Do not write speed tests.
 4. Tests generate the images they need; do not commit image files. Tests never touch the real `%APPDATA%\Alweice-ML`.
 5. This repo is public. Keep out any company's name, logo, data, e-mail addresses or internal paths.
-6. Write docs, comments and commit messages in English, and on-screen text in Traditional Chinese. Commit titles are imperative and at most 72 characters.
+6. Write docs, comments and commit messages in English, and on-screen text in Traditional Chinese. The one exception is `.github/release-notes.md`, which also has a part in Chinese for the people who install the app. Commit titles are imperative and at most 72 characters.
 7. Do not set `panic = "abort"` in any profile. Image decoding relies on catching panics.
 8. The mode ids `box`, `char` and `attr` may only appear as strings in `ml-mode-*`, `ml-app` and tests. `cargo xtask check-modes` checks this.
