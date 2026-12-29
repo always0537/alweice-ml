@@ -164,3 +164,44 @@ fn positions_and_states_never_fail() {
     }
     assert!(queue.failures().is_empty());
 }
+
+#[test]
+fn class_settings_and_position_wait_side_by_side() {
+    let class_settings = |name: &str| Write::ClassSettings {
+        key: "a".to_string(),
+        root: PathBuf::from("a"),
+        settings: ClassSettings {
+            disabled: vec![name.to_string()],
+            ..Default::default()
+        },
+    };
+    let mut queue = Queue::default();
+    for write in [
+        position("a", 1),
+        class_settings("car"),
+        position("a", 2),
+        class_settings("bus"),
+    ] {
+        queue.push(write);
+    }
+    assert_eq!(queue.waiting, [position("a", 2), class_settings("bus")]);
+}
+
+#[test]
+fn retry_uses_the_newest_text() {
+    let mut queue = Queue::default();
+    for write in [text("a", Some("1")), text("b", Some("1"))] {
+        queue.push(write);
+    }
+    while queue.start_next().is_some() {
+        queue.end_current(false);
+    }
+    queue.push(text("b", Some("2")));
+    queue.retry();
+    assert_eq!(queue.waiting, [text("b", Some("2")), text("a", Some("1"))]);
+
+    // One that is being written may be about to fail, so it is tried again.
+    queue.start_next();
+    queue.retry();
+    assert_eq!(queue.waiting, [text("a", Some("1")), text("b", Some("2"))]);
+}

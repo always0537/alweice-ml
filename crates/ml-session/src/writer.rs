@@ -6,15 +6,18 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 
-use ml_files::{AppState, folder_key, load_state, save_state, write_atomic, write_last_index};
+use ml_files::{
+    AppState, folder_key, load_state, save_state, write_atomic, write_class_settings,
+    write_last_index,
+};
 
 use queue::Queue;
 pub use queue::Write;
 
 use crate::saver::Saver;
 
-/// Writes label files, class names, the position and the app state on one thread
-/// of its own, so that no two writes of a file overlap.
+/// Writes label files, class names, class settings, the position and the app
+/// state on one thread of its own, so that no two writes of a file overlap.
 pub struct Writer {
     shared: Arc<Shared>,
     thread: Option<JoinHandle<()>>,
@@ -79,6 +82,8 @@ impl Drop for Writer {
 pub struct Shared {
     queue: Mutex<Queue>,
     changed: Condvar,
+    /// Apart from the queue, because they look at the queue when they are called.
+    listeners: Mutex<Vec<Box<dyn Fn() + Send>>>,
 }
 
 impl Shared {
@@ -89,6 +94,15 @@ impl Shared {
     pub fn push(&self, write: Write) {
         self.lock().push(write);
         self.changed.notify_all();
+    }
+
+    pub fn retry(&self) {
+        self.lock().retry();
+        self.changed.notify_all();
+    }
+
+    pub fn listen(&self, listener: Box<dyn Fn() + Send>) {
+        self.listeners.lock().unwrap().push(listener);
     }
 
     fn wait_while(&self, condition: impl Fn(&Queue) -> bool) {
@@ -110,12 +124,22 @@ impl Shared {
                     Some(text) => write_atomic(&file, &text),
                     None => delete(&file),
                 },
+                Write::ClassSettings { root, settings, .. } => {
+                    write_class_settings(&root, &settings)
+                }
             };
             // In one lock, so that whoever waits for the end of a write sees
             // whether it failed.
-            self.lock().end_current(result.is_ok());
+            let failures_changed = self.lock().end_current(result.is_ok());
             self.changed.notify_all();
+            if failures_changed {
+                for listener in self.listeners.lock().unwrap().iter() {
+                    listener();
+                }
+            }
         }
+        // A listener may hold a `Saver`, and the two would keep each other alive.
+        self.listeners.lock().unwrap().clear();
     }
 
     /// Waits for something to write. `None` when the writer was closed and

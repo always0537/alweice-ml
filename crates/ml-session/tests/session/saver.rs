@@ -1,5 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::mpsc;
+
+use ml_files::{ClassSettings, read_class_settings, read_last_index};
 
 use crate::common::{Place, keep_others_from_reading, keep_others_from_writing, open};
 use crate::common::{set_read_only, text};
@@ -214,5 +217,156 @@ fn a_position_that_fails_is_not_reported() {
     assert!(session.next());
     session.finish();
     assert_eq!(fs::read_to_string(&conf).unwrap(), "{}");
+    assert!(saver.failures().is_empty());
+}
+
+#[test]
+fn retry_writes_the_failed_files_again() {
+    let place = Place::new();
+    let mut session = place.session();
+    let saver = session.saver();
+    saver.retry();
+    session.finish();
+
+    let root = place.image_folder("a");
+    let [a, b] = ["a.txt", "b.txt"].map(|name| root.join(name));
+    for file in [&a, &b] {
+        fs::write(file, "old").unwrap();
+        set_read_only(file, true);
+        saver.save(file, text("new"));
+    }
+    session.finish();
+
+    set_read_only(&a, false);
+    saver.retry();
+    session.finish();
+    assert_eq!(fs::read_to_string(&a).unwrap(), "new");
+    assert_eq!(fs::read_to_string(&b).unwrap(), "old");
+    assert_eq!(saver.failures(), [b.as_path()]);
+
+    set_read_only(&b, false);
+    saver.retry();
+    session.finish();
+    assert_eq!(fs::read_to_string(&b).unwrap(), "new");
+    assert!(saver.failures().is_empty());
+
+    // Nothing is left to write again.
+    fs::write(&a, "changed by another program").unwrap();
+    saver.retry();
+    session.finish();
+    assert_eq!(
+        fs::read_to_string(&a).unwrap(),
+        "changed by another program"
+    );
+}
+
+#[test]
+fn retry_does_not_bring_back_older_text() {
+    let place = Place::new();
+    let mut session = place.session();
+    let saver = session.saver();
+    let file = place.image_folder("a").join("0.txt");
+    fs::write(&file, "old").unwrap();
+    set_read_only(&file, true);
+    saver.save(&file, text("first"));
+    session.finish();
+
+    saver.save(&file, text("second"));
+    set_read_only(&file, false);
+    saver.retry();
+    session.finish();
+    assert_eq!(fs::read_to_string(&file).unwrap(), "second");
+    assert!(saver.failures().is_empty());
+}
+
+#[test]
+fn changes_of_the_failures_are_announced() {
+    let place = Place::new();
+    let mut session = place.session();
+    let saver = session.saver();
+    let file = place.image_folder("a").join("0.txt");
+    fs::write(&file, "old").unwrap();
+
+    let (sender, seen) = mpsc::channel();
+    saver.on_change({
+        let saver = saver.clone();
+        move || sender.send(saver.failures()).unwrap()
+    });
+    let (sender, seen_too) = mpsc::channel();
+    saver.on_change(move || sender.send(()).unwrap());
+
+    set_read_only(&file, true);
+    saver.save(&file, text("first"));
+    assert_eq!(seen.recv().unwrap(), [file.as_path()]);
+    saver.save(&file, text("second"));
+    session.finish();
+    set_read_only(&file, false);
+    saver.save(&file, text("third"));
+    assert!(seen.recv().unwrap().is_empty());
+
+    saver.save(&file, text("fourth"));
+    drop(session);
+    assert_eq!(seen.try_iter().count(), 0);
+    assert_eq!(seen_too.try_iter().count(), 2);
+}
+
+fn class_settings(disabled: &str) -> ClassSettings {
+    ClassSettings {
+        disabled: vec![disabled.to_string()],
+        shortcuts: [(0, 'a')].into(),
+    }
+}
+
+#[test]
+fn class_settings_and_position_do_not_overwrite_each_other() {
+    let place = Place::new();
+    let mut session = place.session();
+    let saver = session.saver();
+    let root = place.image_folder("a");
+    let conf = root.join(".labeler.conf");
+    fs::write(&conf, r#"{"theme": "dark"}"#).unwrap();
+    open(&mut session, &root, 5);
+
+    session.next();
+    saver.save_class_settings(&root, class_settings("car"));
+    session.next();
+    saver.save_class_settings(&root, class_settings("bus"));
+    session.next();
+    session.finish();
+    assert_eq!(read_class_settings(&root).unwrap(), class_settings("bus"));
+    assert_eq!(read_last_index(&root), 3);
+    assert!(
+        fs::read_to_string(&conf)
+            .unwrap()
+            .contains(r#""theme": "dark""#)
+    );
+}
+
+#[test]
+fn class_settings_are_saved_like_labels() {
+    let place = Place::new();
+    let mut session = place.session();
+    let saver = session.saver();
+    let root = place.image_folder("a");
+    let conf = root.join(".labeler.conf");
+    let read = || saver.read_class_settings(&root).unwrap();
+    assert_eq!(read(), ClassSettings::default());
+    saver.save_class_settings(&root, class_settings("car"));
+    assert_eq!(read(), class_settings("car"));
+    session.finish();
+    assert_eq!(read(), class_settings("car"));
+
+    set_read_only(&conf, true);
+    saver.save_class_settings(&root, class_settings("bus"));
+    assert_eq!(read(), class_settings("bus"));
+    session.finish();
+    assert_eq!(read(), class_settings("bus"));
+    assert_eq!(read_class_settings(&root).unwrap(), class_settings("car"));
+    assert_eq!(saver.failures(), [conf.as_path()]);
+
+    set_read_only(&conf, false);
+    saver.retry();
+    session.finish();
+    assert_eq!(read_class_settings(&root).unwrap(), class_settings("bus"));
     assert!(saver.failures().is_empty());
 }

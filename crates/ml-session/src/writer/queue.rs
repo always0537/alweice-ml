@@ -4,9 +4,12 @@ mod tests;
 use std::collections::VecDeque;
 use std::path::PathBuf;
 
-use ml_files::AppState;
+use ml_files::{AppState, ClassSettings};
 
 use super::apply;
+
+/// Only to tell the user which file it is; `ml-files` knows how to write it.
+const CLASS_SETTINGS_FILE: &str = ".labeler.conf";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Write {
@@ -25,13 +28,20 @@ pub enum Write {
         /// `None` deletes the file.
         text: Option<String>,
     },
+    ClassSettings {
+        /// The `folder_key` of `root`.
+        key: String,
+        root: PathBuf,
+        settings: ClassSettings,
+    },
 }
 
 impl Write {
     fn same_target(&self, other: &Self) -> bool {
         match (self, other) {
             (Self::Position { key: a, .. }, Self::Position { key: b, .. })
-            | (Self::Text { key: a, .. }, Self::Text { key: b, .. }) => a == b,
+            | (Self::Text { key: a, .. }, Self::Text { key: b, .. })
+            | (Self::ClassSettings { key: a, .. }, Self::ClassSettings { key: b, .. }) => a == b,
             (Self::State(_), Self::State(_)) => true,
             _ => false,
         }
@@ -41,13 +51,15 @@ impl Write {
     fn reported_file(&self) -> Option<PathBuf> {
         match self {
             Self::Text { file, .. } => Some(file.clone()),
+            Self::ClassSettings { root, .. } => Some(root.join(CLASS_SETTINGS_FILE)),
             Self::Position { .. } | Self::State(_) => None,
         }
     }
 }
 
-/// The writes that wait, at most one per file, the one being done now, and the
-/// ones that failed.
+/// The writes that wait, at most one of each kind per file, the one being done
+/// now, and the ones that failed. The position and the class settings are in the
+/// same file but do not replace each other.
 #[derive(Default)]
 pub struct Queue {
     waiting: VecDeque<Write>,
@@ -85,9 +97,10 @@ impl Queue {
         self.current.clone()
     }
 
-    pub fn end_current(&mut self, written: bool) {
+    /// Returns whether other files are among the failures now.
+    pub fn end_current(&mut self, written: bool) -> bool {
         let Some(write) = self.current.take() else {
-            return;
+            return false;
         };
         let failed_before = self
             .failed
@@ -96,12 +109,23 @@ impl Queue {
         match failed_before {
             Some(index) if written => {
                 self.failed.remove(index);
+                true
             }
             // When a newer one waits, that one decides.
             None if !written && write.reported_file().is_some() && !self.is_waiting(&write) => {
                 self.failed.push(write);
+                true
             }
-            _ => {}
+            _ => false,
+        }
+    }
+
+    /// Tries everything that failed again.
+    pub fn retry(&mut self) {
+        for failed in &self.failed {
+            if !self.is_waiting(failed) {
+                self.waiting.push_back(failed.clone());
+            }
         }
     }
 
@@ -131,6 +155,14 @@ impl Queue {
     pub fn unwritten_text(&self, file_key: &str) -> Option<&Option<String>> {
         self.unwritten().find_map(|write| match write {
             Write::Text { key, text, .. } if key == file_key => Some(text),
+            _ => None,
+        })
+    }
+
+    /// Like `unwritten_text`.
+    pub fn unwritten_class_settings(&self, folder_key: &str) -> Option<&ClassSettings> {
+        self.unwritten().find_map(|write| match write {
+            Write::ClassSettings { key, settings, .. } if key == folder_key => Some(settings),
             _ => None,
         })
     }

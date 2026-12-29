@@ -2,7 +2,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ml_files::{folder_key, read_text};
+use ml_files::{ClassSettings, folder_key, read_class_settings, read_text};
 
 use crate::writer::{Shared, Write};
 
@@ -44,10 +44,42 @@ impl Saver {
         }
     }
 
+    /// Changes only the class settings in the file. Replaces what still waits for
+    /// the same folder.
+    pub fn save_class_settings(&self, root: &Path, settings: ClassSettings) {
+        self.shared.push(Write::ClassSettings {
+            key: folder_key(root),
+            root: root.to_path_buf(),
+            settings,
+        });
+    }
+
+    /// Like `read`.
+    pub fn read_class_settings(&self, root: &Path) -> io::Result<ClassSettings> {
+        let key = folder_key(root);
+        let unwritten = self.shared.lock().unwritten_class_settings(&key).cloned();
+        match unwritten {
+            Some(settings) => Ok(settings),
+            None => read_class_settings(root),
+        }
+    }
+
     /// The files that could not be written, in the order they first failed. A
     /// file stays here until it is written. The position and the app state are
     /// never here.
     pub fn failures(&self) -> Vec<PathBuf> {
         self.shared.lock().failures()
+    }
+
+    /// Tries to write all failed files again, with what was saved last.
+    pub fn retry(&self) {
+        self.shared.retry();
+    }
+
+    /// Calls `changed` when a file is added to or removed from the failures. It
+    /// runs on the writing thread and holds up all writes, so it should only send
+    /// a signal. It must not call `on_change`.
+    pub fn on_change(&self, changed: impl Fn() + Send + 'static) {
+        self.shared.listen(Box::new(changed));
     }
 }

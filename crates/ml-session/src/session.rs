@@ -228,8 +228,8 @@ impl Session {
             .is_some_and(|index| self.go_to(index))
     }
 
-    /// Saves files on the same thread as the position. Keep the session while the
-    /// saver is used.
+    /// Saves files on the same thread as the position. Keep the session while
+    /// the saver is used.
     pub fn saver(&self) -> Saver {
         self.writer.saver()
     }
