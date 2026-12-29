@@ -1,5 +1,6 @@
 //! A mode for tests. It writes down what the main window asks of it.
 
+use std::cell::{Cell, RefCell};
 use std::ops::Range;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -10,14 +11,17 @@ use gpui_kit::{
     AnyView, App, Context, CursorStyle, Entity, Keystroke, Modifiers, TestSupportExt, WeakEntity,
     Window, div,
 };
-use ml_session::{Fit, Mode, ModeId};
+use ml_session::{Fit, Format, Label, LabelSet, Mode, ModeId, Parsed};
 use ml_ui::view::Point;
-use ml_ui::{Canvas, Desk, MainView, Mark, ModeView, Place, Tool, Work};
+use ml_ui::{Canvas, Desk, Labels, MainView, Mark, ModeView, Place, Tool, Work};
 
 pub const NEEDS_FILE: ModeId = "needs-file";
 pub const ALWAYS: ModeId = "always";
 /// The file a folder needs for the first mode.
 pub const MODE_FILE: &str = "mode.txt";
+
+/// A label of a fake mode: one text per line.
+pub type Lines = Vec<String>;
 
 /// What the fake modes of a window share with the test.
 #[derive(Clone, Default)]
@@ -25,6 +29,7 @@ pub struct Log {
     lines: Arc<Mutex<Vec<String>>>,
     keys: Arc<Mutex<Vec<String>>>,
     takes_i: Arc<AtomicBool>,
+    labels: Arc<Mutex<Option<WeakEntity<Labels<Lines>>>>>,
     main_view: Arc<Mutex<Option<WeakEntity<MainView>>>>,
 }
 
@@ -42,6 +47,19 @@ impl Log {
     /// Whether the works handle `i`, which is also a key of the main window.
     pub fn set_takes_i(&self, takes_i: bool) {
         self.takes_i.store(takes_i, Ordering::Relaxed);
+    }
+
+    /// The label of each image, as far as they were read.
+    pub fn labels(&self, cx: &App) -> Vec<Option<Lines>> {
+        let labels = self.labels.lock().unwrap().clone().unwrap();
+        let labels = labels.upgrade().unwrap();
+        let set = labels.read(cx).set();
+        (0..set.count())
+            .map(|index| match set.get(index) {
+                Label::Ready(lines) => Some(lines.clone()),
+                _ => None,
+            })
+            .collect()
     }
 
     pub fn watch(&self, main_view: &Entity<MainView>) {
@@ -119,7 +137,15 @@ impl ModeView for FakeMode {
     fn start(&self, desk: Desk, _: &mut Window, cx: &mut App) -> Rc<dyn Work> {
         let folder = desk.root.file_name().unwrap().to_string_lossy();
         let read_only = if desk.read_only { " read-only" } else { "" };
+        let set = LabelSet::new(desk.images, desk.saver, format(), desk.read_only);
+        let labels = cx.new(|cx| Labels::new(set, cx));
+        *self.log.labels.lock().unwrap() = Some(labels.downgrade());
+        let marks_changed = desk.marks_changed;
+        cx.observe(&labels, move |_, cx| marks_changed(cx)).detach();
         let work = FakeWork {
+            labels,
+            current: Cell::new(0),
+            visible: RefCell::new(0..0),
             name: format!("{} {folder}", self.id),
             log: self.log.clone(),
             canvas: desk.canvas,
@@ -131,7 +157,20 @@ impl ModeView for FakeMode {
     }
 }
 
+fn format() -> Format<Lines> {
+    Format {
+        parse: Arc::new(|text| Parsed {
+            content: text.lines().map(str::to_string).collect(),
+            fits: true,
+        }),
+        to_text: |lines| (!lines.is_empty()).then(|| lines.join("\n")),
+    }
+}
+
 struct FakeWork {
+    labels: Entity<Labels<Lines>>,
+    current: Cell<usize>,
+    visible: RefCell<Range<usize>>,
     /// The mode and the folder.
     name: String,
     log: Log,
@@ -144,14 +183,39 @@ impl FakeWork {
     fn write(&self, line: String, cx: &mut App) {
         self.log.write(line, &self.canvas, cx);
     }
+
+    fn read_first(&self, cx: &mut App) {
+        let (current, visible) = (self.current.get(), self.visible.borrow().clone());
+        self.labels
+            .update(cx, |labels, _| labels.first(current, visible));
+    }
+
+    /// Adds a line to the label of the current image.
+    fn edit(&self, cx: &mut App) {
+        let index = self.current.get();
+        self.labels.update(cx, |labels, cx| {
+            labels.change(cx, |set| {
+                if let Label::Ready(lines) = set.get(index) {
+                    let mut lines = lines.clone();
+                    lines.push("edited".to_string());
+                    set.edit(index, lines);
+                }
+            });
+        });
+    }
 }
 
 impl Work for FakeWork {
     fn show(&self, index: usize, _: &mut Window, cx: &mut App) {
         self.write(format!("show {index}"), cx);
+        self.current.set(index);
+        self.read_first(cx);
     }
 
-    fn see(&self, _: Range<usize>, _: &mut App) {}
+    fn see(&self, visible: Range<usize>, cx: &mut App) {
+        self.visible.replace(visible);
+        self.read_first(cx);
+    }
 
     fn right_panel(&self) -> AnyView {
         self.panel.clone()
@@ -181,7 +245,10 @@ impl Work for FakeWork {
             .unwrap()
             .push(key.unparse(cx.platform_info().os));
         match key.key.as_str() {
-            "x" => true,
+            "x" => {
+                self.edit(cx);
+                true
+            }
             "i" => self.log.takes_i.load(Ordering::Relaxed),
             _ => false,
         }
