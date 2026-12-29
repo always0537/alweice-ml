@@ -2,10 +2,10 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{AnyView, Context, Window};
+use gpui_kit::{AnyView, Context, Subscription, Window};
 use ml_session::is_deleted_folder;
 
-use super::MainView;
+use super::{KEY_CONTEXT, MainView};
 use crate::mode_view::{Desk, Work};
 
 /// The views are kept, because the work must not be asked while this window is
@@ -71,5 +71,33 @@ impl MainView {
             let work = working.work.clone();
             window.defer(cx, move |window, cx| work.show(index, window, cx));
         }
+    }
+
+    /// Lets the work have each key before the key bindings. Only when the focus is
+    /// in no context further in than this window: a text field, a dialog or a
+    /// menu has its own, so none of them has to be listed here.
+    pub(super) fn offer_keys(window: &Window, cx: &mut Context<Self>) -> Subscription {
+        let this = cx.weak_entity();
+        let own_window = window.window_handle();
+        // This hears the keys of all windows.
+        cx.intercept_keystrokes(move |event, window, cx| {
+            let is_here = window.window_handle() == own_window
+                && event
+                    .context_stack
+                    .last()
+                    .is_some_and(|context| context.contains(KEY_CONTEXT));
+            if !is_here {
+                return;
+            }
+            let work = this.read_with(cx, |this, _| {
+                let working = this.working.as_ref().filter(|_| !this.is_busy())?;
+                Some(working.work.clone())
+            });
+            if let Ok(Some(work)) = work
+                && work.key(&event.keystroke, window, cx)
+            {
+                cx.stop_propagation();
+            }
+        })
     }
 }

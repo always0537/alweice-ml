@@ -112,3 +112,60 @@ fn the_fit_button_is_not_the_canvas(cx: &mut TestAppContext) {
     assert!(screen.log.take().is_empty());
     assert_eq!(screen.bounds("canvas-picture"), fitted);
 }
+
+#[gpui_kit::test]
+fn the_work_gets_the_keys_first(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = place.known_folder("a", 3);
+    let mut screen = Screen::start(&place, cx);
+    screen.open(&folder);
+
+    let check = |screen: &mut Screen| {
+        screen.log.take_keys();
+        let info = screen.shows("canvas-info");
+        screen.log.set_takes_i(true);
+        screen.press("i");
+        assert_eq!(screen.shows("canvas-info"), info);
+        screen.log.set_takes_i(false);
+        screen.press("i");
+        assert_eq!(screen.shows("canvas-info"), !info);
+        assert_eq!(screen.log.take_keys(), ["i", "i"]);
+    };
+    check(&mut screen);
+    screen.click("toolbar-next");
+    check(&mut screen);
+    screen.press("tab");
+    check(&mut screen);
+}
+
+#[gpui_kit::test]
+fn typing_does_not_reach_the_work(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = place.known_folder("a", 3);
+    let mut screen = Screen::start(&place, cx);
+    screen.press("x");
+
+    screen.open(&folder);
+    screen.press("ctrl-f");
+    assert_eq!(screen.log.take_keys(), ["ctrl-f"]);
+    screen.press("x");
+    screen.press("escape");
+
+    screen.click("toolbar-mode");
+    assert!(screen.shows("mode-picker"));
+    screen.press("x");
+    screen.press("escape");
+
+    assert!(screen.log.take_keys().is_empty());
+
+    screen.choose(&folder);
+    // The key that opened the dialog.
+    assert_eq!(screen.log.take_keys(), ["ctrl-o"]);
+    screen.press_without_waiting("x");
+    assert!(screen.shows("scan"));
+    screen.cx.run_until_parked();
+    assert!(screen.log.take_keys().is_empty());
+
+    screen.press("x");
+    assert_eq!(screen.log.take_keys(), ["x"]);
+}

@@ -54,7 +54,7 @@ pub struct MainView {
     right_open: bool,
     system_dialog_open: bool,
     scanning: Option<Scanning>,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 impl MainView {
@@ -85,6 +85,7 @@ impl MainView {
                 }
             },
         );
+        let keys = Self::offer_keys(window, cx);
         let data_modes = modes
             .iter()
             .map(|mode| mode.clone() as Arc<dyn Mode>)
@@ -107,7 +108,7 @@ impl MainView {
             right_open: true,
             system_dialog_open: false,
             scanning: None,
-            _subscriptions: [focus_lost, picked],
+            _subscriptions: [focus_lost, picked, keys],
         };
         if let Some(folder) = this.session.folder_to_reopen() {
             this.open_folder(folder, window, cx);

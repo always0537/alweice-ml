@@ -2,6 +2,7 @@
 
 use std::ops::Range;
 use std::rc::Rc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 use gpui_kit::prelude::*;
@@ -22,6 +23,8 @@ pub const MODE_FILE: &str = "mode.txt";
 #[derive(Clone, Default)]
 pub struct Log {
     lines: Arc<Mutex<Vec<String>>>,
+    keys: Arc<Mutex<Vec<String>>>,
+    takes_i: Arc<AtomicBool>,
     main_view: Arc<Mutex<Option<WeakEntity<MainView>>>>,
 }
 
@@ -31,18 +34,32 @@ impl Log {
         std::mem::take(&mut *self.lines.lock().unwrap())
     }
 
+    /// The keys a work was asked about since the last time.
+    pub fn take_keys(&self) -> Vec<String> {
+        std::mem::take(&mut *self.keys.lock().unwrap())
+    }
+
+    /// Whether the works handle `i`, which is also a key of the main window.
+    pub fn set_takes_i(&self, takes_i: bool) {
+        self.takes_i.store(takes_i, Ordering::Relaxed);
+    }
+
     pub fn watch(&self, main_view: &Entity<MainView>) {
         *self.main_view.lock().unwrap() = Some(main_view.downgrade());
     }
 
     /// Reading a view panics when it is being updated.
     fn write(&self, line: String, canvas: &Entity<Canvas>, cx: &mut App) {
+        self.check(canvas, cx);
+        self.lines.lock().unwrap().push(line);
+    }
+
+    fn check(&self, canvas: &Entity<Canvas>, cx: &mut App) {
         canvas.read(cx).image_size();
         cx.notify(canvas.entity_id());
         if let Some(main_view) = &*self.main_view.lock().unwrap() {
             main_view.upgrade().unwrap().read(cx);
         }
-        self.lines.lock().unwrap().push(line);
     }
 }
 
@@ -156,8 +173,18 @@ impl Work for FakeWork {
         Mark::default()
     }
 
-    fn key(&self, _: &Keystroke, _: &mut Window, _: &mut App) -> bool {
-        false
+    fn key(&self, key: &Keystroke, _: &mut Window, cx: &mut App) -> bool {
+        self.log.check(&self.canvas, cx);
+        self.log
+            .keys
+            .lock()
+            .unwrap()
+            .push(key.unparse(cx.platform_info().os));
+        match key.key.as_str() {
+            "x" => true,
+            "i" => self.log.takes_i.load(Ordering::Relaxed),
+            _ => false,
+        }
     }
 }
 
