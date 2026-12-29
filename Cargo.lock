@@ -4575,6 +4575,8 @@ dependencies = [
  "reqwest 0.13.6",
  "semver",
  "serde_json",
+ "sha2",
+ "tempfile",
  "url",
 ]
 

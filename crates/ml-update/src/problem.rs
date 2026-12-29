@@ -1,3 +1,8 @@
+#[cfg(test)]
+mod tests;
+
+use std::io;
+
 /// The texts are messages of the system or of a library, only for people to
 /// read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -16,4 +21,15 @@ pub enum Problem {
     /// Another failure to read or write a file, or to start the installer.
     Io(String),
     Cancelled,
+}
+
+impl Problem {
+    /// Only for files. An error of the network can be an `io::Error` too, but it
+    /// is `Offline`.
+    pub(crate) fn file(error: &io::Error) -> Self {
+        match error.kind() {
+            io::ErrorKind::StorageFull => Self::NoSpace,
+            _ => Self::Io(error.to_string()),
+        }
+    }
 }

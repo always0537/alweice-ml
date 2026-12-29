@@ -49,7 +49,7 @@ impl Http {
     }
 
     pub fn small_file(&self, path: &str, cancel: &AtomicBool) -> Result<Vec<u8>, Problem> {
-        let mut body = self.open(path, SMALL_FILE_LIMIT)?;
+        let mut body = self.open(path, SMALL_FILE_LIMIT, cancel)?;
         let mut content = Vec::new();
         while let Some(chunk) = body.next(cancel)? {
             content.extend_from_slice(chunk);
@@ -58,7 +58,8 @@ impl Http {
     }
 
     /// `path` is relative to the address of the source.
-    fn open(&self, path: &str, limit: u64) -> Result<Body<Response>, Problem> {
+    pub fn open(&self, path: &str, limit: u64, cancel: &AtomicBool) -> Result<Body, Problem> {
+        stop_if(cancel)?;
         let response = self
             .client
             .get(format!("{}/{path}", self.base))
@@ -71,39 +72,44 @@ impl Http {
         if !status.is_success() {
             return Err(Problem::Offline(format!("HTTP {}", status.as_u16())));
         }
-        let length = response.content_length();
-        Body::new(response, length, limit)
+        Body::new(response, limit)
     }
 }
 
 /// An answer that is read piece by piece and never past its limit.
-struct Body<R> {
-    reader: R,
+pub struct Body {
+    response: Response,
+    length: Option<u64>,
     received: u64,
     limit: u64,
     buffer: Vec<u8>,
 }
 
-impl<R: Read> Body<R> {
-    fn new(reader: R, length: Option<u64>, limit: u64) -> Result<Self, Problem> {
+impl Body {
+    fn new(response: Response, limit: u64) -> Result<Self, Problem> {
+        let length = response.content_length();
         if length.is_some_and(|length| length > limit) {
             return Err(Problem::Invalid);
         }
         Ok(Self {
-            reader,
+            response,
+            length,
             received: 0,
             limit,
             buffer: vec![0; CHUNK],
         })
     }
 
+    /// How long the server says the answer is.
+    pub fn length(&self) -> Option<u64> {
+        self.length
+    }
+
     /// `None` at the end.
-    fn next(&mut self, cancel: &AtomicBool) -> Result<Option<&[u8]>, Problem> {
+    pub fn next(&mut self, cancel: &AtomicBool) -> Result<Option<&[u8]>, Problem> {
         let count = loop {
-            if cancel.load(Ordering::Relaxed) {
-                return Err(Problem::Cancelled);
-            }
-            match self.reader.read(&mut self.buffer) {
+            stop_if(cancel)?;
+            match self.response.read(&mut self.buffer) {
                 Ok(count) => break count,
                 Err(error) if error.kind() == ErrorKind::Interrupted => {}
                 Err(error) => return Err(offline(&error)),
@@ -114,6 +120,14 @@ impl<R: Read> Body<R> {
             return Err(Problem::Invalid);
         }
         Ok((count > 0).then(|| &self.buffer[..count]))
+    }
+}
+
+fn stop_if(cancel: &AtomicBool) -> Result<(), Problem> {
+    if cancel.load(Ordering::Relaxed) {
+        Err(Problem::Cancelled)
+    } else {
+        Ok(())
     }
 }
 

@@ -3,16 +3,20 @@
 //! call them in the background. The caller decides when to update.
 
 mod check;
+#[cfg(test)]
+#[path = "../tests/common/mod.rs"]
+mod common;
+mod download;
 mod http;
+mod installer;
+mod old_downloads;
 mod problem;
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the download that uses this comes next")
-)]
 mod signature;
 mod source;
 
 pub use check::{Check, Release, check};
+pub use download::download;
+pub use installer::Installer;
 pub use problem::Problem;
 pub use semver::Version;
 pub use source::Source;

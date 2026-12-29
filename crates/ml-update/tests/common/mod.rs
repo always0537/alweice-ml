@@ -8,6 +8,48 @@ use std::net::{Shutdown, TcpListener, TcpStream};
 use std::sync::{Arc, Mutex};
 use std::thread;
 
+use base64::Engine;
+use base64::engine::general_purpose::STANDARD;
+use ed25519_dalek::{Signer, SigningKey};
+use sha2::{Digest, Sha256};
+
+/// A public test key, not a secret. No release accepts it.
+fn test_key() -> SigningKey {
+    SigningKey::from_bytes(&[7; 32])
+}
+
+pub fn public_key() -> [u8; 32] {
+    test_key().verifying_key().to_bytes()
+}
+
+pub fn sums_path(version: &str) -> String {
+    format!("/releases/download/v{version}/SHA256SUMS")
+}
+
+pub fn signature_path(version: &str) -> String {
+    format!("/releases/download/v{version}/SHA256SUMS.sig")
+}
+
+pub fn installer_path(version: &str) -> String {
+    format!("/releases/download/v{version}/alweice-ml-{version}-setup.exe")
+}
+
+/// The three files of a signed release, at the addresses where they belong.
+pub fn release_files(version: &str, installer: &[u8]) -> Vec<(String, Reply)> {
+    let hash: String = Sha256::digest(installer)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect();
+    let sums = format!("{hash}  alweice-ml-{version}-setup.exe\n");
+    let signed = format!("alweice-ml release v{version}\n{sums}");
+    let signature = STANDARD.encode(test_key().sign(signed.as_bytes()).to_bytes());
+    vec![
+        (sums_path(version), Reply::file(sums)),
+        (signature_path(version), Reply::file(signature + "\n")),
+        (installer_path(version), Reply::file(installer)),
+    ]
+}
+
 #[derive(Clone)]
 pub struct Reply {
     status: u16,
