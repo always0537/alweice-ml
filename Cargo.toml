@@ -1,6 +1,6 @@
 [workspace]
 resolver = "3"
-members = ["crates/*", "xtask"]
+members = ["crates/*", "installer/test-app", "xtask"]
 
 [workspace.package]
 version = "0.1.0"
@@ -13,6 +13,7 @@ base64 = "0.23"
 ed25519-dalek = { version = "3.0.0", default-features = false }
 gpui-kit = "=1.2.0"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "bmp", "webp", "tiff"] }
+object = { version = "0.40", default-features = false, features = ["read_core", "pe"] }
 reqwest = { version = "0.13.6", default-features = false, features = ["blocking", "native-tls", "system-proxy"] }
 semver = "1"
 serde_json = "1"
@@ -20,5 +21,7 @@ sha2 = "0.11.3"
 tempfile = "3"
 url = "2.5"
 walkdir = "3"
+windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading"] }
+winresource = "0.1.34"
 # `deflate` would also bring in `zopfli`, and the default features encryption.
 zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }

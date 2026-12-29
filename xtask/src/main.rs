@@ -1,4 +1,6 @@
 mod ci;
+mod icon;
+mod installer;
 mod layers;
 mod modes;
 
@@ -13,7 +15,11 @@ Usage: cargo xtask <command>
 Commands:
   ci            Run every check, stopping at the first failure
   check-layers  Check which crates depend on which
-  check-modes   Check that shared code does not name a mode";
+  check-modes   Check that shared code does not name a mode
+  icon          Draw the icon of the program again
+  installer <exe> <version> [--fail hash|late]
+                Build the installer of a program. With --fail, build one
+                that fails on purpose, for the installer test";
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -22,6 +28,9 @@ fn main() -> ExitCode {
         ["ci"] => ci::run(&ci::steps()),
         ["check-layers"] => layers::check(),
         ["check-modes"] => modes::check(),
+        ["icon"] => icon::write(),
+        ["installer", exe, version] => installer::run(exe, version, None),
+        ["installer", exe, version, "--fail", kind] => installer::run(exe, version, Some(kind)),
         _ => Err(USAGE.to_string()),
     };
     match result {
