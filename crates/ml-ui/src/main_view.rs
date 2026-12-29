@@ -3,6 +3,7 @@ mod moving;
 mod moving_files;
 mod notice;
 mod opening;
+mod packing;
 mod toolbar;
 mod trash;
 mod unsaved;
@@ -35,6 +36,7 @@ pub use notice::show as show_notice;
 
 use moving_files::{Deleted, Moving};
 use opening::Scanning;
+use packing::Packing;
 use toolbar::tool;
 use trash::Outside;
 use work_time::WorkTime;
@@ -71,6 +73,7 @@ pub struct MainView {
     asking_to_close: bool,
     scanning: Option<Scanning>,
     moving: Option<Moving>,
+    packing: Option<Packing>,
     /// What was deleted since the folder was opened and can be restored, the last one
     /// at the end.
     deleted: Vec<Deleted>,
@@ -145,6 +148,7 @@ impl MainView {
             asking_to_close: false,
             scanning: None,
             moving: None,
+            packing: None,
             deleted: Vec::new(),
             lost_labels: Vec::new(),
             time: WorkTime::default(),

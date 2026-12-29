@@ -18,6 +18,7 @@ fn files_in_the_open_folder_are_relative() {
         (r"C:\a\cam1\001.txt", Some(r"C:\a"), r"cam1\001.txt"),
         (r"C:\A\Cam1\001.txt", Some("c:/a/"), r"Cam1\001.txt"),
         (r"C:\001.txt", Some(r"C:\"), "001.txt"),
+        (r"C:\a", Some(r"C:\a"), r"C:\a"),
         (r"C:\ab\001.txt", Some(r"C:\a"), r"C:\ab\001.txt"),
         (r"C:\a\001.txt", None, r"C:\a\001.txt"),
     ] {

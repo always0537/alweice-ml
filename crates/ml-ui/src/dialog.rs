@@ -6,7 +6,9 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::dialog::{Dialog, DialogFooter};
 use gpui_kit::component::{Disableable, WindowExt};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, ClickEvent, FocusHandle, KeyDownEvent, TestSupportExt, Window, div};
+use gpui_kit::{
+    App, ClickEvent, FocusHandle, KeyDownEvent, SharedString, TestSupportExt, Window, div,
+};
 
 pub type Act = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -65,19 +67,20 @@ fn on_click(act: &Act) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static 
 pub fn ask(
     id: &'static str,
     title: &'static str,
-    text: &'static str,
+    text: impl Into<SharedString>,
     buttons: Buttons,
     window: &mut Window,
     cx: &mut App,
 ) {
     let focus = cx.focus_handle();
     let body_focus = focus.clone();
+    let text = text.into();
     window.open_dialog(cx, move |dialog, _, _| {
         let body = div()
             .id(id)
             .track_focus(&body_focus)
-            .aria_label(text)
-            .child(text)
+            .aria_label(text.clone())
+            .child(text.clone())
             .test_support();
         buttons.add_to(dialog.title(title).child(body), true)
     });

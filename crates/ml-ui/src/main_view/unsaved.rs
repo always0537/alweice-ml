@@ -142,7 +142,7 @@ impl MainView {
 }
 
 /// One file per line, and how many more there are.
-fn list(files: &[PathBuf], root: Option<&Path>) -> String {
+pub(super) fn list(files: &[PathBuf], root: Option<&Path>) -> String {
     let mut lines: Vec<_> = files
         .iter()
         .take(FILES_TO_LIST)
@@ -154,11 +154,12 @@ fn list(files: &[PathBuf], root: Option<&Path>) -> String {
     lines.join("\n")
 }
 
-/// Relative for a file in the open folder.
+/// Relative for a file in the open folder, but not for the folder itself.
 pub(super) fn shown_path<'a>(file: &'a Path, root: Option<&Path>) -> &'a Path {
     // `strip_prefix` alone takes another spelling of the folder for another one.
     root.map(folder_key)
         .and_then(|root| file.ancestors().find(|folder| folder_key(folder) == root))
         .and_then(|folder| file.strip_prefix(folder).ok())
+        .filter(|path| !path.as_os_str().is_empty())
         .unwrap_or(file)
 }

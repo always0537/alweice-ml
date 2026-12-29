@@ -4608,6 +4608,7 @@ dependencies = [
  "ml-image",
  "ml-session",
  "tempfile",
+ "zip",
 ]
 
 [[package]]

@@ -12,6 +12,9 @@ pub struct LabelsNotice;
 /// About the image that was moved last, or was not.
 struct MoveNotice;
 
+/// How packing a folder ended.
+struct PackNotice;
+
 /// Some files could not be saved.
 struct FailedSavesNotice;
 
@@ -43,6 +46,15 @@ pub fn show_move(type_: NotificationType, text: String, window: &mut Window, cx:
 
 pub fn clear_move(window: &mut Window, cx: &mut App) {
     window.remove_notification::<MoveNotice>(cx);
+}
+
+/// Stays when another folder opens, like the packing itself.
+pub fn show_pack(type_: NotificationType, text: String, window: &mut Window, cx: &mut App) {
+    show::<PackNotice>("notice-pack", type_, text, window, cx);
+}
+
+pub fn clear_pack(window: &mut Window, cx: &mut App) {
+    window.remove_notification::<PackNotice>(cx);
 }
 
 pub fn clear(window: &mut Window, cx: &mut App) {

@@ -58,6 +58,7 @@ impl MainView {
                     .tooltip(texts::SWITCH_MODE)
                     .on_click(Self::on_free(cx, Self::choose_mode))
             }))
+            .children(self.pack_button(cx))
             .child(
                 tool("toolbar-right-panel", right_text)
                     .icon(right_icon)
