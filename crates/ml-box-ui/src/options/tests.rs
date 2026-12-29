@@ -11,6 +11,7 @@ fn classes() -> Classes {
             disabled: vec!["van".to_string()],
             ..Default::default()
         },
+        settings_read: Reading::Done,
     }
 }
 

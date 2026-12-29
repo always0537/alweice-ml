@@ -3,6 +3,7 @@
 #[cfg(test)]
 mod tests;
 
+use std::io;
 use std::path::{Path, PathBuf};
 
 use ml_files::ClassSettings;
@@ -24,6 +25,7 @@ pub struct Classes {
     pub names: Vec<String>,
     pub names_read: Reading,
     pub settings: ClassSettings,
+    pub settings_read: Reading,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -39,13 +41,12 @@ impl Classes {
     /// Reads files, so it belongs in the background.
     pub fn read(root: &Path, saver: &Saver) -> Self {
         let text = saver.read(&classes_file(root));
+        let settings = saver.read_class_settings(root);
         Self {
-            names_read: match text {
-                Ok(_) => Reading::Done,
-                Err(_) => Reading::Failed,
-            },
+            names_read: reading(&text),
             names: parse_class_names(&text.ok().flatten().unwrap_or_default()),
-            settings: saver.read_class_settings(root).unwrap_or_default(),
+            settings_read: reading(&settings),
+            settings: settings.unwrap_or_default(),
         }
     }
 
@@ -59,6 +60,13 @@ impl Classes {
 
     pub fn is_disabled(&self, name: &str) -> bool {
         self.settings.disabled.iter().any(|other| other == name)
+    }
+}
+
+fn reading<T>(result: &io::Result<T>) -> Reading {
+    match result {
+        Ok(_) => Reading::Done,
+        Err(_) => Reading::Failed,
     }
 }
 

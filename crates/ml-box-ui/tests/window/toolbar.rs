@@ -8,6 +8,8 @@ const REDO: &str = "labels-redo";
 const VISIBILITY: &str = "labels-visibility";
 const CROSSHAIR: &str = "labels-crosshair";
 const ERASE: &str = "labels-erase";
+const SETTINGS: &str = "labels-class-settings";
+const CLASS: &str = "labels-class";
 
 impl Screen<'_> {
     fn is_on(&mut self, id: &'static str) -> bool {
@@ -16,10 +18,7 @@ impl Screen<'_> {
 
     /// Whether undo and redo can be pressed.
     fn steps(&mut self) -> (bool, bool) {
-        self.frame(|window, _| {
-            let is_enabled = |id| window.find(id).disabled() != Some(true);
-            (is_enabled(UNDO), is_enabled(REDO))
-        })
+        (self.is_enabled(UNDO), self.is_enabled(REDO))
     }
 }
 
@@ -34,6 +33,7 @@ fn the_toolbar_and_the_keys_agree(cx: &mut TestAppContext) {
         (VISIBILITY, "標籤可見性 (H)：全顯示"),
         (CROSSHAIR, "十字準線 (G)"),
         (ERASE, "範圍刪除模式 (E)"),
+        (SETTINGS, "類別設定"),
     ] {
         screen.assert_label(id, text);
     }
@@ -91,7 +91,7 @@ fn deleted_images_have_no_box_tools(cx: &mut TestAppContext) {
     let folder = place.image_folder(".deleted", 1, &[]);
     let mut screen = Screen::open(&place, &folder, cx);
     screen.assert_label("labels-panel", "標註列表還沒完成");
-    for id in [UNDO, REDO, VISIBILITY, CROSSHAIR, ERASE] {
+    for id in [UNDO, REDO, VISIBILITY, CROSSHAIR, ERASE, SETTINGS, CLASS] {
         assert!(!screen.shows(id), "{id}");
     }
     screen.close();

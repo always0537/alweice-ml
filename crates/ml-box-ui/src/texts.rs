@@ -12,6 +12,17 @@ pub const NO_CLASS_FOUND: &str = "沒有符合的類別";
 pub const CLASSES_UNREADABLE: &str = "無法讀取 class.name，不能新增類別";
 pub const CLASSES_CHANGED: &str = "class.name 已經被改過，請重新開啟資料夾";
 
+pub const CLASS_SETTINGS: &str = "類別設定";
+pub const CLASS_SETTINGS_UNREADABLE: &str = "無法讀取類別設定，請重新開啟資料夾";
+pub const CLASS_SETTINGS_HINT: &str = "單鍵 = 快捷鍵";
+pub const ENABLE_ALL: &str = "全選";
+pub const DISABLE_ALL: &str = "全不選";
+pub const NO_CLASSES: &str = "尚無類別";
+pub const NO_SHORTCUT: &str = "—";
+pub const KEY_TAKEN: &str = "這個按鍵已經有別的功能";
+pub const SAVE: &str = "儲存";
+pub const CANCEL: &str = "取消";
+
 pub const UNDO: &str = "復原 (Ctrl+Z)";
 pub const REDO: &str = "重做 (Ctrl+Y)";
 pub const ALL_VISIBLE: &str = "標籤可見性 (H)：全顯示";

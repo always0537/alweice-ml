@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, EventEmitter, Pixels, Point, WeakEntity};
+use ml_files::ClassSettings;
 use ml_label::{BoxLabels, LabelBox};
 use ml_session::{Label, LabelSet, Saver};
 use ml_ui::{Canvas, Labels, Place};
@@ -13,6 +14,7 @@ use crate::classes::{Classes, add_class, classes_file};
 use crate::edit::{Edit, apply};
 use crate::gesture::{Action, Gesture, Picture, Wish};
 use crate::paint::in_window;
+use crate::settings::drawing_class;
 use crate::texts;
 
 /// Makes the edits of the current image and keeps what is seen of them up to
@@ -169,6 +171,19 @@ impl Board {
                 }
             }
         }
+    }
+
+    pub fn save_class_settings(&self, settings: ClassSettings, cx: &mut App) {
+        self.state.update(cx, |state, cx| {
+            let drawing = state.gesture.drawing_class();
+            let drawing = drawing_class(drawing, &state.classes.names, &settings);
+            state.gesture.set_drawing_class(drawing);
+            state
+                .saver
+                .save_class_settings(&state.root, settings.clone());
+            state.classes.settings = settings;
+            cx.notify();
+        });
     }
 
     /// Adds a class to `text`, which is what the file of the classes says now,

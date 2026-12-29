@@ -11,8 +11,8 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, SharedString, TestSupportExt, Window, div};
 use ml_files::folder_key;
 
-use super::dialog::{Act, Buttons};
 use super::{MainView, notice};
+use crate::dialog::{Act, Buttons, closer};
 use crate::texts;
 
 const FILES_TO_LIST: usize = 5;
@@ -81,12 +81,11 @@ impl MainView {
         });
         let go_back: Act = Rc::new({
             let this = this.clone();
+            // The user can close the window at any time, also while typing.
+            let close = closer(window, cx);
             move |window, cx| {
-                this.update(cx, |this, cx| {
-                    this.asking_to_close = false;
-                    this.close_dialog(window, cx);
-                })
-                .ok();
+                this.update(cx, |this, _| this.asking_to_close = false).ok();
+                close(window, cx);
             }
         });
         let buttons = Buttons {

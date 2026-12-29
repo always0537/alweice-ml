@@ -1,4 +1,5 @@
-use std::fs;
+use std::fs::{self, OpenOptions};
+use std::os::windows::fs::OpenOptionsExt;
 
 use gpui_kit::test::TestEventExt;
 use gpui_kit::{ElementId, MouseButton, TestAppContext, point, px};
@@ -238,4 +239,30 @@ fn enter_does_not_choose_a_disabled_class(cx: &mut TestAppContext) {
     assert!(!screen.shows("class-picker"));
     screen.assert_label("labels-class", "REDACT");
     screen.close();
+}
+
+/// The user can also close the main window while choosing, and then go back.
+#[gpui_kit::test]
+fn typing_goes_on_after_the_question_about_failed_saves(cx: &mut TestAppContext) {
+    const FILE_SHARE_READ: u32 = 1;
+    let place = Place::new();
+    let labels = text(&[(0, A)]);
+    let folder = place.image_folder("a", 1, &[("0.txt", &labels), NAMES]);
+    let mut screen = Screen::open(&place, &folder, cx);
+    // Nobody else can write the file.
+    let held = OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(folder.join("0.txt"))
+        .unwrap();
+    screen.drag((50.0, 10.0), (70.0, 30.0));
+    let edited = text(&[(0, A), (0, B)]);
+
+    screen.open_picker(NOTHING);
+    assert!(!screen.try_to_close());
+    screen.press("escape");
+    screen.press("u");
+    screen.assert_label("class-option-add", "新增「u」");
+    screen.assert_saved("0.txt", Some(&edited));
+    drop(held);
 }

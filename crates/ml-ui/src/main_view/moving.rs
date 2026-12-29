@@ -12,7 +12,7 @@ use gpui_kit::{Context, Focusable, TestSupportExt, Window, div};
 use ml_session::Session;
 
 use super::MainView;
-use super::dialog::{Act, Buttons};
+use crate::dialog::{Act, Buttons};
 use crate::texts;
 
 impl MainView {

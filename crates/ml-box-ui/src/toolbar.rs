@@ -5,11 +5,12 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Entity, Pixels, Window, div, px};
 
 use crate::board::{Board, Target};
+use crate::classes::Reading;
 use crate::colors::class_color;
 use crate::gesture::{Action, Visibility};
 use crate::paint::dot;
 use crate::picker::Picker;
-use crate::texts;
+use crate::{settings_dialog, texts};
 
 const MAX_NAME_WIDTH: Pixels = px(140.0);
 
@@ -26,6 +27,27 @@ impl Toolbar {
         cx.observe(&board.labels, |_, _, cx| cx.notify()).detach();
         let picker = cx.new(|cx| Picker::new(board.clone(), window, cx));
         Self { board, picker }
+    }
+
+    fn settings_button(&self, cx: &Context<Self>) -> Button {
+        let classes = &self.board.state.read(cx).classes;
+        // Saving would replace settings that could not be read.
+        let is_ready =
+            classes.settings_read == Reading::Done && classes.names_read != Reading::Waiting;
+        let text = if classes.settings_read == Reading::Failed {
+            texts::CLASS_SETTINGS_UNREADABLE
+        } else {
+            texts::CLASS_SETTINGS
+        };
+        let board = self.board.clone();
+        Button::new("labels-class-settings")
+            .small()
+            .ghost()
+            .icon(IconName::Settings2)
+            .tooltip(text)
+            .accessibility_label(text)
+            .disabled(!is_ready)
+            .on_click(move |_, window, cx| settings_dialog::open(&board, window, cx))
     }
 
     fn class_button(&self, cx: &Context<Self>) -> Button {
@@ -114,6 +136,7 @@ impl Render for Toolbar {
                 ),
                 gesture.is_erasing(),
             ))
+            .child(self.settings_button(cx))
             .child(self.class_button(cx))
             .child(self.picker.clone())
     }

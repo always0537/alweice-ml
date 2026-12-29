@@ -1,6 +1,7 @@
 //! What the app draws.
 
 mod canvas;
+pub mod dialog;
 mod labels;
 mod loaded;
 mod main_view;

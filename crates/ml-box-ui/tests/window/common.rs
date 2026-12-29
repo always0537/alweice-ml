@@ -356,6 +356,14 @@ impl<'a> Screen<'a> {
         self.frame(|window, _| window.find(id).bounds())
     }
 
+    /// Also `false` when there is no such element.
+    pub fn is_enabled(&mut self, id: impl Into<ElementId>) -> bool {
+        self.frame(|window, _| {
+            let element = window.try_find(id);
+            element.is_some_and(|element| element.disabled() != Some(true))
+        })
+    }
+
     #[track_caller]
     pub fn assert_label(&mut self, id: impl Into<ElementId>, expected: &str) {
         let label = self.frame(|window, _| Some(window.try_find(id)?.label()?.to_string()));
@@ -380,8 +388,12 @@ impl<'a> Screen<'a> {
     }
 
     /// The way the user closes it. Everything is written after that.
-    pub fn close(self) {
-        let mut window = VisualTestContext::from_window(self.window, self.cx);
-        assert!(window.simulate_close(), "the window refused to close");
+    pub fn close(mut self) {
+        assert!(self.try_to_close(), "the window refused to close");
+    }
+
+    /// Returns whether the window closes. It stays there in any case.
+    pub fn try_to_close(&mut self) -> bool {
+        VisualTestContext::from_window(self.window, self.cx).simulate_close()
     }
 }

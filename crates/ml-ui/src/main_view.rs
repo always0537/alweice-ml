@@ -1,4 +1,3 @@
-mod dialog;
 mod mode_picker;
 mod moving;
 mod notice;
@@ -8,6 +7,7 @@ mod unsaved;
 mod working;
 
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
@@ -21,6 +21,7 @@ use gpui_kit::{
 use ml_session::{Mode, Session};
 
 use crate::canvas::Canvas;
+use crate::dialog::{self, Act};
 use crate::mode_view::ModeView;
 use crate::texts;
 use crate::thumbnails::{Picked, Thumbnails};
@@ -145,6 +146,19 @@ impl MainView {
             if !this.is_busy() {
                 act(this, window, cx);
             }
+        })
+    }
+
+    /// The window gets the focus, and not the button that opened the dialog.
+    fn close_dialog(&self, window: &mut Window, cx: &mut App) {
+        dialog::close(Some(&self.focus), window, cx);
+    }
+
+    fn dialog_closer(&self, cx: &Context<Self>) -> Act {
+        let this = cx.weak_entity();
+        Rc::new(move |window, cx| {
+            this.update(cx, |this, cx| this.close_dialog(window, cx))
+                .ok();
         })
     }
 

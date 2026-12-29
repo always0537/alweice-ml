@@ -13,6 +13,8 @@ mod paint;
 mod panel;
 mod picker;
 mod scene;
+mod settings;
+mod settings_dialog;
 mod shape;
 mod tag;
 mod texts;
