@@ -1,86 +1,23 @@
 use std::fs;
 use std::io::Cursor;
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 use std::time::Duration;
 
 use gpui_kit::base::Root;
 use gpui_kit::prelude::*;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    AnyElement, AnyWindowHandle, App, Bounds, ElementId, Pixels, TestAppContext, TestSupportExt,
-    VisualTestContext, Window, div, px, size,
+    AnyWindowHandle, App, Bounds, ElementId, Pixels, TestAppContext, VisualTestContext, Window, px,
+    size,
 };
 use image::{ImageFormat, Rgb, RgbImage};
 use ml_files::{AppState, folder_key, load_state, save_state};
-use ml_session::{Fit, Mode, ModeId};
-use ml_ui::{MainView, ModeView};
+use ml_session::ModeId;
+use ml_ui::MainView;
 use tempfile::TempDir;
 
-pub const NEEDS_FILE: ModeId = "needs-file";
-pub const ALWAYS: ModeId = "always";
-/// The file a folder needs for the first mode.
-pub const MODE_FILE: &str = "mode.txt";
-
-struct FakeMode {
-    id: ModeId,
-    name: &'static str,
-    needs: Option<&'static str>,
-}
-
-impl Mode for FakeMode {
-    fn id(&self) -> ModeId {
-        self.id
-    }
-
-    fn name(&self) -> &str {
-        self.name
-    }
-
-    fn description(&self) -> &str {
-        "a mode for tests"
-    }
-
-    fn fit(&self, root_file: &dyn Fn(&str) -> Option<String>) -> Fit {
-        match self.needs {
-            None => Fit::Fits("fits every folder".to_string()),
-            Some(file) if root_file(file).is_some() => Fit::Fits(format!("has {file}")),
-            Some(file) => Fit::Missing(format!("no {file}")),
-        }
-    }
-
-    /// The labels of a fake mode start with its id.
-    fn label_fits(&self, text: &str) -> bool {
-        text.starts_with(self.id)
-    }
-}
-
-impl ModeView for FakeMode {
-    fn right_panel(&self, _: &mut Window, _: &mut App) -> AnyElement {
-        div()
-            .id("fake-panel")
-            .aria_label(self.id)
-            .child(self.id)
-            .test_support()
-            .into_any_element()
-    }
-}
-
-/// The first mode needs `MODE_FILE`; the second fits every folder.
-fn modes() -> Vec<Arc<dyn ModeView>> {
-    vec![
-        Arc::new(FakeMode {
-            id: NEEDS_FILE,
-            name: "Needs a file",
-            needs: Some(MODE_FILE),
-        }),
-        Arc::new(FakeMode {
-            id: ALWAYS,
-            name: "Always",
-            needs: None,
-        }),
-    ]
-}
+pub use crate::fake_mode::{ALWAYS, MODE_FILE, NEEDS_FILE};
+use crate::fake_mode::{Log, modes};
 
 /// A temporary folder with room for a state file and folders of images.
 pub struct Place {
@@ -137,6 +74,7 @@ impl Place {
 pub struct Screen<'a> {
     pub cx: &'a mut TestAppContext,
     window: AnyWindowHandle,
+    pub log: Log,
 }
 
 impl<'a> Screen<'a> {
@@ -150,13 +88,16 @@ impl<'a> Screen<'a> {
         cx.update(gpui_kit::init);
         cx.update(|cx| cx.set_reduce_motion(true));
         let state_file = place.state_file();
+        let log = Log::default();
         let window = cx.open_window(size(px(1200.0), px(800.0)), |window, cx| {
-            let view = cx.new(|cx| MainView::new(modes(), state_file, window, cx));
+            let view = cx.new(|cx| MainView::new(modes(&log), state_file, window, cx));
+            log.watch(&view);
             Root::new(view, window, cx)
         });
         Self {
             cx,
             window: window.into(),
+            log,
         }
     }
 

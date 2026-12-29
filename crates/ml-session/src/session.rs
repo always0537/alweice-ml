@@ -268,8 +268,9 @@ fn is_blank(text: &str) -> bool {
     text.trim_start_matches('\u{feff}').trim().is_empty()
 }
 
-/// Goes by the key, so that every way to write the path counts.
-fn is_deleted_folder(root: &Path) -> bool {
+/// Whether deleted images are kept in this folder. Goes by the key, so that
+/// every way to write the path counts.
+pub fn is_deleted_folder(root: &Path) -> bool {
     Path::new(&folder_key(root))
         .file_name()
         .is_some_and(|name| name == DELETED_FOLDER)

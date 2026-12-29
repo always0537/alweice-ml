@@ -43,6 +43,11 @@ impl MainView {
                     .on_click(Self::on_free(cx, Self::choose_folder)),
             )
             .children(self.image_tools(cx))
+            .children(
+                self.working
+                    .as_ref()
+                    .and_then(|working| working.toolbar.clone()),
+            )
             .child(div().flex_1())
             .children(self.mode().map(|mode| {
                 Button::new("toolbar-mode")
@@ -77,14 +82,16 @@ impl MainView {
                 tool("toolbar-first", texts::FIRST)
                     .label("«")
                     .disabled(at_start)
-                    .on_click(Self::on_free(cx, |this, _, cx| this.go(Session::first, cx))),
+                    .on_click(Self::on_free(cx, |this, window, cx| {
+                        this.go(Session::first, window, cx)
+                    })),
             )
             .child(
                 tool("toolbar-previous", texts::PREVIOUS)
                     .label("‹")
                     .disabled(at_start)
-                    .on_click(Self::on_free(cx, |this, _, cx| {
-                        this.go(Session::previous, cx)
+                    .on_click(Self::on_free(cx, |this, window, cx| {
+                        this.go(Session::previous, window, cx)
                     })),
             )
             .child(
@@ -100,13 +107,17 @@ impl MainView {
                 tool("toolbar-next", texts::NEXT)
                     .label("›")
                     .disabled(at_end)
-                    .on_click(Self::on_free(cx, |this, _, cx| this.go(Session::next, cx))),
+                    .on_click(Self::on_free(cx, |this, window, cx| {
+                        this.go(Session::next, window, cx)
+                    })),
             )
             .child(
                 tool("toolbar-last", texts::LAST)
                     .label("»")
                     .disabled(at_end)
-                    .on_click(Self::on_free(cx, |this, _, cx| this.go(Session::last, cx))),
+                    .on_click(Self::on_free(cx, |this, window, cx| {
+                        this.go(Session::last, window, cx)
+                    })),
             )
             .child(
                 tool("toolbar-goto", texts::GO_TO_BUTTON)

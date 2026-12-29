@@ -17,9 +17,15 @@ use crate::texts;
 
 impl MainView {
     /// `go` is one of the functions of the session that move.
-    pub(super) fn go(&mut self, go: impl FnOnce(&mut Session) -> bool, cx: &mut Context<Self>) {
+    pub(super) fn go(
+        &mut self,
+        go: impl FnOnce(&mut Session) -> bool,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         if go(&mut self.session) {
             self.show_current(cx);
+            self.show_in_work(window, cx);
         }
     }
 
@@ -42,7 +48,7 @@ impl MainView {
                 };
                 this.update(cx, |this, cx| {
                     this.close_dialog(window, cx);
-                    this.go(|session| session.go_to(index), cx);
+                    this.go(|session| session.go_to(index), window, cx);
                 })
                 .ok();
             }

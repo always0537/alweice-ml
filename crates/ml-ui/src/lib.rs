@@ -12,5 +12,5 @@ pub mod view;
 
 pub use canvas::Canvas;
 pub use main_view::MainView;
-pub use mode_view::ModeView;
+pub use mode_view::{Badge, Desk, Mark, MarkBox, ModeView, Work};
 pub use tool::{Place, Tool};

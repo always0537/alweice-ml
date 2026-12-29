@@ -1,0 +1,75 @@
+//! The work of the current mode in the open folder.
+
+use std::rc::Rc;
+
+use gpui_kit::{AnyView, Context, Window};
+use ml_session::is_deleted_folder;
+
+use super::MainView;
+use crate::mode_view::{Desk, Work};
+
+/// The views are kept, because the work must not be asked while this window is
+/// being updated, and drawing it is an update.
+pub struct Working {
+    work: Rc<dyn Work>,
+    pub right_panel: AnyView,
+    pub toolbar: Option<AnyView>,
+}
+
+impl MainView {
+    /// Drops the work so far and starts the one of the current folder and mode.
+    pub(super) fn start_work(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.canvas
+            .update(cx, |canvas, cx| canvas.set_tool(None, cx));
+        self.working = None;
+        let (Some(folder), Some(mode)) = (self.session.folder(), self.mode().cloned()) else {
+            return;
+        };
+        let thumbnails = self.thumbnails.entity_id();
+        let desk = Desk {
+            root: folder.root.clone(),
+            images: folder.images.clone(),
+            read_only: is_deleted_folder(&folder.root),
+            saver: self.session.saver(),
+            canvas: self.canvas.clone(),
+            marks_changed: Rc::new(move |cx| cx.notify(thumbnails)),
+        };
+        let wanted = self.opened_mode();
+        let this = cx.weak_entity();
+        window.defer(cx, move |window, cx| {
+            let Some(this) = this.upgrade() else {
+                return;
+            };
+            if this.read(cx).opened_mode() != wanted {
+                return;
+            }
+            let work = mode.start(desk, window, cx);
+            let working = Working {
+                right_panel: work.right_panel(),
+                toolbar: work.toolbar(),
+                work: work.clone(),
+            };
+            let tool = work.tool();
+            let index = this.update(cx, |this, cx| {
+                this.canvas
+                    .update(cx, |canvas, cx| canvas.set_tool(tool, cx));
+                this.working = Some(working);
+                cx.notify();
+                this.session.folder()?.index
+            });
+            if let Some(index) = index {
+                work.show(index, window, cx);
+            }
+        });
+    }
+
+    /// Tells the work which image is the current one. A work that is still to
+    /// start finds out by itself.
+    pub(super) fn show_in_work(&self, window: &Window, cx: &mut Context<Self>) {
+        let index = self.session.folder().and_then(|folder| folder.index);
+        if let (Some(working), Some(index)) = (&self.working, index) {
+            let work = working.work.clone();
+            window.defer(cx, move |window, cx| work.show(index, window, cx));
+        }
+    }
+}
