@@ -4,7 +4,7 @@ use ml_ui::Place;
 use ml_ui::view::View;
 
 use super::*;
-use crate::gesture::Action;
+use crate::gesture::{Action, CharacterKeys};
 
 const RED: Rgb = [0xe6, 0x19, 0x4b];
 const GREEN: Rgb = [0x3c, 0xb4, 0x4b];
@@ -35,7 +35,7 @@ struct Scene {
 impl Scene {
     fn new() -> Self {
         let mut scene = Self {
-            gesture: Gesture::default(),
+            gesture: Gesture::new(CharacterKeys::None),
             boxes: vec![
                 label(0, 0.0, 0.0),
                 label(1, 200.0, 0.0),

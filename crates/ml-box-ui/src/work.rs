@@ -11,12 +11,22 @@ use ml_session::{Format, LabelSet, Parsed};
 use ml_ui::{Desk, Labels, Mark, Tool, Work};
 
 use crate::board::{Board, State};
+use crate::gesture::CharacterKeys;
 use crate::keys::action;
 use crate::marks::mark;
 use crate::panel::Panel;
 use crate::picker::ClassesNotice;
 use crate::tool::BoxTool;
 use crate::toolbar::Toolbar;
+
+/// What typing a letter or a digit does.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Characters {
+    /// Nothing more than the other keys.
+    None,
+    /// It chooses the class with that name, until the user pauses it.
+    Shortcuts,
+}
 
 /// The labeling of one folder with boxes.
 pub struct BoxWork {
@@ -29,10 +39,19 @@ pub struct BoxWork {
 }
 
 impl BoxWork {
-    pub fn start(desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work> {
+    pub fn start(
+        desk: Desk,
+        characters: Characters,
+        window: &mut Window,
+        cx: &mut App,
+    ) -> Rc<dyn Work> {
         // It was about the classes of another folder, or they are read again now.
         window.remove_notification::<ClassesNotice>(cx);
-        let state = cx.new(|cx| State::new(desk.root, desk.saver.clone(), cx));
+        let character_keys = match characters {
+            Characters::None => CharacterKeys::None,
+            Characters::Shortcuts => CharacterKeys::On,
+        };
+        let state = cx.new(|cx| State::new(desk.root, desk.saver.clone(), character_keys, cx));
         let set = LabelSet::new(desk.images, desk.saver, format(), desk.read_only);
         let labels = cx.new(|cx| Labels::new(set, cx));
         let canvas = desk.canvas.entity_id();
@@ -115,7 +134,8 @@ impl Work for BoxWork {
         if self.read_only || !self.board.has_picture(cx) {
             return false;
         }
-        let action = action(key, &self.board.state.read(cx).classes.settings);
+        let state = self.board.state.read(cx);
+        let action = action(key, &state.classes, state.gesture.character_keys());
         action.is_some_and(|action| self.board.act(action, cx))
     }
 }

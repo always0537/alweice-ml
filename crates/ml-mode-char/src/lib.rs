@@ -6,7 +6,7 @@ mod tests;
 use std::rc::Rc;
 
 use gpui_kit::{App, Window};
-use ml_box_ui::BoxWork;
+use ml_box_ui::{BoxWork, Characters};
 use ml_label::{has_single_character_class, is_yolo, parse_class_names};
 use ml_session::{Fit, Mode, ModeId};
 use ml_ui::{Desk, ModeView, Work};
@@ -46,6 +46,6 @@ impl Mode for CharMode {
 
 impl ModeView for CharMode {
     fn start(&self, desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work> {
-        BoxWork::start(desk, window, cx)
+        BoxWork::start(desk, Characters::Shortcuts, window, cx)
     }
 }

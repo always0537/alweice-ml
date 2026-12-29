@@ -23,4 +23,4 @@ mod tool;
 mod toolbar;
 mod work;
 
-pub use work::BoxWork;
+pub use work::{BoxWork, Characters};

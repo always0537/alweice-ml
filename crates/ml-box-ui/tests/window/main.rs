@@ -2,6 +2,7 @@
 //! it. Each test has its own temporary folder for the images and the state file.
 
 mod adding;
+mod characters;
 mod classes;
 mod common;
 mod editing;

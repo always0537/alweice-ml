@@ -5,11 +5,35 @@ fn action_of(key: &'static str) -> Option<Action> {
 }
 
 fn action_with(shortcuts: &[(u32, char)], key: &'static str) -> Option<Action> {
-    let classes = ClassSettings {
-        disabled: vec!["car".to_string()],
-        shortcuts: shortcuts.iter().copied().collect(),
-    };
-    action(&Keystroke::parse(key).unwrap(), &classes)
+    let classes = classes(&[], shortcuts);
+    pressed(key, &classes, CharacterKeys::None)
+}
+
+fn classes(names: &[&str], shortcuts: &[(u32, char)]) -> Classes {
+    Classes {
+        names: names.iter().map(|name| name.to_string()).collect(),
+        names_read: Reading::Done,
+        settings: ClassSettings {
+            disabled: vec!["car".to_string()],
+            shortcuts: shortcuts.iter().copied().collect(),
+        },
+        settings_read: Reading::Done,
+    }
+}
+
+fn pressed(key: &'static str, classes: &Classes, characters: CharacterKeys) -> Option<Action> {
+    action(&Keystroke::parse(key).unwrap(), classes, characters)
+}
+
+fn stroke(key: impl ToString) -> Keystroke {
+    Keystroke {
+        key: key.to_string(),
+        ..Default::default()
+    }
+}
+
+fn typed(key: &'static str, classes: &Classes) -> Option<Action> {
+    pressed(key, classes, CharacterKeys::On)
 }
 
 const SINGLE_KEYS: [(&str, Action); 9] = [
@@ -29,19 +53,19 @@ fn single_keys_also_work_with_shift_but_not_with_others() {
     for (key, expected) in SINGLE_KEYS {
         let mut stroke = Keystroke::parse(key).unwrap();
         assert_eq!(
-            action(&stroke, &ClassSettings::default()),
+            action(&stroke, &Classes::default(), CharacterKeys::None),
             Some(expected),
             "{key}"
         );
         stroke.modifiers.shift = true;
         assert_eq!(
-            action(&stroke, &ClassSettings::default()),
+            action(&stroke, &Classes::default(), CharacterKeys::None),
             Some(expected),
             "shift {key}"
         );
         stroke.key = key.to_ascii_uppercase();
         assert_eq!(
-            action(&stroke, &ClassSettings::default()),
+            action(&stroke, &Classes::default(), CharacterKeys::None),
             Some(expected),
             "upper case {key}"
         );
@@ -50,7 +74,7 @@ fn single_keys_also_work_with_shift_but_not_with_others() {
             stroke.modifiers.control = modifier == "ctrl";
             stroke.modifiers.alt = modifier == "alt";
             assert_eq!(
-                action(&stroke, &ClassSettings::default()),
+                action(&stroke, &Classes::default(), CharacterKeys::None),
                 None,
                 "{modifier} {key}"
             );
@@ -107,4 +131,166 @@ fn a_shortcut_goes_before_erasing_but_not_before_the_taken_keys() {
 fn the_lowest_class_gets_a_shared_shortcut() {
     let shortcuts = [(9999, 'a'), (5, 'a'), (3, 'a')];
     assert_eq!(action_with(&shortcuts, "a"), Some(Action::SetClass(3)));
+}
+
+#[test]
+fn a_character_chooses_the_first_class_with_its_name() {
+    let classes = classes(&["car", "A", "7", "a"], &[]);
+    for (key, class) in [("a", 1), ("shift-a", 1), ("7", 2)] {
+        let expected = Some(Action::SetClass(class));
+        assert_eq!(typed(key, &classes), expected, "{key}");
+    }
+    for key in ["c", "ctrl-a", "alt-a", "win-a"] {
+        assert_eq!(typed(key, &classes), None, "{key}");
+    }
+}
+
+#[test]
+fn characters_go_before_the_other_single_keys() {
+    let names = ["g", "h", "i", "u", "e", "z", "t"];
+    let classes = classes(&names, &[]);
+    for (class, key) in (0..).zip(names) {
+        let expected = Some(Action::SetClass(class));
+        assert_eq!(typed(key, &classes), expected, "{key}");
+    }
+    assert_eq!(typed("ctrl-z", &classes), Some(Action::Undo));
+    assert_eq!(typed("ctrl-t", &classes), Some(Action::ToggleCharacters));
+    for key in ["alt-u", "ctrl-shift-t", "ctrl-alt-t"] {
+        assert_eq!(typed(key, &classes), None, "{key}");
+    }
+}
+
+const TAKEN_AS_SHORTCUTS: [(u32, char); 4] = [(0, 'g'), (1, 'h'), (2, 'i'), (3, 'u')];
+
+/// The keys as they are when no class has their character.
+#[track_caller]
+fn assert_no_class_is_typed(names: &[&str]) {
+    let own = [
+        ("g", Action::ToggleCrosshair),
+        ("h", Action::NextVisibility),
+    ];
+    for shortcuts in [&[][..], &TAKEN_AS_SHORTCUTS] {
+        let classes = classes(names, shortcuts);
+        for (key, expected) in own {
+            assert_eq!(typed(key, &classes), Some(expected), "{key}");
+        }
+        assert_eq!(typed("u", &classes), Some(Action::Clear));
+        assert_eq!(typed("e", &classes), Some(Action::ToggleErasing));
+        for key in ["i", "q", "7"] {
+            assert_eq!(typed(key, &classes), None, "{key}");
+        }
+    }
+    let classes = classes(names, &[(5, 'e'), (6, 'q')]);
+    assert_eq!(typed("e", &classes), Some(Action::SetClass(5)));
+    assert_eq!(typed("q", &classes), Some(Action::SetClass(6)));
+}
+
+#[test]
+fn a_character_without_a_class_is_another_key() {
+    assert_no_class_is_typed(&["car", "A"]);
+}
+
+#[test]
+fn a_folder_without_classes_has_no_characters() {
+    assert_no_class_is_typed(&[]);
+}
+
+#[test]
+fn a_character_goes_before_a_shortcut() {
+    let classes = classes(&["car", "a"], &[(0, 'a')]);
+    assert_eq!(typed("a", &classes), Some(Action::SetClass(1)));
+}
+
+#[test]
+fn characters_do_nothing_until_the_classes_are_read() {
+    for names_read in [Reading::Waiting, Reading::Failed] {
+        let classes = Classes {
+            names_read,
+            ..classes(&[], &[(0, 'a'), (1, 'e'), (2, '7')])
+        };
+        for key in ('a'..='z').chain('0'..='9') {
+            let action = action(&stroke(key), &classes, CharacterKeys::On);
+            assert_eq!(action, Some(Action::Nothing), "{names_read:?} {key}");
+        }
+        for (key, expected) in [
+            ("escape", Action::Leave),
+            ("ctrl-z", Action::Undo),
+            ("ctrl-t", Action::ToggleCharacters),
+            ("delete", Action::Delete),
+            ("up", Action::SelectPrevious),
+            ("down", Action::SelectNext),
+        ] {
+            assert_eq!(typed(key, &classes), Some(expected), "{names_read:?} {key}");
+        }
+        for key in ["[", "]"] {
+            assert_eq!(typed(key, &classes), None, "{names_read:?} {key}");
+        }
+    }
+}
+
+#[test]
+fn a_pause_makes_every_key_what_it_is_without_characters() {
+    let others = [
+        "escape",
+        "delete",
+        "backspace",
+        "up",
+        "down",
+        "left",
+        "right",
+        "[",
+        "]",
+        "!",
+        "enter",
+    ];
+    let letters_and_digits = ('a'..='z').chain('0'..='9').map(stroke);
+    let mut keys = Vec::new();
+    for key in letters_and_digits.chain(others.map(stroke)) {
+        for modifier in ["", "shift", "ctrl", "alt"] {
+            let mut key = key.clone();
+            key.modifiers.shift = modifier == "shift";
+            key.modifiers.control = modifier == "ctrl";
+            key.modifiers.alt = modifier == "alt";
+            keys.push(key);
+        }
+    }
+    keys.retain(|key| !(key.key == "t" && key.modifiers.control));
+    let names = ["car", "A", "7", "u", "e"];
+    for names_read in [Reading::Waiting, Reading::Failed, Reading::Done] {
+        let classes = Classes {
+            names_read,
+            ..classes(&names, &[(0, 'b'), (1, '7'), (2, 'e'), (3, 'u')])
+        };
+        for key in &keys {
+            assert_eq!(
+                action(key, &classes, CharacterKeys::Paused),
+                action(key, &classes, CharacterKeys::None),
+                "{names_read:?} {key:?}"
+            );
+        }
+        assert_eq!(
+            pressed("ctrl-t", &classes, CharacterKeys::Paused),
+            Some(Action::ToggleCharacters)
+        );
+    }
+}
+
+#[test]
+fn without_characters_there_is_nothing_to_type_or_pause() {
+    let classes = classes(&["car", "A"], &[]);
+    for key in ["ctrl-t", "a"] {
+        assert_eq!(pressed(key, &classes, CharacterKeys::None), None, "{key}");
+    }
+}
+
+#[test]
+fn other_keys_are_no_characters() {
+    let names = ["!", "enter", "f1", "車"];
+    let done = classes(&names, &[]);
+    for key in names {
+        for classes in [&done, &Classes::default()] {
+            let action = action(&stroke(key), classes, CharacterKeys::On);
+            assert_eq!(action, None, "{key}");
+        }
+    }
 }

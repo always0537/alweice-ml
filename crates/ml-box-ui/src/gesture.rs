@@ -81,6 +81,19 @@ pub enum Action {
     SelectNext,
     ToggleErasing,
     SetClass(u32),
+    /// Pauses the keys of the characters, or goes on with them.
+    ToggleCharacters,
+    /// For a key that nobody else may use either.
+    Nothing,
+}
+
+/// Whether typing a character chooses the class with that name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CharacterKeys {
+    /// The mode does not have them.
+    None,
+    On,
+    Paused,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -177,10 +190,11 @@ pub struct Gesture {
     crosshair: bool,
     erasing: bool,
     drawing_class: u32,
+    character_keys: CharacterKeys,
 }
 
-impl Default for Gesture {
-    fn default() -> Self {
+impl Gesture {
+    pub fn new(character_keys: CharacterKeys) -> Self {
         Self {
             state: State::Idle,
             selected: None,
@@ -190,11 +204,10 @@ impl Default for Gesture {
             crosshair: true,
             erasing: false,
             drawing_class: 0,
+            character_keys,
         }
     }
-}
 
-impl Gesture {
     pub fn selected(&self) -> Option<usize> {
         self.selected
     }
@@ -217,6 +230,10 @@ impl Gesture {
 
     pub fn drawing_class(&self) -> u32 {
         self.drawing_class
+    }
+
+    pub fn character_keys(&self) -> CharacterKeys {
+        self.character_keys
     }
 
     pub fn mouse(&self) -> Option<Point> {
@@ -417,6 +434,15 @@ impl Gesture {
                 None
             }
             Action::SetClass(class) => self.set_class(class),
+            Action::ToggleCharacters => {
+                self.character_keys = match self.character_keys {
+                    CharacterKeys::None => CharacterKeys::None,
+                    CharacterKeys::On => CharacterKeys::Paused,
+                    CharacterKeys::Paused => CharacterKeys::On,
+                };
+                None
+            }
+            Action::Nothing => None,
         }
     }
 
