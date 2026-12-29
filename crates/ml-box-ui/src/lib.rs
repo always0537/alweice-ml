@@ -2,13 +2,16 @@
 //! labels are boxes uses it, so it does not know which mode it works for.
 
 mod board;
+mod classes;
 mod colors;
 mod edit;
 mod gesture;
 mod keys;
 mod marks;
+mod options;
 mod paint;
 mod panel;
+mod picker;
 mod scene;
 mod shape;
 mod tag;

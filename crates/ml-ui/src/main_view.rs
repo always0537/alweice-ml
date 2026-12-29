@@ -258,7 +258,10 @@ impl MainView {
 }
 
 fn bind_keys(cx: &mut App) {
-    let context = Some(KEY_CONTEXT);
+    // A mode can put a text field into this window. It is further in, but it
+    // leaves letters and the arrow keys at its ends to the bindings out here.
+    let context = format!("{KEY_CONTEXT} && !Input");
+    let context = Some(context.as_str());
     cx.bind_keys([
         KeyBinding::new("escape", CancelScan, context),
         KeyBinding::new("ctrl-o", OpenFolder, context),

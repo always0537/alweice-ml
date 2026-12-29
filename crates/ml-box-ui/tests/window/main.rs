@@ -4,5 +4,6 @@
 mod classes;
 mod common;
 mod editing;
+mod picker;
 mod thumbnails;
 mod toolbar;

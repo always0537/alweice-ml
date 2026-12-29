@@ -2,20 +2,50 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{Disableable, Selectable, Sizable};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Window, div};
+use gpui_kit::{Context, Entity, Pixels, Window, div, px};
 
-use crate::board::Board;
+use crate::board::{Board, Target};
+use crate::colors::class_color;
 use crate::gesture::{Action, Visibility};
+use crate::paint::dot;
+use crate::picker::Picker;
 use crate::texts;
 
+const MAX_NAME_WIDTH: Pixels = px(140.0);
+
 /// The buttons do the same as the keys, and show what the keys changed.
-pub struct Toolbar(Board);
+pub struct Toolbar {
+    board: Board,
+    /// Here and not in the panel, because the panel can be hidden.
+    picker: Entity<Picker>,
+}
 
 impl Toolbar {
-    pub fn new(board: Board, cx: &mut Context<Self>) -> Self {
+    pub fn new(board: Board, window: &mut Window, cx: &mut Context<Self>) -> Self {
         cx.observe(&board.state, |_, _, cx| cx.notify()).detach();
         cx.observe(&board.labels, |_, _, cx| cx.notify()).detach();
-        Self(board)
+        let picker = cx.new(|cx| Picker::new(board.clone(), window, cx));
+        Self { board, picker }
+    }
+
+    fn class_button(&self, cx: &Context<Self>) -> Button {
+        let state = self.board.state.read(cx);
+        let class = state.gesture.drawing_class();
+        let name = match state.classes.name(class) {
+            Some(name) => name.to_string(),
+            None => texts::unnamed_drawing_class(class),
+        };
+        let board = self.board.clone();
+        Button::new("labels-class")
+            .small()
+            .ghost()
+            .tooltip(texts::DRAWING_CLASS)
+            .accessibility_label(name.clone())
+            .child(dot(class_color(class)))
+            .child(div().max_w(MAX_NAME_WIDTH).truncate().child(name))
+            .on_click(move |_, window, cx| {
+                board.choose_class(Target::Drawing, window.mouse_position(), cx);
+            })
     }
 
     fn button(
@@ -25,7 +55,7 @@ impl Toolbar {
         text: &'static str,
         action: Action,
     ) -> Button {
-        let board = self.0.clone();
+        let board = self.board.clone();
         Button::new(id)
             .small()
             .ghost()
@@ -40,8 +70,8 @@ impl Toolbar {
 
 impl Render for Toolbar {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let state = self.0.state.read(cx);
-        let set = self.0.labels.read(cx).set();
+        let state = self.board.state.read(cx);
+        let set = self.board.labels.read(cx).set();
         let (can_undo, can_redo) = (set.can_undo(state.index), set.can_redo(state.index));
         let gesture = &state.gesture;
         let (icon, text) = match gesture.visibility() {
@@ -84,5 +114,7 @@ impl Render for Toolbar {
                 ),
                 gesture.is_erasing(),
             ))
+            .child(self.class_button(cx))
+            .child(self.picker.clone())
     }
 }

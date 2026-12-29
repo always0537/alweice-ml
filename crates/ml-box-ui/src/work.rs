@@ -27,8 +27,8 @@ pub struct BoxWork {
 }
 
 impl BoxWork {
-    pub fn start(desk: Desk, _: &mut Window, cx: &mut App) -> Rc<dyn Work> {
-        let state = cx.new(|cx| State::new(&desk.root, desk.saver.clone(), cx));
+    pub fn start(desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work> {
+        let state = cx.new(|cx| State::new(desk.root, desk.saver.clone(), cx));
         let set = LabelSet::new(desk.images, desk.saver, format(), desk.read_only);
         let labels = cx.new(|cx| Labels::new(set, cx));
         let canvas = desk.canvas.entity_id();
@@ -42,7 +42,7 @@ impl BoxWork {
         let board = Board::new(&desk.canvas, labels, state);
         let toolbar = (!desk.read_only).then(|| {
             let board = board.clone();
-            cx.new(|cx| Toolbar::new(board, cx)).into()
+            cx.new(|cx| Toolbar::new(board, window, cx)).into()
         });
         Rc::new(Self {
             board,
@@ -110,7 +110,7 @@ impl Work for BoxWork {
         if self.read_only || !self.board.has_picture(cx) {
             return false;
         }
-        let action = action(key, &self.board.state.read(cx).class_settings);
+        let action = action(key, &self.board.state.read(cx).classes.settings);
         action.is_some_and(|action| self.board.act(action, cx))
     }
 }

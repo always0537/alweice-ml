@@ -9,8 +9,8 @@ use gpui_kit::base::Root;
 use gpui_kit::prelude::*;
 use gpui_kit::test::{TestEventExt, TestWindowExt};
 use gpui_kit::{
-    AnyWindowHandle, App, ElementId, InputEvent, MouseButton, MouseDownEvent, Pixels, Point,
-    ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, Window, point, px, size,
+    AnyWindowHandle, App, Bounds, ElementId, InputEvent, MouseButton, MouseDownEvent, Pixels,
+    Point, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, Window, point, px, size,
 };
 use image::{Rgb, RgbImage};
 use ml_box_ui::BoxWork;
@@ -217,7 +217,7 @@ impl<'a> Screen<'a> {
     }
 
     /// The window position of a point of the image.
-    fn at(&mut self, x: f64, y: f64) -> Point<Pixels> {
+    pub fn at(&mut self, x: f64, y: f64) -> Point<Pixels> {
         let at = self.view.to_canvas(view::Point { x, y });
         let canvas = self.frame(|window, _| window.find("canvas").bounds().origin);
         canvas + point(px(at.x as f32), px(at.y as f32))
@@ -329,13 +329,27 @@ impl<'a> Screen<'a> {
         self.cx.run_until_parked();
     }
 
-    pub fn click(&mut self, id: &'static str) {
+    /// Types into the text field that has the focus.
+    pub fn type_text(&mut self, text: &str) {
+        self.frame(|window, cx| window.input(text, cx));
+        self.cx.run_until_parked();
+    }
+
+    pub fn click(&mut self, id: impl Into<ElementId>) {
         self.frame(|window, cx| window.click(id, cx));
         self.cx.run_until_parked();
     }
 
     pub fn shows(&mut self, id: impl Into<ElementId>) -> bool {
         self.frame(|window, _| window.try_find(id).is_some())
+    }
+
+    pub fn is_selected(&mut self, id: impl Into<ElementId>) -> bool {
+        self.frame(|window, _| window.find(id).selected()) == Some(true)
+    }
+
+    pub fn bounds(&mut self, id: impl Into<ElementId>) -> Bounds<Pixels> {
+        self.frame(|window, _| window.find(id).bounds())
     }
 
     #[track_caller]

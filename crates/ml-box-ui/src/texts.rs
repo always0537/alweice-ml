@@ -2,6 +2,15 @@
 
 pub const NO_LIST_YET: &str = "標註列表還沒完成";
 
+pub const REDACT: &str = "REDACT";
+pub const REDACT_HINT: &str = "遮蔽";
+pub const CHOOSE_CLASS: &str = "選擇標註類別";
+pub const SEARCH_CLASS: &str = "搜尋或新增類別...";
+pub const CLOSE: &str = "關閉";
+pub const CLASS_DISABLED: &str = "這個類別已停用";
+pub const NO_CLASS_FOUND: &str = "沒有符合的類別";
+pub const CLASSES_UNREADABLE: &str = "無法讀取 class.name，不能新增類別";
+
 pub const UNDO: &str = "復原 (Ctrl+Z)";
 pub const REDO: &str = "重做 (Ctrl+Y)";
 pub const ALL_VISIBLE: &str = "標籤可見性 (H)：全顯示";
@@ -9,3 +18,17 @@ pub const ONLY_BOXES: &str = "標籤可見性 (H)：僅框";
 pub const ALL_HIDDEN: &str = "標籤可見性 (H)：全隱藏";
 pub const CROSSHAIR: &str = "十字準線 (G)";
 pub const ERASE: &str = "範圍刪除模式 (E)";
+pub const DRAWING_CLASS: &str = "點擊更改繪製類別";
+
+pub fn add_class(name: &str) -> String {
+    format!("新增「{name}」")
+}
+
+pub fn class_number(class: u32) -> String {
+    format!("#{class}")
+}
+
+/// For a class that is not in the list.
+pub fn unnamed_drawing_class(class: u32) -> String {
+    format!("Class {class}")
+}

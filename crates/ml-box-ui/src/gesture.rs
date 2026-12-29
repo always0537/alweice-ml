@@ -410,13 +410,17 @@ impl Gesture {
         }
     }
 
+    pub fn set_drawing_class(&mut self, class: u32) {
+        self.drawing_class = class;
+    }
+
     /// Of the selected box, or else of the boxes to come. A box that is being
     /// drawn gets it too.
     pub fn set_class(&mut self, class: u32) -> Option<Wish> {
         if let Some(index) = self.selected {
             return Some(Wish::Edit(Edit::SetClass(index, class)));
         }
-        self.drawing_class = class;
+        self.set_drawing_class(class);
         None
     }
 
