@@ -1,5 +1,6 @@
 //! What the tool, the keys and the toolbar share.
 
+use std::io;
 use std::path::PathBuf;
 
 use gpui_kit::prelude::*;
@@ -8,10 +9,11 @@ use ml_label::{BoxLabels, LabelBox};
 use ml_session::{Label, LabelSet, Saver};
 use ml_ui::{Canvas, Labels, Place};
 
-use crate::classes::Classes;
+use crate::classes::{Classes, add_class, classes_file};
 use crate::edit::{Edit, apply};
 use crate::gesture::{Action, Gesture, Picture, Wish};
 use crate::paint::in_window;
+use crate::texts;
 
 /// Makes the edits of the current image and keeps what is seen of them up to
 /// date.
@@ -29,6 +31,8 @@ pub struct State {
     pub index: usize,
     pub gesture: Gesture,
     pub classes: Classes,
+    pub root: PathBuf,
+    pub saver: Saver,
 }
 
 /// What gets the class that the user chooses.
@@ -56,7 +60,10 @@ impl EventEmitter<ChooseClass> for State {}
 
 impl State {
     pub fn new(root: PathBuf, saver: Saver, cx: &mut Context<Self>) -> Self {
-        let reading = cx.background_spawn(async move { Classes::read(&root, &saver) });
+        let reading = cx.background_spawn({
+            let (root, saver) = (root.clone(), saver.clone());
+            async move { Classes::read(&root, &saver) }
+        });
         cx.spawn(async move |this, cx| {
             let classes = reading.await;
             this.update(cx, |this, cx| {
@@ -70,6 +77,8 @@ impl State {
             index: 0,
             gesture: Gesture::default(),
             classes: Classes::default(),
+            root,
+            saver,
         }
     }
 }
@@ -160,6 +169,28 @@ impl Board {
                 }
             }
         }
+    }
+
+    /// Adds a class to `text`, which is what the file of the classes says now,
+    /// and returns its number. The error is for the user.
+    pub fn add_class(
+        &self,
+        text: io::Result<Option<String>>,
+        name: &str,
+        cx: &mut App,
+    ) -> Result<u32, &'static str> {
+        let text = text.map_err(|_| texts::CLASSES_UNREADABLE)?;
+        self.state.update(cx, |state, cx| {
+            let known = &state.classes.names;
+            let added =
+                add_class(&text.unwrap_or_default(), known, name).ok_or(texts::CLASSES_CHANGED)?;
+            if added.text.is_some() {
+                state.saver.save(&classes_file(&state.root), added.text);
+            }
+            state.classes.names = added.names;
+            cx.notify();
+            Ok(added.class)
+        })
     }
 
     /// A box of the current image.

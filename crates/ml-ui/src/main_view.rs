@@ -25,6 +25,8 @@ use crate::mode_view::ModeView;
 use crate::texts;
 use crate::thumbnails::{Picked, Thumbnails};
 
+pub use notice::show as show_notice;
+
 use opening::Scanning;
 use toolbar::tool;
 use working::Working;

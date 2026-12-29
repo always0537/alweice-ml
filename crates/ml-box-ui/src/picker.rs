@@ -3,6 +3,7 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
+use gpui_kit::component::notification::NotificationType;
 use gpui_kit::component::{ActiveTheme, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -11,8 +12,10 @@ use gpui_kit::{
     anchored, deferred, div, point, px,
 };
 use ml_label::REDACT;
+use ml_ui::show_notice;
 
 use crate::board::{Board, ChooseClass, State, Target};
+use crate::classes::classes_file;
 use crate::colors::class_color;
 use crate::options::{Choice, Line, first_choice, lines, next_choice};
 use crate::paint::dot;
@@ -22,6 +25,9 @@ const WIDTH: Pixels = px(288.0);
 const MAX_LIST_HEIGHT: Pixels = px(240.0);
 /// From the edges of the main window.
 const MARGIN: Pixels = px(10.0);
+
+/// A class could not be added.
+pub struct ClassesNotice;
 
 /// Draws nothing while it is closed.
 pub struct Picker {
@@ -148,9 +154,47 @@ impl Picker {
         };
         match choice {
             Choice::Class(class) => self.board.give_class(class, &open.target, cx),
-            // Classes cannot be added yet.
-            Choice::Add => {}
+            Choice::Add => {
+                let name = open.search.trim().to_string();
+                self.add_class(name, open.target, window, cx);
+            }
         }
+    }
+
+    fn add_class(
+        &mut self,
+        name: String,
+        target: Target,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let state = self.board.state.read(cx);
+        let known = state.classes.names.clone();
+        let (file, saver) = (classes_file(&state.root), state.saver.clone());
+        // Another program may have changed the file since it was read.
+        let reading = cx.background_spawn(async move { saver.read(&file) });
+        cx.spawn_in(window, async move |this, cx| {
+            let text = reading.await;
+            this.update_in(cx, |this, window, cx| {
+                if this.board.state.read(cx).classes.names != known {
+                    // Another class was added meanwhile, and `text` may be older.
+                    this.add_class(name, target, window, cx);
+                    return;
+                }
+                match this.board.add_class(text, &name, cx) {
+                    Ok(class) => this.board.give_class(class, &target, cx),
+                    Err(problem) => show_notice::<ClassesNotice>(
+                        "notice-classes",
+                        NotificationType::Error,
+                        problem.to_string(),
+                        window,
+                        cx,
+                    ),
+                }
+            })
+            .ok();
+        })
+        .detach();
     }
 
     /// Hears each key before the text field.

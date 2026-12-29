@@ -3,6 +3,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use gpui_kit::component::WindowExt;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyView, App, Keystroke, Window};
 use ml_label::BoxLabels;
@@ -13,6 +14,7 @@ use crate::board::{Board, State};
 use crate::keys::action;
 use crate::marks::mark;
 use crate::panel::Panel;
+use crate::picker::ClassesNotice;
 use crate::tool::BoxTool;
 use crate::toolbar::Toolbar;
 
@@ -28,6 +30,8 @@ pub struct BoxWork {
 
 impl BoxWork {
     pub fn start(desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work> {
+        // It was about the classes of another folder, or they are read again now.
+        window.remove_notification::<ClassesNotice>(cx);
         let state = cx.new(|cx| State::new(desk.root, desk.saver.clone(), cx));
         let set = LabelSet::new(desk.images, desk.saver, format(), desk.read_only);
         let labels = cx.new(|cx| Labels::new(set, cx));

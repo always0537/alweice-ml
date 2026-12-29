@@ -10,6 +10,7 @@ pub const CLOSE: &str = "關閉";
 pub const CLASS_DISABLED: &str = "這個類別已停用";
 pub const NO_CLASS_FOUND: &str = "沒有符合的類別";
 pub const CLASSES_UNREADABLE: &str = "無法讀取 class.name，不能新增類別";
+pub const CLASSES_CHANGED: &str = "class.name 已經被改過，請重新開啟資料夾";
 
 pub const UNDO: &str = "復原 (Ctrl+Z)";
 pub const REDO: &str = "重做 (Ctrl+Y)";

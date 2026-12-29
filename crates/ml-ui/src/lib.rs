@@ -13,6 +13,6 @@ pub mod view;
 
 pub use canvas::Canvas;
 pub use labels::Labels;
-pub use main_view::MainView;
+pub use main_view::{MainView, show_notice};
 pub use mode_view::{Badge, Desk, Mark, MarkBox, ModeView, Work};
 pub use tool::{Place, Tool};

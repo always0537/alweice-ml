@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use gpui_kit::base::Root;
 use gpui_kit::prelude::*;
@@ -66,6 +66,10 @@ impl Place {
     }
 }
 
+pub fn modified(file: &Path) -> SystemTime {
+    fs::metadata(file).unwrap().modified().unwrap()
+}
+
 /// The content and the time of the last change of each label file.
 pub fn label_files(folder: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
     fs::read_dir(folder)
@@ -73,7 +77,7 @@ pub fn label_files(folder: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.extension().is_some_and(|extension| extension == "txt"))
         .map(|path| {
-            let modified = fs::metadata(&path).unwrap().modified().unwrap();
+            let modified = modified(&path);
             (path.clone(), (fs::read(path).unwrap(), modified))
         })
         .collect()
@@ -364,6 +368,15 @@ impl<'a> Screen<'a> {
         let saver = self.saver.lock().unwrap().clone().unwrap();
         let text = saver.read(&self.folder.join(file)).unwrap();
         assert_eq!(text.as_deref(), expected, "{file}");
+    }
+
+    /// Lets closed notices and dialogs disappear.
+    pub fn let_animations_end(&mut self) {
+        for _ in 0..4 {
+            self.frame(|_, _| ());
+            self.cx.executor().advance_clock(Duration::from_secs(1));
+            self.cx.run_until_parked();
+        }
     }
 
     /// The way the user closes it. Everything is written after that.
