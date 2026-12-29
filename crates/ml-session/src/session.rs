@@ -6,6 +6,7 @@ use ml_files::{
 };
 
 use crate::mode::{Fit, Mode, ModeId};
+use crate::saver::Saver;
 use crate::writer::{Writer, apply};
 
 /// Deleted images are moved to a folder with this name.
@@ -227,8 +228,14 @@ impl Session {
             .is_some_and(|index| self.go_to(index))
     }
 
-    /// Waits until everything is written. The session can still be used after
-    /// that.
+    /// Saves files on the same thread as the position. Keep the session while the
+    /// saver is used.
+    pub fn saver(&self) -> Saver {
+        self.writer.saver()
+    }
+
+    /// Waits until every write was tried once, also when some failed. The
+    /// session can still be used after that.
     pub fn finish(&mut self) {
         self.writer.finish();
     }

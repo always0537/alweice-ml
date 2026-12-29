@@ -1,4 +1,5 @@
-use std::fs;
+use std::fs::{self, File, OpenOptions};
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -109,4 +110,36 @@ pub fn open(session: &mut Session, root: &Path, count: usize) {
         Next::Ask { suggested, .. } => Some(suggested),
     };
     session.open(prepared, mode);
+}
+
+pub fn text(text: &str) -> Option<String> {
+    Some(text.to_string())
+}
+
+// The other systems this lint is about are not supported.
+#[allow(clippy::permissions_set_readonly_false)]
+pub fn set_read_only(file: &Path, read_only: bool) {
+    let mut permissions = fs::metadata(file).unwrap().permissions();
+    permissions.set_readonly(read_only);
+    fs::set_permissions(file, permissions).unwrap();
+}
+
+/// Until the result is dropped, the file can be read but not replaced or
+/// deleted.
+pub fn keep_others_from_writing(file: &Path) -> File {
+    const FILE_SHARE_READ: u32 = 1;
+    open_shared(file, FILE_SHARE_READ)
+}
+
+/// Until the result is dropped, the file cannot be opened at all.
+pub fn keep_others_from_reading(file: &Path) -> File {
+    open_shared(file, 0)
+}
+
+fn open_shared(file: &Path, share_mode: u32) -> File {
+    OpenOptions::new()
+        .read(true)
+        .share_mode(share_mode)
+        .open(file)
+        .unwrap()
 }
