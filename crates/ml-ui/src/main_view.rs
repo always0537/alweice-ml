@@ -1,0 +1,215 @@
+mod notice;
+mod opening;
+mod toolbar;
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use gpui_kit::component::resizable::{h_resizable, resizable_panel};
+use gpui_kit::component::{ActiveTheme, Theme, ThemeMode, WindowExt};
+use gpui_kit::prelude::*;
+use gpui_kit::{
+    AnyElement, App, Context, Entity, FocusHandle, KeyBinding, Pixels, Subscription,
+    TestSupportExt, Window, actions, div, px,
+};
+use ml_session::{Mode, Session};
+
+use crate::canvas::Canvas;
+use crate::mode_view::ModeView;
+use crate::texts;
+use crate::thumbnails::Thumbnails;
+
+use opening::Scanning;
+
+actions!(main_view, [CancelScan, OpenFolder]);
+
+const KEY_CONTEXT: &str = "MainView";
+
+const LEFT_WIDTH: Pixels = px(180.0);
+const RIGHT_WIDTH: Pixels = px(200.0);
+const MIN_PANEL_WIDTH: Pixels = px(150.0);
+const MAX_PANEL_WIDTH: Pixels = px(600.0);
+
+/// Everything in the window.
+pub struct MainView {
+    modes: Vec<Arc<dyn ModeView>>,
+    session: Session,
+    canvas: Entity<Canvas>,
+    thumbnails: Entity<Thumbnails>,
+    focus: FocusHandle,
+    left_open: bool,
+    right_open: bool,
+    /// The system dialog to choose a folder is open.
+    choosing_folder: bool,
+    scanning: Option<Scanning>,
+    _focus_lost: Subscription,
+}
+
+impl MainView {
+    pub fn new(
+        modes: Vec<Arc<dyn ModeView>>,
+        state_file: PathBuf,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
+        Theme::change(ThemeMode::Dark, Some(window), cx);
+        bind_keys(cx);
+        let focus = cx.focus_handle();
+        focus.focus(window, cx);
+        // Without focus the keys would stop working when the focused control
+        // goes away, for example a notice that was closed.
+        let focus_lost = cx.on_focus_lost(window, |this, window, cx| {
+            if !window.has_active_dialog(cx) {
+                this.focus.focus(window, cx);
+            }
+        });
+        let data_modes = modes
+            .iter()
+            .map(|mode| mode.clone() as Arc<dyn Mode>)
+            .collect();
+        Self {
+            modes,
+            session: Session::new(data_modes, state_file),
+            canvas: cx.new(|cx| Canvas::new(window, cx)),
+            thumbnails: cx.new(|_| Thumbnails::new()),
+            focus,
+            left_open: true,
+            right_open: true,
+            choosing_folder: false,
+            scanning: None,
+            _focus_lost: focus_lost,
+        }
+    }
+
+    /// Whether a folder is on its way. Nothing else may happen meanwhile: the
+    /// position of the new folder is read before it opens, so moving in the
+    /// same folder now would be undone.
+    fn is_busy(&self) -> bool {
+        self.choosing_folder || self.scanning.is_some()
+    }
+
+    /// A listener for a button or a key that does nothing while a folder is on
+    /// its way. The scan screen stops the mouse, but not a focused button.
+    fn on_free<E: 'static>(
+        cx: &Context<Self>,
+        act: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
+    ) -> impl Fn(&E, &mut Window, &mut App) + 'static {
+        cx.listener(move |this, _: &E, window, cx| {
+            if !this.is_busy() {
+                act(this, window, cx);
+            }
+        })
+    }
+
+    fn mode(&self) -> Option<&Arc<dyn ModeView>> {
+        let id = self.session.folder()?.mode?;
+        self.modes.iter().find(|mode| mode.id() == id)
+    }
+
+    /// Shows the current image of the session everywhere.
+    fn show_current(&mut self, cx: &mut Context<Self>) {
+        let Some(folder) = self.session.folder() else {
+            return;
+        };
+        let (images, opened, index) = (folder.images.clone(), folder.opened, folder.index);
+        self.canvas.update(cx, |canvas, cx| {
+            canvas.show(images.clone(), opened, index, cx);
+        });
+        self.thumbnails
+            .update(cx, |thumbnails, cx| thumbnails.show(images, cx));
+        cx.notify();
+    }
+
+    fn message(&self) -> Option<&'static str> {
+        match self.session.folder() {
+            None => Some(texts::NO_FOLDER),
+            Some(folder) if folder.images.is_empty() => Some(texts::NO_IMAGES),
+            Some(_) => None,
+        }
+    }
+
+    fn center(&self) -> impl IntoElement {
+        div()
+            .relative()
+            .size_full()
+            .child(self.canvas.clone())
+            .when_some(self.message(), |this, message| {
+                this.child(
+                    div()
+                        .absolute()
+                        .inset_0()
+                        .flex()
+                        .items_center()
+                        .justify_center()
+                        .child(
+                            div()
+                                .id("main-message")
+                                .aria_label(message)
+                                .child(message)
+                                .test_support(),
+                        ),
+                )
+            })
+    }
+
+    fn panels(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        let mode_panel: Option<AnyElement> = self
+            .mode()
+            .cloned()
+            .map(|mode| mode.right_panel(window, cx));
+        let side_panel = |width: Pixels| {
+            resizable_panel()
+                .fixed()
+                .size(width)
+                .size_range(MIN_PANEL_WIDTH..MAX_PANEL_WIDTH)
+        };
+        h_resizable("panels")
+            .child(
+                side_panel(LEFT_WIDTH).visible(self.left_open).child(
+                    div()
+                        .id("left-panel")
+                        .size_full()
+                        .child(self.thumbnails.clone())
+                        .test_support(),
+                ),
+            )
+            .child(resizable_panel().child(self.center()))
+            .child(
+                side_panel(RIGHT_WIDTH).visible(self.right_open).child(
+                    div()
+                        .id("right-panel")
+                        .size_full()
+                        .children(mode_panel)
+                        .test_support(),
+                ),
+            )
+    }
+}
+
+fn bind_keys(cx: &mut App) {
+    let context = Some(KEY_CONTEXT);
+    cx.bind_keys([
+        KeyBinding::new("escape", CancelScan, context),
+        KeyBinding::new("ctrl-o", OpenFolder, context),
+    ]);
+}
+
+impl Render for MainView {
+    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+        div()
+            .id("main")
+            .key_context(KEY_CONTEXT)
+            .track_focus(&self.focus)
+            .on_action(cx.listener(|this, _: &CancelScan, _, _| this.cancel_scan()))
+            .on_action(Self::on_free::<OpenFolder>(cx, Self::choose_folder))
+            .relative()
+            .size_full()
+            .flex()
+            .flex_col()
+            .bg(cx.theme().background)
+            .text_color(cx.theme().foreground)
+            .child(self.toolbar(cx))
+            .child(div().flex_1().min_h_0().child(self.panels(window, cx)))
+            .children(self.scan_screen(cx))
+    }
+}

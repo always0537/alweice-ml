@@ -3,9 +3,46 @@
 #[cfg(test)]
 mod tests;
 
+use std::path::Path;
+
 use ml_files::ImageFile;
 
 pub const LOADING: &str = "正在載入圖片…";
+
+pub const SHOW_LEFT_PANEL: &str = "顯示縮圖面板";
+pub const HIDE_LEFT_PANEL: &str = "隱藏縮圖面板";
+pub const SHOW_RIGHT_PANEL: &str = "顯示標註面板";
+pub const HIDE_RIGHT_PANEL: &str = "隱藏標註面板";
+pub const OPEN_FOLDER: &str = "開啟資料夾 (Ctrl+O)";
+
+pub const IMAGE_LIST: &str = "圖片列表";
+pub const NO_FOLDER_IN_LIST: &str = "尚未開啟資料夾";
+pub const NO_FOLDER: &str = "請先開啟圖片資料夾";
+pub const NO_IMAGES: &str = "資料夾內沒有圖片";
+
+pub const SCANNING: &str = "正在掃描資料夾...";
+pub const CANCEL: &str = "取消";
+
+pub fn image_count(count: usize) -> String {
+    format!("{count} 張")
+}
+
+pub fn position(index: Option<usize>, total: usize) -> String {
+    let number = index.map_or(0, |index| index + 1);
+    format!("{number} / {total}")
+}
+
+pub fn images_found(count: usize) -> String {
+    format!("已找到 {count} 張圖片")
+}
+
+pub fn folder_not_found(folder: &Path) -> String {
+    format!("找不到資料夾：{}", folder.display())
+}
+
+pub fn folder_unreadable(folder: &Path) -> String {
+    format!("無法讀取資料夾：{}", folder.display())
+}
 
 pub fn unreadable(name: &str) -> String {
     format!("{name}\n無法顯示這張圖片")
