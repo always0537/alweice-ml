@@ -2,6 +2,7 @@ use std::fs::{self, File, OpenOptions};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::SystemTime;
 
 use ml_files::ImageFile;
 use ml_session::{Fit, Mode, ModeId, Next, Session};
@@ -142,4 +143,21 @@ fn open_shared(file: &Path, share_mode: u32) -> File {
         .share_mode(share_mode)
         .open(file)
         .unwrap()
+}
+
+/// The name, content and time of change of each file directly in the folder.
+pub fn files(root: &Path) -> Vec<(String, Vec<u8>, SystemTime)> {
+    let mut files: Vec<_> = fs::read_dir(root)
+        .unwrap()
+        .map(|entry| {
+            let entry = entry.unwrap();
+            (
+                entry.file_name().into_string().unwrap(),
+                fs::read(entry.path()).unwrap(),
+                entry.metadata().unwrap().modified().unwrap(),
+            )
+        })
+        .collect();
+    files.sort();
+    files
 }

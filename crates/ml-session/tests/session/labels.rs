@@ -1,10 +1,9 @@
 use std::fs;
 use std::path::Path;
-use std::time::SystemTime;
 
 use ml_session::Session;
 
-use crate::common::{FIRST, FIRST_FILE, Place, SECOND, open};
+use crate::common::{FIRST, FIRST_FILE, Place, SECOND, files, open};
 
 fn write_label(root: &Path, index: usize, text: &str) {
     fs::write(root.join(format!("{index}.txt")), text).unwrap();
@@ -86,20 +85,4 @@ fn label_files_are_never_touched() {
     let mut after = files(&root);
     after.retain(|(name, ..)| name != ".labeler.conf");
     assert_eq!(after, before);
-}
-
-fn files(root: &Path) -> Vec<(String, Vec<u8>, SystemTime)> {
-    let mut files: Vec<_> = fs::read_dir(root)
-        .unwrap()
-        .map(|entry| {
-            let entry = entry.unwrap();
-            (
-                entry.file_name().into_string().unwrap(),
-                fs::read(entry.path()).unwrap(),
-                entry.metadata().unwrap().modified().unwrap(),
-            )
-        })
-        .collect();
-    files.sort();
-    files
 }

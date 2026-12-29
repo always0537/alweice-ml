@@ -1,4 +1,5 @@
 mod common;
+mod label_set;
 mod labels;
 mod mode;
 mod moving;
