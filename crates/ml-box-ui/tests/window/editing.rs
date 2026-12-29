@@ -12,7 +12,7 @@ fn a_drawn_box_is_saved(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = place.image_folder("a", 2, &[]);
     let mut screen = Screen::open(&place, &folder, cx);
-    screen.assert_label("labels-panel", "標註列表還沒完成");
+    screen.assert_label("labels-count", "0 個物件");
 
     screen.drag((20.1, 10.1), (60.1, 50.1));
     screen.press("right");

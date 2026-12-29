@@ -199,6 +199,21 @@ fn a_box_under_the_mouse_hides_the_others() {
 }
 
 #[test]
+fn a_row_under_the_mouse_does_the_same() {
+    let mut scene = Scene::new();
+    scene.gesture.hover(0, true);
+    scene.assert(&[filled(FIRST, RED), tag(FIRST, "car", RED), redaction(None)]);
+    scene.gesture.hover(0, false);
+    scene.assert(&[
+        outline(FIRST, RED),
+        tag(FIRST, "car", RED),
+        outline(SECOND, GREEN),
+        tag(SECOND, "1", GREEN),
+        redaction(None),
+    ]);
+}
+
+#[test]
 fn a_selected_box_has_handles() {
     let selected = |rect| plain(rect, Some(solid([0x3b, 0x82, 0xf6], 2.5)), None);
     let mut scene = Scene::new();

@@ -44,6 +44,7 @@ impl BoxWork {
         })
         .detach();
         let board = Board::new(&desk.canvas, labels, state);
+        let panel = cx.new(|cx| Panel::new(board.clone(), &desk.canvas, desk.read_only, cx));
         let toolbar = (!desk.read_only).then(|| {
             let board = board.clone();
             cx.new(|cx| Toolbar::new(board, window, cx)).into()
@@ -52,7 +53,7 @@ impl BoxWork {
             board,
             read_only: desk.read_only,
             visible: RefCell::new(0..0),
-            panel: cx.new(|_| Panel).into(),
+            panel: panel.into(),
             toolbar,
         })
     }

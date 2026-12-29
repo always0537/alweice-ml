@@ -331,6 +331,16 @@ impl Gesture {
         Some(Wish::Edit(Edit::Remove(vec![index])))
     }
 
+    /// The mouse came to a box, or left it, somewhere else than on the canvas.
+    pub fn hover(&mut self, index: usize, is_over: bool) {
+        if is_over && matches!(self.state, State::Idle | State::Placed(_)) {
+            self.hovered = Some(index);
+        } else if !is_over && self.hovered == Some(index) {
+            // Not when the mouse is over another one already.
+            self.hovered = None;
+        }
+    }
+
     /// Forgets what is going on.
     pub fn cancel(&mut self) {
         self.state = State::Idle;
@@ -551,7 +561,7 @@ impl Gesture {
         Some(Wish::Edit(Edit::Add(label)))
     }
 
-    fn select(&mut self, index: usize) {
+    pub fn select(&mut self, index: usize) {
         self.cancel();
         self.selected = Some(index);
     }

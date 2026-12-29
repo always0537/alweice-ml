@@ -9,6 +9,7 @@ mod gesture;
 mod keys;
 mod marks;
 mod options;
+mod overview;
 mod paint;
 mod panel;
 mod picker;

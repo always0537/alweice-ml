@@ -829,3 +829,36 @@ fn a_class_goes_to_the_selected_box_or_to_the_boxes_to_come() {
     hand.up(600.0, 200.0);
     assert_eq!(classes(&hand), [REDACT, 1, 7]);
 }
+
+#[test]
+fn the_list_and_the_canvas_share_the_hovering() {
+    let mut hand = Hand::new(&[BOX, [300.0, 100.0, 400.0, 180.0]]);
+    hand.gesture.hover(0, true);
+    assert_eq!(hand.gesture.hovered(), Some(0));
+    // The mouse can come to the next one before it leaves this one.
+    hand.gesture.hover(1, true);
+    hand.gesture.hover(0, false);
+    assert_eq!(hand.gesture.hovered(), Some(1));
+    hand.gesture.hover(1, false);
+    assert_eq!(hand.gesture.hovered(), None);
+
+    hand.gesture.hover(1, true);
+    hand.move_to(150.0, 140.0);
+    hand.gesture.hover(1, false);
+    assert_eq!(hand.gesture.hovered(), Some(0));
+
+    // The mouse does not leave a row that goes away.
+    hand.gesture.hover(1, true);
+    hand.act(Action::SelectPrevious);
+    hand.act(Action::Delete);
+    assert_eq!(hand.gesture.hovered(), None);
+}
+
+#[test]
+fn the_list_does_not_hover_during_a_drag() {
+    let mut hand = Hand::new(&[BOX]);
+    hand.down(300.0, 200.0);
+    hand.move_to(350.0, 250.0);
+    hand.gesture.hover(0, true);
+    assert_eq!(hand.gesture.hovered(), None);
+}

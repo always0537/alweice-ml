@@ -103,6 +103,11 @@ impl Board {
         self.image_size(cx).is_some()
     }
 
+    pub fn can_edit(&self, cx: &App) -> bool {
+        let index = self.state.read(cx).index;
+        self.has_picture(cx) && self.labels.read(cx).set().can_edit(index)
+    }
+
     /// Lets the gesture see the current image.
     pub fn look<R>(
         &self,
@@ -289,7 +294,7 @@ impl Board {
     }
 }
 
-fn boxes(set: &LabelSet<BoxLabels>, index: usize) -> &[LabelBox] {
+pub fn boxes(set: &LabelSet<BoxLabels>, index: usize) -> &[LabelBox] {
     match set.get(index) {
         Label::Ready(labels) => &labels.boxes,
         _ => &[],

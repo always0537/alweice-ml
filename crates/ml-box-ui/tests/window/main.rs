@@ -5,6 +5,7 @@ mod adding;
 mod classes;
 mod common;
 mod editing;
+mod panel;
 mod picker;
 mod thumbnails;
 mod toolbar;

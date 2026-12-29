@@ -90,7 +90,7 @@ fn deleted_images_have_no_box_tools(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = place.image_folder(".deleted", 1, &[]);
     let mut screen = Screen::open(&place, &folder, cx);
-    screen.assert_label("labels-panel", "標註列表還沒完成");
+    screen.assert_label("labels-count", "0 個物件");
     for id in [UNDO, REDO, VISIBILITY, CROSSHAIR, ERASE, SETTINGS, CLASS] {
         assert!(!screen.shows(id), "{id}");
     }

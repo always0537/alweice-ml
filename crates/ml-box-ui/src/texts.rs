@@ -1,6 +1,18 @@
 //! Every text on the screen, so that another language only changes this file.
 
-pub const NO_LIST_YET: &str = "標註列表還沒完成";
+pub const LIST: &str = "標註列表";
+pub const CLEAR_BUTTON: &str = "清除全部標註 (U)";
+pub const READING: &str = "讀取中…";
+pub const NO_BOXES: &str = "此圖片尚無標註";
+pub const READ_ONLY: &str = "這是已刪除圖片的資料夾，只能看，不能編輯。";
+pub const OVERLAP: &str = "與其他框重疊 (IoU > 0.8)";
+pub const CHANGE_CLASS: &str = "更換類別";
+pub const DELETE: &str = "刪除";
+pub const STATISTICS: &str = "統計";
+
+pub const CLEAR_TITLE: &str = "清除全部標註";
+pub const CLEAR_QUESTION: &str = "確定要刪除此圖片的所有標註框嗎？可以用復原 (Ctrl+Z) 救回。";
+pub const CLEAR: &str = "清除";
 
 pub const REDACT: &str = "REDACT";
 pub const REDACT_HINT: &str = "遮蔽";
@@ -31,6 +43,10 @@ pub const ALL_HIDDEN: &str = "標籤可見性 (H)：全隱藏";
 pub const CROSSHAIR: &str = "十字準線 (G)";
 pub const ERASE: &str = "範圍刪除模式 (E)";
 pub const DRAWING_CLASS: &str = "點擊更改繪製類別";
+
+pub fn object_count(count: usize) -> String {
+    format!("{count} 個物件")
+}
 
 pub fn add_class(name: &str) -> String {
     format!("新增「{name}」")

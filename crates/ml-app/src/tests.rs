@@ -21,6 +21,10 @@ fn every_icon_of_the_box_tools_is_there() {
         IconName::EyeOff,
         IconName::Crosshair,
         IconName::Eraser,
+        IconName::Settings2,
+        IconName::Close,
+        IconName::Trash,
+        IconName::TriangleAlert,
         // One that the main window uses.
         IconName::FolderOpen,
     ] {

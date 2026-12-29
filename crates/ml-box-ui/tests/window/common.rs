@@ -333,6 +333,16 @@ impl<'a> Screen<'a> {
         self.cx.run_until_parked();
     }
 
+    pub fn hover(&mut self, id: impl Into<ElementId>) {
+        self.frame(|window, cx| window.hover(id, cx));
+        self.cx.run_until_parked();
+    }
+
+    pub fn right_click(&mut self, id: impl Into<ElementId>) {
+        self.frame(|window, cx| window.right_click(id, cx));
+        self.cx.run_until_parked();
+    }
+
     /// Types into the text field that has the focus.
     pub fn type_text(&mut self, text: &str) {
         self.frame(|window, cx| window.input(text, cx));
