@@ -1,7 +1,11 @@
 #[cfg(test)]
 mod tests;
 
+use std::borrow::Cow;
+use std::mem;
 use std::sync::Arc;
+
+use ml_files::ImageFile;
 
 /// Which images of a folder are listed and which of them is the current one.
 /// Images go by their index in the folder, which never changes. Knows nothing
@@ -10,6 +14,9 @@ use std::sync::Arc;
 pub struct Listing {
     /// One for each image.
     states: Vec<State>,
+    /// All images in the order of their paths. Not the order of the indices: one
+    /// that was added later has a higher index than all before it.
+    order: Vec<usize>,
     /// The images that are `Listed`.
     shown: Arc<[usize]>,
     /// Always in `shown`; `None` only when that is empty.
@@ -29,10 +36,12 @@ enum State {
 }
 
 impl Listing {
-    /// Lists all images. `index` is only used when there is such an image.
+    /// Lists all images, which are in the order of their paths. An `index` that is
+    /// too high means the last one.
     pub fn new(count: usize, index: usize) -> Self {
         Self {
             states: vec![State::Listed; count],
+            order: (0..count).collect(),
             shown: (0..count).collect(),
             index: count.checked_sub(1).map(|last| index.min(last)),
             remembered: None,
@@ -58,8 +67,8 @@ impl Listing {
     /// scan of the folder finds the current image there.
     pub fn position(&self) -> Option<usize> {
         let index = self.index?;
-        let before = (0..index).filter(|index| !self.is_removed(*index));
-        Some(before.count())
+        let before = self.order.iter().take_while(|other| **other != index);
+        Some(before.filter(|other| !self.is_removed(**other)).count())
     }
 
     pub fn is_removed(&self, index: usize) -> bool {
@@ -144,17 +153,61 @@ impl Listing {
         true
     }
 
+    /// Lists removed images again without going to them, and those of `images` that
+    /// are new since the last time. They have to be at its end. The current image
+    /// stays; when there was none, it is the first one listed.
+    pub fn bring_back(&mut self, removed: &[usize], images: &[ImageFile]) {
+        for index in removed {
+            self.states[*index] = State::Listed;
+        }
+        self.add(images);
+        self.update_shown();
+        if self.index.is_none() {
+            self.index = self.shown.first().copied();
+            self.remembered = None;
+        }
+    }
+
+    /// Never changes the order of the images that are here already: it is the one
+    /// the folder was opened with.
+    fn add(&mut self, images: &[ImageFile]) {
+        let path = |index: usize| path_text(&images[index]);
+        let mut new: Vec<_> = (self.states.len()..images.len()).collect();
+        new.sort_by_cached_key(|index| path(*index));
+        self.states.resize(images.len(), State::Listed);
+
+        let mut new = new.into_iter().peekable();
+        for index in mem::take(&mut self.order) {
+            while let Some(new) = new.next_if(|new| path(*new) < path(index)) {
+                self.order.push(new);
+            }
+            self.order.push(index);
+        }
+        self.order.extend(new);
+    }
+
     /// The first such image after this one, or else the last one before it.
     fn neighbor(&self, index: usize, is_wanted: impl Fn(State) -> bool) -> Option<usize> {
-        let is_wanted = |index: &usize| is_wanted(self.states[*index]);
-        (index + 1..self.states.len())
+        let at = self.order.iter().position(|other| *other == index)?;
+        let is_wanted = |index: &&usize| is_wanted(self.states[**index]);
+        self.order[at + 1..]
+            .iter()
             .find(is_wanted)
-            .or_else(|| (0..index).rev().find(is_wanted))
+            .or_else(|| self.order[..at].iter().rev().find(is_wanted))
+            .copied()
     }
 
     fn update_shown(&mut self) {
-        self.shown = (0..self.states.len())
+        self.shown = self
+            .order
+            .iter()
+            .copied()
             .filter(|index| self.states[*index] == State::Listed)
             .collect();
     }
+}
+
+/// What a scan sorts by. `PathBuf` compares in another way.
+fn path_text(image: &ImageFile) -> Cow<'_, str> {
+    image.path.to_string_lossy()
 }

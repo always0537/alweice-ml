@@ -10,3 +10,4 @@ mod removed_labels;
 mod removing;
 mod saver;
 mod state;
+mod trash;

@@ -1,3 +1,5 @@
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -60,7 +62,7 @@ pub struct Folder {
     /// An index into these always means the same image: removed images stay
     /// here.
     pub images: Arc<[ImageFile]>,
-    /// `None` when there are no images.
+    /// `None` when there were no images when the folder was opened.
     pub mode: Option<ModeId>,
     /// The images to list, as indices into `images`, in the order of their
     /// paths.
@@ -71,6 +73,19 @@ pub struct Folder {
     /// Counts up from 1 and is never used again. Tells results that belong to an
     /// earlier folder apart.
     pub opened: u64,
+}
+
+/// What came back from the trash.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Back {
+    /// The images that `Session::remove` took off, by their old index.
+    pub returned: Vec<usize>,
+    /// The images that were deleted before the folder was opened. They are at the
+    /// end of `images` now.
+    pub added: Range<usize>,
+    /// The folder was opened without images and has some now. Nothing was added:
+    /// open it again, so that it gets a mode.
+    pub reopen: bool,
 }
 
 struct Open {
@@ -100,6 +115,8 @@ impl Open {
 pub struct Session {
     modes: Arc<[Arc<dyn Mode>]>,
     open: Option<Open>,
+    /// The folder to go back to. Only while its trash is `open`.
+    outside: Option<Open>,
     last_opened: u64,
     state: AppState,
     writer: Writer,
@@ -112,6 +129,7 @@ impl Session {
         Self {
             modes: modes.into(),
             open: None,
+            outside: None,
             last_opened: 0,
             state: load_state(&state_file).unwrap_or_default(),
             writer: Writer::new(state_file),
@@ -161,19 +179,86 @@ impl Session {
                 .into_iter()
                 .collect(),
         });
-        self.last_opened += 1;
-        let listing = Listing::new(prepared.images.len(), prepared.last_index);
-        self.open = Some(Open {
-            folder: Folder {
-                root: prepared.root,
-                images: prepared.images.into(),
-                mode,
-                shown: listing.shown().clone(),
-                index: listing.index(),
-                opened: self.last_opened,
-            },
-            listing,
-        });
+        self.outside = None;
+        self.open_at(prepared.root, prepared.images, mode, prepared.last_index);
+    }
+
+    /// Opens the images that were deleted from this folder, starting at the first
+    /// one, and keeps the folder for `leave_trash`. The app does not remember the
+    /// trash as the folder opened last. Does nothing in the trash and when no
+    /// folder is open.
+    pub fn enter_trash(&mut self, images: Vec<ImageFile>) {
+        if self.is_trash() {
+            return;
+        }
+        let Some(outside) = self.open.take() else {
+            return;
+        };
+        let root = outside.folder.root.join(DELETED_FOLDER);
+        self.open_at(root, images, outside.folder.mode, 0);
+        self.outside = Some(outside);
+    }
+
+    /// Goes back to the folder as it was before `enter_trash` and lists the
+    /// restored images too, also when they do not match the filter. They come with
+    /// the path they have now. The current image stays; when there was none, it is
+    /// the first one listed.
+    pub fn leave_trash(&mut self, restored: Vec<ImageFile>) -> Back {
+        let outside = self.outside.take();
+        let was_in_trash = outside.is_some();
+        self.open = outside.or(self.open.take());
+
+        let count = self.folder().map_or(0, |folder| folder.images.len());
+        let mut back = Back {
+            returned: Vec::new(),
+            added: count..count,
+            reopen: false,
+        };
+        let Some(open) = self.open.as_mut().filter(|_| was_in_trash) else {
+            return back;
+        };
+        if restored.is_empty() {
+            return back;
+        }
+        if open.folder.mode.is_none() {
+            back.reopen = true;
+            return back;
+        }
+
+        let known: HashMap<_, _> = (open.folder.images.iter().enumerate())
+            .map(|(index, image)| (folder_key(&image.path), index))
+            .collect();
+        let mut seen = HashSet::new();
+        let mut added = Vec::new();
+        for image in restored {
+            let key = folder_key(&image.path);
+            match known.get(&key) {
+                _ if seen.contains(&key) => {}
+                None => added.push(image),
+                Some(index) if open.listing.is_removed(*index) => back.returned.push(*index),
+                Some(_) => {}
+            }
+            seen.insert(key);
+        }
+        if back.returned.is_empty() && added.is_empty() {
+            return back;
+        }
+        back.added.end += added.len();
+        if !added.is_empty() {
+            let images = open.folder.images.iter().cloned();
+            open.folder.images = images.chain(added).collect();
+        }
+        open.listing.bring_back(&back.returned, &open.folder.images);
+        open.update_folder();
+        save_position(&self.writer, open);
+        back
+    }
+
+    /// Whether the open folder holds deleted images: the trash of a folder, or a
+    /// `.deleted` folder that was opened itself.
+    pub fn is_trash(&self) -> bool {
+        self.folder()
+            .is_some_and(|folder| is_deleted_folder(&folder.root))
     }
 
     pub fn folder(&self) -> Option<&Folder> {
@@ -188,9 +273,12 @@ impl Session {
         Box::new(move || root.map_or_else(Vec::new, |root| choices(&modes, &root)))
     }
 
-    /// Lists all images again. Does nothing when no folder is open or it was
-    /// opened without a mode.
+    /// Lists all images again. Does nothing when no folder is open, when it was
+    /// opened without a mode, and after `enter_trash`.
     pub fn switch_mode(&mut self, mode: ModeId) {
+        if self.outside.is_some() {
+            return;
+        }
         let Some(open) = &mut self.open else {
             return;
         };
@@ -235,14 +323,15 @@ impl Session {
 
     /// Lists only these images, or all of them for `None`. They are indices into
     /// `images` of the folder with this `opened`; does nothing when that folder is
-    /// not open any more. When the current image is not listed, the first one that
-    /// is becomes the current one. When nothing is listed, the session remembers
-    /// the current image and goes back to it once it is listed again.
+    /// not open any more. A folder whose trash is open still counts. When the
+    /// current image is not listed, the first one that is becomes the current one.
+    /// When nothing is listed, the session remembers the current image and goes
+    /// back to it once it is listed again.
     pub fn list_only(&mut self, opened: u64, matches: Option<Vec<usize>>) {
-        let open = self
-            .open
-            .as_mut()
-            .filter(|open| open.folder.opened == opened);
+        let open = [&mut self.open, &mut self.outside]
+            .into_iter()
+            .flatten()
+            .find(|open| open.folder.opened == opened);
         if let Some(open) = open
             && open.change(|listing| listing.list_only(matches.as_deref()))
         {
@@ -313,6 +402,28 @@ impl Session {
         self.writer.finish();
     }
 
+    fn open_at(
+        &mut self,
+        root: PathBuf,
+        images: Vec<ImageFile>,
+        mode: Option<ModeId>,
+        index: usize,
+    ) {
+        self.last_opened += 1;
+        let listing = Listing::new(images.len(), index);
+        self.open = Some(Open {
+            folder: Folder {
+                root,
+                images: images.into(),
+                mode,
+                shown: listing.shown().clone(),
+                index: listing.index(),
+                opened: self.last_opened,
+            },
+            listing,
+        });
+    }
+
     /// Saves the position when the current image is now another one, and returns
     /// whether it is.
     fn change(&mut self, change: impl FnOnce(&mut Listing)) -> bool {
@@ -352,7 +463,8 @@ impl Session {
     }
 }
 
-/// Does nothing when there is no current image.
+/// Does nothing when there is no current image, and for deleted images: the trash
+/// of a folder is a `.deleted` folder too.
 fn save_position(writer: &Writer, open: &Open) {
     if let Some(position) = open.listing.position()
         && !is_deleted_folder(&open.folder.root)
