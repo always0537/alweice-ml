@@ -56,7 +56,9 @@ pub fn lines(classes: &Classes, search: &str) -> Vec<Line> {
         .iter()
         .filter(|name| name.to_lowercase() == wanted)
         .peekable();
-    let is_new = same_name.peek().is_none();
+    // Somebody who types the name of the redaction does not want a class that is
+    // only called the same.
+    let is_new = same_name.peek().is_none() && wanted != texts::REDACT.to_lowercase();
     let is_disabled = same_name.any(|name| classes.is_disabled(name));
     if !search.is_empty() && is_new && classes.names_read == Reading::Done {
         lines.push(Line::Add(search.to_string()));
@@ -78,13 +80,19 @@ pub fn lines(classes: &Classes, search: &str) -> Vec<Line> {
     lines
 }
 
-/// What Enter chooses at first. Never the redaction: it would be easy to choose
-/// by accident when nothing is found.
-pub fn first_choice(lines: &[Line]) -> Option<Choice> {
+/// What Enter chooses at first: the class with exactly this name, or else the
+/// first line. Never the redaction: it would be easy to choose by accident when
+/// nothing is found.
+pub fn first_choice(lines: &[Line], search: &str) -> Option<Choice> {
+    let wanted = search.trim().to_lowercase();
+    let is_exact =
+        |line: &&Line| matches!(line, Line::Class { name, .. } if name.to_lowercase() == wanted);
+    let mut choices = lines.iter().filter(|line| **line != Line::Redact);
     lines
         .iter()
-        .filter(|line| **line != Line::Redact)
-        .find_map(Line::choice)
+        .find(is_exact)
+        .and_then(Line::choice)
+        .or_else(|| choices.find_map(Line::choice))
 }
 
 /// Goes around at both ends.

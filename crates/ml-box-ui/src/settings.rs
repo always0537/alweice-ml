@@ -93,7 +93,7 @@ impl Draft {
     }
 }
 
-/// The class for new boxes after the settings were changed. A disabled class is
+/// The class for new boxes once the settings were read or changed. A disabled class is
 /// replaced by the first one that is not, or by 0 when there is none.
 pub fn drawing_class(class: u32, names: &[String], settings: &ClassSettings) -> u32 {
     let is_enabled = |name: &String| !settings.disabled.contains(name);

@@ -121,7 +121,7 @@ impl Picker {
         };
         open.search = search;
         let lines = lines(&self.board.state.read(cx).classes, &open.search);
-        open.highlight(first_choice(&lines), &lines);
+        open.highlight(first_choice(&lines, &open.search), &lines);
         cx.notify();
     }
 
@@ -135,7 +135,7 @@ impl Picker {
             .iter()
             .any(|line| line.choice().is_some() && line.choice() == open.highlighted);
         if !is_there {
-            open.highlight(first_choice(&lines), &lines);
+            open.highlight(first_choice(&lines, &open.search), &lines);
         }
     }
 

@@ -70,6 +70,8 @@ impl State {
             let classes = reading.await;
             this.update(cx, |this, cx| {
                 this.classes = classes;
+                // Until now only the redaction could be chosen, and it stays.
+                this.check_drawing_class();
                 cx.notify();
             })
             .ok();
@@ -82,6 +84,14 @@ impl State {
             root,
             saver,
         }
+    }
+
+    /// Call it when the settings change. After that the user can still choose a
+    /// disabled class with its shortcut.
+    fn check_drawing_class(&mut self) {
+        let class = self.gesture.drawing_class();
+        let class = drawing_class(class, &self.classes.names, &self.classes.settings);
+        self.gesture.set_drawing_class(class);
     }
 }
 
@@ -180,13 +190,11 @@ impl Board {
 
     pub fn save_class_settings(&self, settings: ClassSettings, cx: &mut App) {
         self.state.update(cx, |state, cx| {
-            let drawing = state.gesture.drawing_class();
-            let drawing = drawing_class(drawing, &state.classes.names, &settings);
-            state.gesture.set_drawing_class(drawing);
             state
                 .saver
                 .save_class_settings(&state.root, settings.clone());
             state.classes.settings = settings;
+            state.check_drawing_class();
             cx.notify();
         });
     }

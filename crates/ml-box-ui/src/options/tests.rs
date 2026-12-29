@@ -110,7 +110,39 @@ fn enter_chooses_a_class_or_a_new_one_but_no_redaction() {
         ("van", None),
     ] {
         let lines = lines(&classes(), search);
-        assert_eq!(first_choice(&lines), expected, "{search}");
+        assert_eq!(first_choice(&lines, search), expected, "{search}");
+    }
+}
+
+#[test]
+fn the_name_of_the_redaction_is_not_a_new_class() {
+    for search in ["redact", " REDACT "] {
+        let lines = lines(&classes(), search);
+        assert_eq!(lines, [message("沒有符合的類別"), Line::Redact], "{search}");
+        assert_eq!(first_choice(&lines, search), None, "{search}");
+        let next = next_choice(&lines, None, true);
+        assert_eq!(next, Some(Choice::Class(REDACT)), "{search}");
+    }
+    // It is no longer the whole name.
+    assert!(lines(&classes(), "redacted").contains(&add("redacted")));
+}
+
+#[test]
+fn enter_prefers_the_class_with_exactly_this_name() {
+    let mut classes = classes();
+    classes.names = ["car wheel", "van door", "Car", "van"]
+        .map(String::from)
+        .to_vec();
+    for (search, expected) in [
+        (" cAR ", Choice::Class(2)),
+        ("ca", Choice::Class(0)),
+        // The one with exactly this name is turned off.
+        ("van", Choice::Class(1)),
+    ] {
+        let lines = lines(&classes, search);
+        assert_eq!(first_choice(&lines, search), Some(expected), "{search}");
+        // The order stays.
+        assert_eq!(lines[0].choice(), first_choice(&lines, ""), "{search}");
     }
 }
 

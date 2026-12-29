@@ -205,6 +205,12 @@ fn the_drawing_class_does_not_stay_disabled(cx: &mut TestAppContext) {
     screen.assert_label("labels-class", "bus");
     screen.press("a");
     screen.assert_label("labels-class", "car");
+
+    // The settings are read again.
+    screen.open_folder(&folder);
+    screen.assert_label("labels-class", "bus");
+    screen.press("a");
+    screen.assert_label("labels-class", "car");
     screen.close();
 }
 
