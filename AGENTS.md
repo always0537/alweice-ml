@@ -20,6 +20,7 @@ Alweice-ML is a Windows desktop app for labeling images, written in Rust with GP
 | `xtask/` | The checks behind `cargo xtask` |
 | `installer/` | The Inno Setup script of the installer, its test, and `test-app/`, a small program that stands in for the app in that test |
 | `.github/workflows/ci.yml` | Runs the same checks on pull requests and `main` |
+| `.github/workflows/installer.yml` | Builds the installer and runs `installer/test.ps1` on pull requests that can change it |
 | `REVIEW_RULE.md` | What a review checks in this repo |
 
 Add a row when you add a crate.
