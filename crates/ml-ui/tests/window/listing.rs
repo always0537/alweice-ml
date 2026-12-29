@@ -19,7 +19,8 @@ fn only_the_listed_images_are_there(cx: &mut TestAppContext) {
 
     screen.list_only(Some(&[1, 3, 5]));
     assert_eq!(screen.listed(), ["001.bmp", "003.bmp", "005.bmp"]);
-    screen.assert_label("thumbnails-count", "3 張");
+    screen.assert_label("thumbnails-title", "篩選結果");
+    screen.assert_label("thumbnails-count", "3 張 / 120 張");
     screen.assert_label("toolbar-position", "2 / 3");
     screen.assert_label("canvas-picture", "003.bmp");
     assert_eq!(screen.log.take_seen(), [[1, 3, 5]]);
@@ -52,13 +53,14 @@ fn only_the_listed_images_are_there(cx: &mut TestAppContext) {
     screen.assert_label("canvas-picture", "005.bmp");
 
     screen.list_only(None);
+    screen.assert_label("thumbnails-title", "圖片列表");
     screen.assert_label("thumbnails-count", "120 張");
     screen.assert_label("toolbar-position", "6 / 120");
     assert_eq!(screen.listed()[..2], ["000.bmp", "001.bmp"]);
 }
 
 #[gpui_kit::test]
-fn there_is_no_panel_without_an_image(cx: &mut TestAppContext) {
+fn an_empty_result_says_so(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = place.known_folder("a", 3);
     let mut screen = Screen::start(&place, cx);
@@ -70,8 +72,9 @@ fn there_is_no_panel_without_an_image(cx: &mut TestAppContext) {
     assert!(!screen.shows("fake-panel"));
     assert!(!screen.shows("canvas-picture"));
     screen.assert_label("toolbar-position", "0 / 0");
-    screen.assert_label("main-message", "資料夾內沒有圖片");
-    screen.assert_label("thumbnails-message", "資料夾內沒有圖片");
+    assert!(!screen.shows("canvas-message"));
+    screen.assert_label("main-message", "篩選結果為空");
+    screen.assert_label("thumbnails-message", "篩選結果為空");
 
     screen.list_only(None);
     screen.assert_label("fake-panel", ALWAYS);

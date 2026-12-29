@@ -24,10 +24,12 @@ pub const SWITCH_MODE: &str = "切換工作模式";
 pub const FIT: &str = "符合視窗大小";
 
 pub const IMAGE_LIST: &str = "圖片列表";
+pub const FILTERED_LIST: &str = "篩選結果";
 pub const NO_FOLDER_IN_LIST: &str = "尚未開啟資料夾";
 pub const NO_FOLDER: &str = "請先開啟圖片資料夾";
 pub const NO_IMAGES: &str = "資料夾內沒有圖片";
 pub const NO_DELETED_IMAGES: &str = "沒有刪除的圖片";
+pub const NO_MATCHES: &str = "篩選結果為空";
 
 pub const SCANNING: &str = "正在掃描資料夾...";
 pub const CANCEL: &str = "取消";
@@ -68,8 +70,21 @@ pub const START_OVER: &str = "改用這個格式";
 pub const START_OVER_WARNING: &str =
     "標註檔原本的內容會被換掉，而且不能用復原救回。還沒編輯之前，檔案不會變。";
 
-pub fn image_count(count: usize) -> String {
-    format!("{count} 張")
+/// `listed` of `all` images are in the list. A filter is on when that is not all.
+pub fn list_title(listed: usize, all: usize) -> &'static str {
+    if listed < all {
+        FILTERED_LIST
+    } else {
+        IMAGE_LIST
+    }
+}
+
+pub fn image_count(listed: usize, all: usize) -> String {
+    if listed < all {
+        format!("{listed} 張 / {all} 張")
+    } else {
+        format!("{all} 張")
+    }
 }
 
 /// `place` counts from 1 and is `None` without a current image.

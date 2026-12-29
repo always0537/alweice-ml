@@ -132,3 +132,28 @@ fn labels_that_become_unread_are_read(cx: &mut TestAppContext) {
     // Two changes and two batches. Reading twice at once would make it more.
     assert_eq!(heard.take(), 4);
 }
+
+#[gpui_kit::test]
+fn progress_leaves_out_deleted_images(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let labels = labels(&folder, 102, cx);
+    let progress = |cx: &mut TestAppContext| labels.read_with(cx, |labels, _| labels.progress());
+    cx.executor().tick();
+    labels.update(cx, |labels, cx| {
+        labels.change(cx, |set| {
+            // One of the first batch, and one of the second.
+            set.remove(0);
+            set.remove(101);
+        });
+    });
+    assert_eq!(progress(cx), (0, 100));
+    while progress(cx).0 == 0 {
+        assert!(cx.executor().tick(), "nothing was read");
+    }
+    assert_eq!(progress(cx), (63, 100));
+
+    cx.run_until_parked();
+    assert_eq!(progress(cx), (100, 100));
+    labels.update(cx, |labels, cx| labels.change(cx, |set| set.put_back(0)));
+    assert_eq!(progress(cx), (100, 101));
+}

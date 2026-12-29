@@ -34,6 +34,8 @@ pub struct Thumbnails {
     images: Option<Arc<[ImageFile]>>,
     /// The image of each row, as an index into `images`.
     shown: Arc<[usize]>,
+    /// How many images are not deleted, listed or not.
+    all: usize,
     /// What to say when there are no rows.
     empty: &'static str,
     opened: u64,
@@ -43,6 +45,20 @@ pub struct Thumbnails {
     /// What the work was told last.
     seen: Option<Vec<usize>>,
     scroll: UniformListScrollHandle,
+}
+
+/// What to show.
+pub struct List {
+    pub images: Arc<[ImageFile]>,
+    /// The listed images in their order.
+    pub shown: Arc<[usize]>,
+    /// How many images are not deleted, listed or not.
+    pub all: usize,
+    /// Counts how many times a folder was opened.
+    pub opened: u64,
+    pub current: Option<usize>,
+    /// What to say when no image is listed.
+    pub empty: &'static str,
 }
 
 /// The user clicked the image with this index.
@@ -55,6 +71,7 @@ impl Thumbnails {
         Self {
             images: None,
             shown: Arc::new([]),
+            all: 0,
             empty: texts::NO_IMAGES,
             opened: 0,
             current: None,
@@ -65,18 +82,17 @@ impl Thumbnails {
         }
     }
 
-    /// `opened` counts how many times a folder was opened. `shown` are the listed
-    /// images in their order, and `empty` is what to say when there are none.
-    pub fn show(
-        &mut self,
-        images: Arc<[ImageFile]>,
-        shown: Arc<[usize]>,
-        opened: u64,
-        current: Option<usize>,
-        empty: &'static str,
-        cx: &mut Context<Self>,
-    ) {
-        if (opened, current) == (self.opened, self.current) && shown == self.shown {
+    pub fn show(&mut self, list: List, cx: &mut Context<Self>) {
+        let List {
+            images,
+            shown,
+            all,
+            opened,
+            current,
+            empty,
+        } = list;
+        let is_same = (opened, current, all) == (self.opened, self.current, self.all);
+        if is_same && shown == self.shown {
             return;
         }
         let before = (self.opened, self.current, self.current_row());
@@ -86,6 +102,7 @@ impl Thumbnails {
         }
         self.images = Some(images);
         self.shown = shown;
+        self.all = all;
         self.empty = empty;
         self.opened = opened;
         self.current = current;
@@ -328,7 +345,8 @@ impl UniformListDecoration for VisibleRange {
 impl Render for Thumbnails {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         let count = self.shown.len();
-        let count_text: SharedString = texts::image_count(count).into();
+        let title = texts::list_title(count, self.all);
+        let count_text: SharedString = texts::image_count(count, self.all).into();
         div()
             .id("thumbnails")
             .size_full()
@@ -343,7 +361,14 @@ impl Render for Thumbnails {
                     .px_2()
                     .py_1()
                     .text_sm()
-                    .child(div().truncate().child(texts::IMAGE_LIST))
+                    .child(
+                        div()
+                            .id("thumbnails-title")
+                            .aria_label(title)
+                            .truncate()
+                            .child(title)
+                            .test_support(),
+                    )
                     .child(
                         div()
                             .id("thumbnails-count")

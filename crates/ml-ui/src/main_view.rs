@@ -30,7 +30,7 @@ use crate::canvas::Canvas;
 use crate::dialog::{self, Act};
 use crate::mode_view::ModeView;
 use crate::texts;
-use crate::thumbnails::{Picked, Thumbnails};
+use crate::thumbnails::{List, Picked, Thumbnails};
 
 pub use notice::show as show_notice;
 
@@ -214,10 +214,16 @@ impl MainView {
         self.canvas.update(cx, |canvas, cx| {
             canvas.show(images.clone(), shown.clone(), opened, index, cx);
         });
-        let empty = self.empty_text();
-        self.thumbnails.update(cx, |thumbnails, cx| {
-            thumbnails.show(images, shown, opened, index, empty, cx);
-        });
+        let list = List {
+            images,
+            shown,
+            all: self.image_count(),
+            opened,
+            current: index,
+            empty: self.empty_text(),
+        };
+        self.thumbnails
+            .update(cx, |thumbnails, cx| thumbnails.show(list, cx));
         cx.notify();
     }
 
@@ -232,9 +238,22 @@ impl MainView {
     fn empty_text(&self) -> &'static str {
         if self.session.is_trash() {
             texts::NO_DELETED_IMAGES
+        } else if self.image_count() > 0 {
+            texts::NO_MATCHES
         } else {
             texts::NO_IMAGES
         }
+    }
+
+    /// How many images are not deleted, listed or not.
+    fn image_count(&self) -> usize {
+        let count = self
+            .session
+            .folder()
+            .map_or(0, |folder| folder.images.len());
+        (0..count)
+            .filter(|index| !self.session.is_removed(*index))
+            .count()
     }
 
     fn change_brightness(&mut self, steps: i32, cx: &mut Context<Self>) {

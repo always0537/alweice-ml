@@ -2,6 +2,7 @@
 
 mod canvas;
 pub mod dialog;
+mod filter;
 mod labels;
 mod loaded;
 mod locked_panel;
@@ -14,6 +15,7 @@ mod tool;
 pub mod view;
 
 pub use canvas::Canvas;
+pub use filter::{Filter, Matches};
 pub use labels::Labels;
 pub use locked_panel::LockedPanel;
 pub use main_view::{MainView, show_notice};
