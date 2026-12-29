@@ -11,9 +11,9 @@ use gpui_kit::{App, Context, Entity, FocusHandle, SharedString, TestSupportExt, 
 use ml_session::{Choice, Fit, ModeId};
 
 use super::MainView;
-use super::dialog::{Act, Buttons};
 use super::notice::{self, LabelsNotice};
 
+use crate::dialog::{Act, Buttons, on_enter};
 use crate::texts;
 
 pub struct Question {
@@ -226,7 +226,6 @@ fn body(
     focus: &FocusHandle,
     cx: &App,
 ) -> impl IntoElement {
-    let confirm = confirm.clone();
     let select = selected.clone();
     div()
         .id("mode-picker")
@@ -235,14 +234,7 @@ fn body(
         .flex_col()
         .gap_3()
         // A focused radio button keeps Enter for itself.
-        .capture_key_down(move |event, window, cx| {
-            let key = &event.keystroke;
-            if key.key == "enter" && !key.modifiers.modified() {
-                cx.stop_propagation();
-                window.prevent_default();
-                confirm(window, cx);
-            }
-        })
+        .capture_key_down(on_enter(confirm))
         .children(lost.map(|lost| {
             div()
                 .id("mode-lost")

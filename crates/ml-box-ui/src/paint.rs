@@ -1,8 +1,10 @@
 //! Puts the shapes of a scene on the screen.
 
+use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Background, BorderStyle, Bounds, FontWeight, Hsla, PathBuilder, Pixels, Point,
-    SharedString, TextAlign, TextRun, Window, black, point, px, quad, rgb, size, transparent_black,
+    SharedString, TextAlign, TextRun, Window, black, div, point, px, quad, rgb, size,
+    transparent_black,
 };
 use ml_ui::view;
 
@@ -10,11 +12,21 @@ use crate::colors::Rgb;
 use crate::scene::{Line, Shape};
 use crate::shape::Rect;
 
+const DOT: Pixels = px(10.0);
 const TAG_SIZE: Pixels = px(11.0);
 const TAG_LINE_HEIGHT: Pixels = px(14.0);
 
 pub fn to_hsla([red, green, blue]: Rgb) -> Hsla {
     rgb(u32::from_be_bytes([0, red, green, blue])).into()
+}
+
+/// Shows the color of a class next to its name.
+pub fn dot(color: Rgb) -> impl IntoElement {
+    div()
+        .flex_none()
+        .size(DOT)
+        .rounded_full()
+        .bg(to_hsla(color))
 }
 
 /// `area` is the canvas, in window coordinates.
@@ -55,7 +67,7 @@ pub fn paint(shapes: Vec<Shape>, area: Bounds<Pixels>, window: &mut Window, cx: 
     }
 }
 
-fn in_window(at: view::Point, area: Bounds<Pixels>) -> Point<Pixels> {
+pub fn in_window(at: view::Point, area: Bounds<Pixels>) -> Point<Pixels> {
     area.origin + point(px(at.x as f32), px(at.y as f32))
 }
 

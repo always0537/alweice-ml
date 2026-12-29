@@ -3,6 +3,7 @@ use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
+use gpui_kit::component::WindowExt;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyView, App, Keystroke, Window};
 use ml_label::BoxLabels;
@@ -13,6 +14,7 @@ use crate::board::{Board, State};
 use crate::keys::action;
 use crate::marks::mark;
 use crate::panel::Panel;
+use crate::picker::ClassesNotice;
 use crate::tool::BoxTool;
 use crate::toolbar::Toolbar;
 
@@ -27,8 +29,10 @@ pub struct BoxWork {
 }
 
 impl BoxWork {
-    pub fn start(desk: Desk, _: &mut Window, cx: &mut App) -> Rc<dyn Work> {
-        let state = cx.new(|cx| State::new(&desk.root, desk.saver.clone(), cx));
+    pub fn start(desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work> {
+        // It was about the classes of another folder, or they are read again now.
+        window.remove_notification::<ClassesNotice>(cx);
+        let state = cx.new(|cx| State::new(desk.root, desk.saver.clone(), cx));
         let set = LabelSet::new(desk.images, desk.saver, format(), desk.read_only);
         let labels = cx.new(|cx| Labels::new(set, cx));
         let canvas = desk.canvas.entity_id();
@@ -40,15 +44,16 @@ impl BoxWork {
         })
         .detach();
         let board = Board::new(&desk.canvas, labels, state);
+        let panel = cx.new(|cx| Panel::new(board.clone(), &desk.canvas, desk.read_only, cx));
         let toolbar = (!desk.read_only).then(|| {
             let board = board.clone();
-            cx.new(|cx| Toolbar::new(board, cx)).into()
+            cx.new(|cx| Toolbar::new(board, window, cx)).into()
         });
         Rc::new(Self {
             board,
             read_only: desk.read_only,
             visible: RefCell::new(0..0),
-            panel: cx.new(|_| Panel).into(),
+            panel: panel.into(),
             toolbar,
         })
     }
@@ -110,6 +115,7 @@ impl Work for BoxWork {
         if self.read_only || !self.board.has_picture(cx) {
             return false;
         }
-        action(key).is_some_and(|action| self.board.act(action, cx))
+        let action = action(key, &self.board.state.read(cx).classes.settings);
+        action.is_some_and(|action| self.board.act(action, cx))
     }
 }

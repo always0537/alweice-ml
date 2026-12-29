@@ -40,6 +40,10 @@ pub const CLOSE_UNSAVED_WARNING: &str = "現在關閉會失去這些檔案最後
 pub const RETRY: &str = "重試";
 pub const DISCARD_AND_CLOSE: &str = "放棄並關閉";
 
+pub const START_OVER: &str = "改用這個格式";
+pub const START_OVER_WARNING: &str =
+    "標註檔原本的內容會被換掉，而且不能用復原救回。還沒編輯之前，檔案不會變。";
+
 pub fn image_count(count: usize) -> String {
     format!("{count} 張")
 }

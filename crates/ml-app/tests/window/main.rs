@@ -48,14 +48,14 @@ fn uses_another_mode_than_the_suggested_one(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn every_right_panel_says_what_is_not_ready(cx: &mut TestAppContext) {
+fn every_mode_has_its_own_right_panel(cx: &mut TestAppContext) {
     let place = Place::new();
     let mut screen = Screen::start(&place, cx);
 
     for (name, mode, panel, text) in [
         ("a", "mode-attr", "attr-panel", "這個模式的標記功能還沒完成"),
-        ("b", "mode-char", "labels-panel", "標註列表還沒完成"),
-        ("c", "mode-box", "labels-panel", "標註列表還沒完成"),
+        ("b", "mode-char", "labels-count", "0 個物件"),
+        ("c", "mode-box", "labels-count", "0 個物件"),
     ] {
         let folder = place.image_folder(name, &[PLATES, CHARACTERS]);
         screen.open_in(&folder, mode);

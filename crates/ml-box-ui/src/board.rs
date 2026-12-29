@@ -1,17 +1,21 @@
 //! What the tool, the keys and the toolbar share.
 
-use std::path::Path;
+use std::io;
+use std::path::PathBuf;
 
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, WeakEntity};
-use ml_label::{BoxLabels, LabelBox, parse_class_names};
+use gpui_kit::{App, Context, Entity, EventEmitter, Pixels, Point, WeakEntity};
+use ml_files::ClassSettings;
+use ml_label::{BoxLabels, LabelBox};
 use ml_session::{Label, LabelSet, Saver};
 use ml_ui::{Canvas, Labels, Place};
 
-use crate::edit::apply;
+use crate::classes::{Classes, add_class, classes_file};
+use crate::edit::{Edit, apply};
 use crate::gesture::{Action, Gesture, Picture, Wish};
-
-const CLASSES_FILE: &str = "class.name";
+use crate::paint::in_window;
+use crate::settings::drawing_class;
+use crate::texts;
 
 /// Makes the edits of the current image and keeps what is seen of them up to
 /// date.
@@ -28,30 +32,66 @@ pub struct State {
     /// Of the current image.
     pub index: usize,
     pub gesture: Gesture,
-    /// The names of the classes. Empty until they are read.
-    names: Vec<String>,
+    pub classes: Classes,
+    pub root: PathBuf,
+    pub saver: Saver,
 }
 
+/// What gets the class that the user chooses.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Target {
+    Box {
+        /// The number of the image.
+        image: usize,
+        index: usize,
+        /// As it was when the user was asked.
+        label: LabelBox,
+    },
+    /// The boxes to come.
+    Drawing,
+}
+
+/// The user wants to choose a class.
+pub struct ChooseClass {
+    pub target: Target,
+    /// The mouse, in window coordinates.
+    pub at: Point<Pixels>,
+}
+
+impl EventEmitter<ChooseClass> for State {}
+
 impl State {
-    pub fn new(root: &Path, saver: Saver, cx: &mut Context<Self>) -> Self {
-        let file = root.join(CLASSES_FILE);
-        let reading = cx.background_spawn(async move { saver.read(&file) });
+    pub fn new(root: PathBuf, saver: Saver, cx: &mut Context<Self>) -> Self {
+        let reading = cx.background_spawn({
+            let (root, saver) = (root.clone(), saver.clone());
+            async move { Classes::read(&root, &saver) }
+        });
         cx.spawn(async move |this, cx| {
-            // Without the file, or when it is unreadable, the tags show numbers.
-            if let Ok(Some(text)) = reading.await {
-                this.update(cx, |this, cx| {
-                    this.names = parse_class_names(&text);
-                    cx.notify();
-                })
-                .ok();
-            }
+            let classes = reading.await;
+            this.update(cx, |this, cx| {
+                this.classes = classes;
+                // Until now only the redaction could be chosen, and it stays.
+                this.check_drawing_class();
+                cx.notify();
+            })
+            .ok();
         })
         .detach();
         Self {
             index: 0,
             gesture: Gesture::default(),
-            names: Vec::new(),
+            classes: Classes::default(),
+            root,
+            saver,
         }
+    }
+
+    /// Call it when the settings change. After that the user can still choose a
+    /// disabled class with its shortcut.
+    fn check_drawing_class(&mut self) {
+        let class = self.gesture.drawing_class();
+        let class = drawing_class(class, &self.classes.names, &self.classes.settings);
+        self.gesture.set_drawing_class(class);
     }
 }
 
@@ -73,6 +113,11 @@ impl Board {
         self.image_size(cx).is_some()
     }
 
+    pub fn can_edit(&self, cx: &App) -> bool {
+        let index = self.state.read(cx).index;
+        self.has_picture(cx) && self.labels.read(cx).set().can_edit(index)
+    }
+
     /// Lets the gesture see the current image.
     pub fn look<R>(
         &self,
@@ -81,7 +126,7 @@ impl Board {
         look: impl FnOnce(&Gesture, &Picture) -> R,
     ) -> R {
         let state = self.state.read(cx);
-        let picture = self.picture(state.index, &state.names, place, cx);
+        let picture = self.picture(state.index, &state.classes.names, place, cx);
         look(&state.gesture, &picture)
     }
 
@@ -94,11 +139,11 @@ impl Board {
     ) {
         let wish = self.state.update(cx, |state, cx| {
             cx.notify();
-            let picture = self.picture(state.index, &state.names, place, cx);
+            let picture = self.picture(state.index, &state.classes.names, place, cx);
             hear(&mut state.gesture, &picture)
         });
         if let Some(wish) = wish {
-            self.grant(wish, cx);
+            self.grant(wish, Some(place), cx);
         }
     }
 
@@ -120,12 +165,75 @@ impl Board {
         });
         let is_done = action != Action::Delete || wish.is_some();
         if let Some(wish) = wish {
-            self.grant(wish, cx);
+            self.grant(wish, None, cx);
         }
         is_done
     }
 
-    fn grant(&self, wish: Wish, cx: &mut App) {
+    /// Asks the user for the class.
+    pub fn choose_class(&self, target: Target, at: Point<Pixels>, cx: &mut App) {
+        self.state
+            .update(cx, |_, cx| cx.emit(ChooseClass { target, at }));
+    }
+
+    /// Does nothing when the box is not there any more or has changed since.
+    pub fn give_class(&self, class: u32, target: &Target, cx: &mut App) {
+        match target {
+            Target::Drawing => self.tell(cx, |gesture| gesture.set_drawing_class(class)),
+            Target::Box { index, .. } => {
+                if self.box_target(*index, cx).as_ref() == Some(target) {
+                    self.grant(Wish::Edit(Edit::SetClass(*index, class)), None, cx);
+                }
+            }
+        }
+    }
+
+    pub fn save_class_settings(&self, settings: ClassSettings, cx: &mut App) {
+        self.state.update(cx, |state, cx| {
+            state
+                .saver
+                .save_class_settings(&state.root, settings.clone());
+            state.classes.settings = settings;
+            state.check_drawing_class();
+            cx.notify();
+        });
+    }
+
+    /// Adds a class to `text`, which is what the file of the classes says now,
+    /// and returns its number. The error is for the user.
+    pub fn add_class(
+        &self,
+        text: io::Result<Option<String>>,
+        name: &str,
+        cx: &mut App,
+    ) -> Result<u32, &'static str> {
+        let text = text.map_err(|_| texts::CLASSES_UNREADABLE)?;
+        self.state.update(cx, |state, cx| {
+            let known = &state.classes.names;
+            let added =
+                add_class(&text.unwrap_or_default(), known, name).ok_or(texts::CLASSES_CHANGED)?;
+            if added.text.is_some() {
+                state.saver.save(&classes_file(&state.root), added.text);
+            }
+            state.classes.names = added.names;
+            cx.notify();
+            Ok(added.class)
+        })
+    }
+
+    /// A box of the current image.
+    pub fn box_target(&self, index: usize, cx: &App) -> Option<Target> {
+        let image = self.state.read(cx).index;
+        let label = boxes(self.labels.read(cx).set(), image).get(index)?;
+        Some(Target::Box {
+            image,
+            index,
+            label: label.clone(),
+        })
+    }
+
+    /// `place` is there when the wish came from the mouse on the canvas.
+    fn grant(&self, wish: Wish, place: Option<&Place>, cx: &mut App) {
         let Some(image) = self.image_size(cx) else {
             return;
         };
@@ -154,9 +262,25 @@ impl Board {
                     self.tell(cx, Gesture::restored);
                 }
             }
-            // There is no window to choose a class in yet.
-            Wish::ChooseBoxClass { .. } | Wish::ChooseDrawingClass { .. } => {}
+            Wish::ChooseBoxClass { index, at } => {
+                if let (Some(place), Some(target)) = (place, self.box_target(index, cx)) {
+                    self.choose_class(target, in_window(at, place.area), cx);
+                }
+            }
+            Wish::ChooseDrawingClass { at } => {
+                if let Some(place) = place {
+                    self.choose_class(Target::Drawing, in_window(at, place.area), cx);
+                }
+            }
         }
+    }
+
+    /// Lets the user draw on an image whose label is not one with boxes. The file
+    /// stays as it is until the first edit.
+    pub fn start_over(&self, index: usize, cx: &mut App) {
+        self.labels.update(cx, |labels, cx| {
+            labels.change(cx, |set| set.start_over(index));
+        });
     }
 
     /// The set itself refuses to change labels that cannot be edited.
@@ -186,7 +310,7 @@ impl Board {
     }
 }
 
-fn boxes(set: &LabelSet<BoxLabels>, index: usize) -> &[LabelBox] {
+pub fn boxes(set: &LabelSet<BoxLabels>, index: usize) -> &[LabelBox] {
     match set.get(index) {
         Label::Ready(labels) => &labels.boxes,
         _ => &[],

@@ -80,6 +80,7 @@ pub enum Action {
     SelectPrevious,
     SelectNext,
     ToggleErasing,
+    SetClass(u32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -330,6 +331,16 @@ impl Gesture {
         Some(Wish::Edit(Edit::Remove(vec![index])))
     }
 
+    /// The mouse came to a box, or left it, somewhere else than on the canvas.
+    pub fn hover(&mut self, index: usize, is_over: bool) {
+        if is_over && matches!(self.state, State::Idle | State::Placed(_)) {
+            self.hovered = Some(index);
+        } else if !is_over && self.hovered == Some(index) {
+            // Not when the mouse is over another one already.
+            self.hovered = None;
+        }
+    }
+
     /// Forgets what is going on.
     pub fn cancel(&mut self) {
         self.state = State::Idle;
@@ -405,7 +416,22 @@ impl Gesture {
                 self.toggle_erasing();
                 None
             }
+            Action::SetClass(class) => self.set_class(class),
         }
+    }
+
+    pub fn set_drawing_class(&mut self, class: u32) {
+        self.drawing_class = class;
+    }
+
+    /// Of the selected box, or else of the boxes to come. A box that is being
+    /// drawn gets it too.
+    pub fn set_class(&mut self, class: u32) -> Option<Wish> {
+        if let Some(index) = self.selected {
+            return Some(Wish::Edit(Edit::SetClass(index, class)));
+        }
+        self.set_drawing_class(class);
+        None
     }
 
     /// The edit was made, and there are `count` boxes now.
@@ -413,7 +439,7 @@ impl Gesture {
         self.hovered = None;
         match edit {
             Edit::Add(_) => self.selected = count.checked_sub(1),
-            Edit::Reshape(..) => {}
+            Edit::Reshape(..) | Edit::SetClass(..) => {}
             Edit::Remove(_) => self.selected = None,
         }
     }
@@ -535,7 +561,7 @@ impl Gesture {
         Some(Wish::Edit(Edit::Add(label)))
     }
 
-    fn select(&mut self, index: usize) {
+    pub fn select(&mut self, index: usize) {
         self.cancel();
         self.selected = Some(index);
     }

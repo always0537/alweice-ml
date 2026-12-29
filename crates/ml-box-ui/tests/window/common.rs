@@ -3,14 +3,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 use std::sync::{Arc, Mutex};
-use std::time::SystemTime;
+use std::time::{Duration, SystemTime};
 
 use gpui_kit::base::Root;
 use gpui_kit::prelude::*;
 use gpui_kit::test::{TestEventExt, TestWindowExt};
 use gpui_kit::{
-    AnyWindowHandle, App, ElementId, InputEvent, MouseButton, MouseDownEvent, Pixels, Point,
-    ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, Window, point, px, size,
+    AnyWindowHandle, App, Bounds, ElementId, InputEvent, MouseButton, MouseDownEvent, Pixels,
+    Point, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, Window, point, px, size,
 };
 use image::{Rgb, RgbImage};
 use ml_box_ui::BoxWork;
@@ -66,6 +66,10 @@ impl Place {
     }
 }
 
+pub fn modified(file: &Path) -> SystemTime {
+    fs::metadata(file).unwrap().modified().unwrap()
+}
+
 /// The content and the time of the last change of each label file.
 pub fn label_files(folder: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
     fs::read_dir(folder)
@@ -73,7 +77,7 @@ pub fn label_files(folder: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
         .map(|entry| entry.unwrap().path())
         .filter(|path| path.extension().is_some_and(|extension| extension == "txt"))
         .map(|path| {
-            let modified = fs::metadata(&path).unwrap().modified().unwrap();
+            let modified = modified(&path);
             (path.clone(), (fs::read(path).unwrap(), modified))
         })
         .collect()
@@ -217,7 +221,7 @@ impl<'a> Screen<'a> {
     }
 
     /// The window position of a point of the image.
-    fn at(&mut self, x: f64, y: f64) -> Point<Pixels> {
+    pub fn at(&mut self, x: f64, y: f64) -> Point<Pixels> {
         let at = self.view.to_canvas(view::Point { x, y });
         let canvas = self.frame(|window, _| window.find("canvas").bounds().origin);
         canvas + point(px(at.x as f32), px(at.y as f32))
@@ -329,13 +333,45 @@ impl<'a> Screen<'a> {
         self.cx.run_until_parked();
     }
 
-    pub fn click(&mut self, id: &'static str) {
+    pub fn hover(&mut self, id: impl Into<ElementId>) {
+        self.frame(|window, cx| window.hover(id, cx));
+        self.cx.run_until_parked();
+    }
+
+    pub fn right_click(&mut self, id: impl Into<ElementId>) {
+        self.frame(|window, cx| window.right_click(id, cx));
+        self.cx.run_until_parked();
+    }
+
+    /// Types into the text field that has the focus.
+    pub fn type_text(&mut self, text: &str) {
+        self.frame(|window, cx| window.input(text, cx));
+        self.cx.run_until_parked();
+    }
+
+    pub fn click(&mut self, id: impl Into<ElementId>) {
         self.frame(|window, cx| window.click(id, cx));
         self.cx.run_until_parked();
     }
 
     pub fn shows(&mut self, id: impl Into<ElementId>) -> bool {
         self.frame(|window, _| window.try_find(id).is_some())
+    }
+
+    pub fn is_selected(&mut self, id: impl Into<ElementId>) -> bool {
+        self.frame(|window, _| window.find(id).selected()) == Some(true)
+    }
+
+    pub fn bounds(&mut self, id: impl Into<ElementId>) -> Bounds<Pixels> {
+        self.frame(|window, _| window.find(id).bounds())
+    }
+
+    /// Also `false` when there is no such element.
+    pub fn is_enabled(&mut self, id: impl Into<ElementId>) -> bool {
+        self.frame(|window, _| {
+            let element = window.try_find(id);
+            element.is_some_and(|element| element.disabled() != Some(true))
+        })
     }
 
     #[track_caller]
@@ -352,9 +388,22 @@ impl<'a> Screen<'a> {
         assert_eq!(text.as_deref(), expected, "{file}");
     }
 
+    /// Lets closed notices and dialogs disappear.
+    pub fn let_animations_end(&mut self) {
+        for _ in 0..4 {
+            self.frame(|_, _| ());
+            self.cx.executor().advance_clock(Duration::from_secs(1));
+            self.cx.run_until_parked();
+        }
+    }
+
     /// The way the user closes it. Everything is written after that.
-    pub fn close(self) {
-        let mut window = VisualTestContext::from_window(self.window, self.cx);
-        assert!(window.simulate_close(), "the window refused to close");
+    pub fn close(mut self) {
+        assert!(self.try_to_close(), "the window refused to close");
+    }
+
+    /// Returns whether the window closes. It stays there in any case.
+    pub fn try_to_close(&mut self) -> bool {
+        VisualTestContext::from_window(self.window, self.cx).simulate_close()
     }
 }

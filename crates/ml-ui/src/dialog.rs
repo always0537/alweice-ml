@@ -1,4 +1,4 @@
-//! What the dialogs share.
+//! What the dialogs share, also the ones of the modes.
 
 use std::rc::Rc;
 
@@ -6,9 +6,7 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::dialog::{Dialog, DialogFooter};
 use gpui_kit::component::{Disableable, WindowExt};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, ClickEvent, Context, Window};
-
-use super::MainView;
+use gpui_kit::{App, ClickEvent, FocusHandle, KeyDownEvent, TestSupportExt, Window, div};
 
 pub type Act = Rc<dyn Fn(&mut Window, &mut App)>;
 
@@ -63,22 +61,57 @@ fn on_click(act: &Act) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static 
     move |_, window, cx| act(window, cx)
 }
 
-impl MainView {
-    /// Letting the dialog close itself leaves nothing focused for a moment, and
-    /// keys pressed then would be lost.
-    pub(super) fn close_dialog(&self, window: &mut Window, cx: &mut App) {
-        window.close_dialog(cx);
-        // The dialog below has the focus back already.
-        if !window.has_active_dialog(cx) {
-            self.focus.focus(window, cx);
+/// Opens a dialog that only has a text.
+pub fn ask(
+    id: &'static str,
+    title: &'static str,
+    text: &'static str,
+    buttons: Buttons,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let focus = cx.focus_handle();
+    let body_focus = focus.clone();
+    window.open_dialog(cx, move |dialog, _, _| {
+        let body = div()
+            .id(id)
+            .track_focus(&body_focus)
+            .aria_label(text)
+            .child(text)
+            .test_support();
+        buttons.add_to(dialog.title(title).child(body), true)
+    });
+    // Otherwise the dialog focuses the button that cancels, and Enter would press
+    // it.
+    focus.focus(window, cx);
+}
+
+/// For the part of a dialog whose controls would keep Enter for themselves.
+pub fn on_enter(confirm: &Act) -> impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static {
+    let confirm = confirm.clone();
+    move |event, window, cx| {
+        let key = &event.keystroke;
+        if key.key == "enter" && !key.modifiers.modified() {
+            cx.stop_propagation();
+            window.prevent_default();
+            confirm(window, cx);
         }
     }
+}
 
-    pub(super) fn dialog_closer(&self, cx: &Context<Self>) -> Act {
-        let this = cx.weak_entity();
-        Rc::new(move |window, cx| {
-            this.update(cx, |this, cx| this.close_dialog(window, cx))
-                .ok();
-        })
+/// Closes the dialog that is about to open, and gives the focus back to what has
+/// it now.
+pub fn closer(window: &Window, cx: &App) -> Act {
+    let focus = window.focused(cx);
+    Rc::new(move |window, cx| close(focus.as_ref(), window, cx))
+}
+
+/// Letting the dialog close itself leaves nothing focused for a moment, and keys
+/// pressed then would be lost.
+pub fn close(focus: Option<&FocusHandle>, window: &mut Window, cx: &mut App) {
+    window.close_dialog(cx);
+    // The dialog below has the focus back already.
+    if let Some(focus) = focus.filter(|_| !window.has_active_dialog(cx)) {
+        focus.focus(window, cx);
     }
 }

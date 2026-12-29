@@ -47,6 +47,17 @@ fn a_moved_box_loses_only_its_own_extra_column() {
 }
 
 #[test]
+fn another_class_drops_the_extra_column_but_the_same_one_is_no_edit() {
+    let labels = BoxLabels::parse(TEXT);
+    let new = apply(&Edit::SetClass(1, 9999), &labels, IMAGE).unwrap();
+    let changed = |label: &LabelBox| (label.class, label.extra.clone());
+    assert_eq!(changed(&new.boxes[0]), (3, Some("0.9".to_string())));
+    assert_eq!(changed(&new.boxes[1]), (9999, None));
+    assert_eq!(apply(&Edit::SetClass(1, 4), &labels, IMAGE), None);
+    assert_eq!(apply(&Edit::SetClass(2, 4), &labels, IMAGE), None);
+}
+
+#[test]
 fn boxes_are_added_last_and_removed_by_number() {
     let labels = BoxLabels::parse(TEXT);
     let classes = |edit: &Edit| -> Vec<u32> {

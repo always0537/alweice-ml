@@ -1,4 +1,3 @@
-mod dialog;
 mod mode_picker;
 mod moving;
 mod notice;
@@ -8,6 +7,7 @@ mod unsaved;
 mod working;
 
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
@@ -21,9 +21,12 @@ use gpui_kit::{
 use ml_session::{Mode, Session};
 
 use crate::canvas::Canvas;
+use crate::dialog::{self, Act};
 use crate::mode_view::ModeView;
 use crate::texts;
 use crate::thumbnails::{Picked, Thumbnails};
+
+pub use notice::show as show_notice;
 
 use opening::Scanning;
 use toolbar::tool;
@@ -146,6 +149,19 @@ impl MainView {
         })
     }
 
+    /// The window gets the focus, and not the button that opened the dialog.
+    fn close_dialog(&self, window: &mut Window, cx: &mut App) {
+        dialog::close(Some(&self.focus), window, cx);
+    }
+
+    fn dialog_closer(&self, cx: &Context<Self>) -> Act {
+        let this = cx.weak_entity();
+        Rc::new(move |window, cx| {
+            this.update(cx, |this, cx| this.close_dialog(window, cx))
+                .ok();
+        })
+    }
+
     fn mode(&self) -> Option<&Arc<dyn ModeView>> {
         let id = self.session.folder()?.mode?;
         self.modes.iter().find(|mode| mode.id() == id)
@@ -258,7 +274,10 @@ impl MainView {
 }
 
 fn bind_keys(cx: &mut App) {
-    let context = Some(KEY_CONTEXT);
+    // A mode can put a text field into this window. It is further in, but it
+    // leaves letters and the arrow keys at its ends to the bindings out here.
+    let context = format!("{KEY_CONTEXT} && !Input");
+    let context = Some(context.as_str());
     cx.bind_keys([
         KeyBinding::new("escape", CancelScan, context),
         KeyBinding::new("ctrl-o", OpenFolder, context),
