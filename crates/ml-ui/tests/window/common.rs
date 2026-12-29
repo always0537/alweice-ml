@@ -9,7 +9,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
     AnyElement, AnyWindowHandle, App, Bounds, ElementId, Pixels, TestAppContext, TestSupportExt,
-    Window, div, px, size,
+    VisualTestContext, Window, div, px, size,
 };
 use image::{ImageFormat, Rgb, RgbImage};
 use ml_files::{AppState, folder_key, load_state, save_state};
@@ -229,11 +229,9 @@ impl<'a> Screen<'a> {
         }
     }
 
-    /// Everything is written after that.
+    /// The way the user closes it. Everything is written after that.
     pub fn close(self) {
-        self.cx
-            .update_window(self.window, |_, window, _| window.remove_window())
-            .unwrap();
-        self.cx.run_until_parked();
+        let mut window = VisualTestContext::from_window(self.window, self.cx);
+        assert!(window.simulate_close(), "the window refused to close");
     }
 }

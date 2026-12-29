@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 mod notice;
 mod opening;
 mod toolbar;
@@ -67,7 +70,14 @@ impl MainView {
             .iter()
             .map(|mode| mode.clone() as Arc<dyn Mode>)
             .collect();
-        Self {
+        window.on_window_should_close(cx, {
+            let this = cx.weak_entity();
+            move |_, cx| {
+                this.update(cx, |this, _| this.session.finish()).ok();
+                true
+            }
+        });
+        let mut this = Self {
             modes,
             session: Session::new(data_modes, state_file),
             canvas: cx.new(|cx| Canvas::new(window, cx)),
@@ -78,7 +88,11 @@ impl MainView {
             choosing_folder: false,
             scanning: None,
             _focus_lost: focus_lost,
+        };
+        if let Some(folder) = this.session.folder_to_reopen() {
+            this.open_folder(folder, window, cx);
         }
+        this
     }
 
     /// Whether a folder is on its way. Nothing else may happen meanwhile: the
