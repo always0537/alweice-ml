@@ -297,3 +297,31 @@ fn boxes_from_pixels() {
         assert_eq!(line.as_deref(), expected, "{left} {top} {right} {bottom}");
     }
 }
+
+#[test]
+fn overlap_of_two_boxes() {
+    for (first, second, expected) in [
+        (
+            [0.5, 0.5, 0.2, 0.2],
+            [0.5, 0.5, 0.2, 0.2],
+            0.9999999999999987,
+        ),
+        (
+            [0.25, 0.5, 0.5, 1.0],
+            [0.5, 0.5, 0.5, 1.0],
+            0.3333333333333333,
+        ),
+        ([0.25, 0.25, 0.5, 0.5], [0.75, 0.25, 0.5, 0.5], 0.0),
+        ([0.25, 0.25, 0.1, 0.1], [0.75, 0.75, 0.1, 0.1], 0.0),
+        ([0.5, 0.5, 0.3125, 0.5], [0.5, 0.5, 0.25, 0.5], 0.8),
+        (
+            [0.3, 0.3, 0.2, 0.2],
+            [0.31, 0.31, 0.2, 0.2],
+            0.8223234624145789,
+        ),
+    ] {
+        let (one, two) = (label(0, first, None), label(1, second, None));
+        assert_eq!(one.iou(&two), expected, "{first:?} {second:?}");
+        assert_eq!(two.iou(&one), expected, "{second:?} {first:?}");
+    }
+}

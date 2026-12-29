@@ -108,6 +108,20 @@ impl LabelBox {
         (self.x, self.y, self.width, self.height) = (x, y, width, height);
         true
     }
+
+    /// How much two boxes overlap, from 0 to 1: the shared area divided by the
+    /// area they cover together. A box compared with itself can give slightly less
+    /// than 1.
+    pub fn iou(&self, other: &Self) -> f64 {
+        let (left, right) = shared_side(self.x, self.width, other.x, other.width);
+        let (top, bottom) = shared_side(self.y, self.height, other.y, other.height);
+        if right <= left || bottom <= top {
+            return 0.0;
+        }
+        let shared = (right - left) * (bottom - top);
+        let covered = self.width * self.height + other.width * other.height - shared;
+        if covered > 0.0 { shared / covered } else { 0.0 }
+    }
 }
 
 fn parse_box(line: &str) -> Option<LabelBox> {
@@ -186,4 +200,12 @@ fn align_side(center: f64, length: f64, size: u32) -> Option<(f64, f64)> {
     let center = low + length / 2.0;
     // An empty side can be a tiny number instead of 0, so compare in pixels.
     (length * size >= 0.5).then_some((center, length))
+}
+
+/// The low and high edge that two sides have in common; high is not above low
+/// when they do not overlap.
+fn shared_side(center: f64, length: f64, other_center: f64, other_length: f64) -> (f64, f64) {
+    let low = (center - length / 2.0).max(other_center - other_length / 2.0);
+    let high = (center + length / 2.0).min(other_center + other_length / 2.0);
+    (low, high)
 }
