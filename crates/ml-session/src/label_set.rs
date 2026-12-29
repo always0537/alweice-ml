@@ -1,3 +1,5 @@
+mod history;
+
 use std::io;
 use std::sync::Arc;
 
@@ -5,6 +7,7 @@ use ml_files::{ImageFile, label_path};
 
 use crate::saver::Saver;
 use crate::session::Job;
+use history::History;
 
 /// What a label file says.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,7 +70,7 @@ enum State<D> {
     Unread,
     Unreadable(ReadProblem),
     Foreign(D),
-    Ready(D),
+    Ready(History<D>),
 }
 
 impl<D: Clone + PartialEq + Default + Send + 'static> LabelSet<D> {
@@ -87,7 +90,7 @@ impl<D: Clone + PartialEq + Default + Send + 'static> LabelSet<D> {
             None | Some(State::Unread) => Label::Unread,
             Some(State::Unreadable(problem)) => Label::Unreadable(*problem),
             Some(State::Foreign(content)) => Label::Foreign(content),
-            Some(State::Ready(content)) => Label::Ready(content),
+            Some(State::Ready(history)) => Label::Ready(history.content()),
         }
     }
 
@@ -121,41 +124,59 @@ impl<D: Clone + PartialEq + Default + Send + 'static> LabelSet<D> {
         !self.read_only && matches!(self.get(index), Label::Ready(_))
     }
 
-    /// Returns whether the label changed. It is saved then.
+    /// Like `undo` and `redo`, returns whether the label changed. It is saved
+    /// then. What was undone cannot be redone after an edit.
     pub fn edit(&mut self, index: usize, new: D) -> bool {
-        let Some(content) = self.editable(index) else {
+        self.change(index, |history| history.edit(new))
+    }
+
+    /// Each image has its own steps, 50 at most.
+    pub fn undo(&mut self, index: usize) -> bool {
+        self.change(index, History::undo)
+    }
+
+    pub fn redo(&mut self, index: usize) -> bool {
+        self.change(index, History::redo)
+    }
+
+    /// Makes a `Foreign` label empty, so that it can be edited. The file stays
+    /// as it is until the first edit; after that, its text is gone for good.
+    pub fn start_over(&mut self, index: usize) {
+        if self.read_only {
+            return;
+        }
+        if let Some(state @ State::Foreign(_)) = self.states.get_mut(index) {
+            *state = State::Ready(History::new(D::default()));
+        }
+    }
+
+    fn change(&mut self, index: usize, change: impl FnOnce(&mut History<D>) -> bool) -> bool {
+        if self.read_only {
+            return false;
+        }
+        let Some(State::Ready(history)) = self.states.get_mut(index) else {
             return false;
         };
-        if *content == new {
+        if !change(history) {
             return false;
         }
-        *content = new;
-        self.save(index);
+        let file = label_path(&self.images[index].path);
+        let text = (self.format.to_text)(history.content());
+        self.saver.save(&file, text);
         true
-    }
-
-    fn editable(&mut self, index: usize) -> Option<&mut D> {
-        match self.states.get_mut(index) {
-            Some(State::Ready(content)) if !self.read_only => Some(content),
-            _ => None,
-        }
-    }
-
-    fn save(&self, index: usize) {
-        if let Label::Ready(content) = self.get(index) {
-            let file = label_path(&self.images[index].path);
-            self.saver.save(&file, (self.format.to_text)(content));
-        }
     }
 }
 
-fn state<D>(text: io::Result<Option<String>>, parse: &dyn Fn(&str) -> Parsed<D>) -> State<D> {
+fn state<D: PartialEq>(
+    text: io::Result<Option<String>>,
+    parse: &dyn Fn(&str) -> Parsed<D>,
+) -> State<D> {
     match text {
         Ok(text) => match parse(&text.unwrap_or_default()) {
             Parsed {
                 content,
                 fits: true,
-            } => State::Ready(content),
+            } => State::Ready(History::new(content)),
             Parsed { content, .. } => State::Foreign(content),
         },
         Err(error) if error.kind() == io::ErrorKind::InvalidData => {
