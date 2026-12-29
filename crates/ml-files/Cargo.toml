@@ -6,6 +6,9 @@ license.workspace = true
 publish = false
 
 [dependencies]
+# Files written back keep the order of their fields and the exact value of
+# their numbers.
+serde_json = { workspace = true, features = ["float_roundtrip", "preserve_order"] }
 walkdir.workspace = true
 
 [dev-dependencies]

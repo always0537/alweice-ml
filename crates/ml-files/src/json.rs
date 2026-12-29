@@ -1,0 +1,11 @@
+use serde_json::{Map, Value};
+
+/// Empty when the text is not a JSON object.
+pub fn parse_object(text: &str) -> Map<String, Value> {
+    serde_json::from_str(text).unwrap_or_default()
+}
+
+/// Indented, because people open these files too.
+pub fn object_text(object: Map<String, Value>) -> String {
+    format!("{:#}", Value::Object(object))
+}
