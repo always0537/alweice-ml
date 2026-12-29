@@ -1,8 +1,12 @@
-//! The text formats of label files. This crate only works on strings; reading
-//! the files is up to the caller.
+//! The text formats of label files, and the math of their boxes. This crate only
+//! works on strings and numbers; reading and writing the files is up to the
+//! caller.
 
+mod boxes;
 #[cfg(test)]
 mod tests;
+
+pub use boxes::{BoxLabels, LabelBox, REDACT};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plate {
@@ -27,6 +31,20 @@ pub fn parse_class_names(text: &str) -> Vec<String> {
         .filter(|line| !line.is_empty())
         .map(str::to_string)
         .collect()
+}
+
+/// Labels refer to classes by their position, so the new class goes last and the
+/// text before it stays as it is. The caller checks that the name is one trimmed,
+/// non-empty line that is not in the list yet.
+pub fn append_class_name(text: &str, name: &str) -> String {
+    let line_break = if without_bom(text).is_empty() || text.ends_with('\n') {
+        ""
+    } else if text.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    format!("{text}{line_break}{name}")
 }
 
 pub fn has_single_character_class(names: &[String]) -> bool {
