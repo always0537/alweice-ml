@@ -4528,9 +4528,12 @@ name = "ml-mode-attr"
 version = "0.1.0"
 dependencies = [
  "gpui-kit",
+ "image",
  "ml-label",
  "ml-session",
  "ml-ui",
+ "svgtypes",
+ "tempfile",
 ]
 
 [[package]]

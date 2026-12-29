@@ -12,7 +12,7 @@ fn the_state_file_is_in_the_app_data_folder() {
 
 /// An icon that is missing leaves an empty button.
 #[test]
-fn every_icon_of_the_box_tools_is_there() {
+fn every_icon_of_the_modes_is_there() {
     let all = Icons.list("").unwrap();
     for icon in [
         IconName::Undo2,
@@ -26,6 +26,8 @@ fn every_icon_of_the_box_tools_is_there() {
         IconName::Trash,
         IconName::Type,
         IconName::TriangleAlert,
+        IconName::BrushCleaning,
+        IconName::Check,
         // One that the main window uses.
         IconName::FolderOpen,
     ] {

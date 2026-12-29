@@ -16,7 +16,7 @@ use ml_mode_box::BoxMode;
 use ml_mode_char::CharMode;
 use ml_ui::{MainView, ModeView};
 
-icon_assets!(MoreIcons, [Crosshair, Eraser, Trash, Type]);
+icon_assets!(MoreIcons, [BrushCleaning, Crosshair, Eraser, Trash, Type]);
 
 /// The icons of the app. GPUI Kit only brings the ones of its own components, and
 /// the source with all of its icons would make the program much larger.
