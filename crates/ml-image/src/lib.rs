@@ -38,6 +38,11 @@ pub fn load(path: &Path) -> Result<Picture, PictureError> {
     catch_panic(|| read(path, (MAX_SIDE, MAX_SIDE)))
 }
 
+/// Fits the picture into `max` and keeps its proportions. Never enlarges it.
+pub fn thumbnail(path: &Path, max: (u32, u32)) -> Result<Picture, PictureError> {
+    catch_panic(|| read(path, max))
+}
+
 /// A decoder may panic on a broken file. GPUI does not catch panics in
 /// background work, so one would close the whole app.
 fn catch_panic<T>(work: impl FnOnce() -> Result<T, PictureError>) -> Result<T, PictureError> {

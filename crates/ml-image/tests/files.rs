@@ -5,7 +5,7 @@ use std::path::PathBuf;
 
 use image::codecs::jpeg::JpegEncoder;
 use image::{ImageEncoder, ImageFormat, Rgb, RgbImage, Rgba, RgbaImage};
-use ml_image::{Picture, PictureError, load};
+use ml_image::{Picture, PictureError, load, thumbnail};
 use tempfile::TempDir;
 
 const RED: [u8; 4] = [0, 0, 255, 255];
@@ -166,22 +166,74 @@ fn load_shrinks_what_the_gpu_cannot_hold() {
     assert_pixel(&picture, 16383, 0, BLUE);
 }
 
+fn broken_files(folder: &TempDir) -> [PathBuf; 4] {
+    let image = red_and_blue(64, 64);
+    let whole = fs::read(save(folder, "whole.png", &image, ImageFormat::Png)).unwrap();
+    [
+        folder.path().join("missing.png"),
+        write(folder, "empty.png", b""),
+        write(folder, "text.jpg", b"this is not an image"),
+        write(folder, "cut.png", &whole[..whole.len() / 2]),
+    ]
+}
+
 #[test]
 fn load_fails_on_broken_files() {
     let folder = TempDir::new().unwrap();
-    let whole = save(
+    for path in broken_files(&folder) {
+        assert_eq!(load(&path), Err(PictureError), "{}", path.display());
+    }
+}
+
+#[test]
+fn thumbnail_keeps_the_ratio() {
+    let folder = TempDir::new().unwrap();
+    let path = save(&folder, "a.png", &red_and_blue(400, 200), ImageFormat::Png);
+    let picture = thumbnail(&path, (100, 100)).unwrap();
+
+    assert_eq!(size(&picture), (100, 50));
+    assert_eq!(picture.original, (400, 200));
+    assert_eq!(picture.bgra.len(), 100 * 50 * 4);
+    assert_pixel(&picture, 0, 0, RED);
+    assert_pixel(&picture, 99, 49, BLUE);
+}
+
+#[test]
+fn thumbnail_of_small_and_thin_images() {
+    let folder = TempDir::new().unwrap();
+    let small = save(&folder, "small.png", &red_and_blue(6, 4), ImageFormat::Png);
+    let picture = thumbnail(&small, (100, 100)).unwrap();
+    assert_eq!(size(&picture), (6, 4));
+    assert_eq!(picture.original, (6, 4));
+
+    let thin = save(
         &folder,
-        "whole.png",
-        &red_and_blue(64, 64),
+        "thin.png",
+        &red_and_blue(1000, 1),
         ImageFormat::Png,
     );
-    let whole = fs::read(whole).unwrap();
-    for path in [
-        folder.path().join("missing.png"),
-        write(&folder, "empty.png", b""),
-        write(&folder, "text.jpg", b"this is not an image"),
-        write(&folder, "cut.png", &whole[..whole.len() / 2]),
-    ] {
-        assert_eq!(load(&path), Err(PictureError), "{}", path.display());
+    let picture = thumbnail(&thin, (100, 100)).unwrap();
+    assert_eq!(size(&picture), (100, 1));
+    assert_eq!(picture.original, (1000, 1));
+}
+
+#[test]
+fn thumbnail_applies_the_orientation() {
+    let folder = TempDir::new().unwrap();
+    let bytes = jpeg_with_exif(&red_and_blue(60, 40), exif_orientation(6));
+    let picture = thumbnail(&write(&folder, "a.jpg", &bytes), (30, 30)).unwrap();
+
+    assert_eq!(size(&picture), (20, 30));
+    assert_eq!(picture.original, (40, 60));
+    assert_pixel(&picture, 10, 2, RED);
+    assert_pixel(&picture, 10, 27, BLUE);
+}
+
+#[test]
+fn thumbnail_fails_on_broken_files() {
+    let folder = TempDir::new().unwrap();
+    for path in broken_files(&folder) {
+        let result = thumbnail(&path, (100, 100));
+        assert_eq!(result, Err(PictureError), "{}", path.display());
     }
 }
