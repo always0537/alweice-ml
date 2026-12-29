@@ -85,6 +85,11 @@ impl Log {
         *self.main_view.lock().unwrap() = Some(main_view.downgrade());
     }
 
+    pub fn main_view(&self) -> Entity<MainView> {
+        let main_view = self.main_view.lock().unwrap().clone().unwrap();
+        main_view.upgrade().unwrap()
+    }
+
     /// Reading a view panics when it is being updated.
     fn write(&self, line: String, canvas: &Entity<Canvas>, cx: &mut App) {
         self.check(canvas, cx);

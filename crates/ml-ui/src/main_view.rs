@@ -57,7 +57,7 @@ pub struct MainView {
     /// Whether the dialog about files that could not be saved is open.
     asking_to_close: bool,
     scanning: Option<Scanning>,
-    _subscriptions: [Subscription; 3],
+    _subscriptions: [Subscription; 4],
 }
 
 impl MainView {
@@ -100,6 +100,11 @@ impl MainView {
                     .unwrap_or(true)
             }
         });
+        // Logging off does not close the window first, and nobody can be asked then.
+        let quit = cx.on_app_quit(|this, _| {
+            this.session.finish();
+            async {}
+        });
         let mut this = Self {
             modes,
             session: Session::new(data_modes, state_file),
@@ -112,7 +117,7 @@ impl MainView {
             system_dialog_open: false,
             asking_to_close: false,
             scanning: None,
-            _subscriptions: [focus_lost, picked, keys],
+            _subscriptions: [focus_lost, picked, keys, quit],
         };
         this.watch_failed_saves(window, cx);
         if let Some(folder) = this.session.folder_to_reopen() {

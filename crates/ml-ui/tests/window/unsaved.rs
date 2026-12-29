@@ -305,3 +305,22 @@ fn the_last_edit_is_checked_too(cx: &mut TestAppContext) {
     assert!(!screen.try_to_close());
     screen.assert_label("unsaved", "000.txt");
 }
+
+#[gpui_kit::test]
+fn quitting_writes_what_is_left(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = labeled_folder(&place, "a", 1);
+    // Large, so that it is not written before the test looks at it.
+    let before = "a".repeat(32 << 20);
+    fs::write(folder.join("000.txt"), &before).unwrap();
+    let mut screen = Screen::start(&place, cx);
+    screen.open(&folder);
+
+    // Dropping the view writes everything too, but only the handler for quitting
+    // does it while something still holds the view.
+    let _view = screen.log.main_view();
+    screen.press_without_waiting("x");
+    screen.cx.quit();
+    // Without `assert_eq`, which would print it all.
+    assert!(read(&folder, "000.txt") == before + "\nedited");
+}
