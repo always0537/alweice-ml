@@ -4,5 +4,7 @@
 pub mod colors;
 pub mod edit;
 pub mod gesture;
+pub mod paint;
+pub mod scene;
 pub mod shape;
 pub mod tag;
