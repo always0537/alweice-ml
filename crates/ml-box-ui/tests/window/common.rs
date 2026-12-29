@@ -142,11 +142,12 @@ pub struct Screen<'a> {
 impl<'a> Screen<'a> {
     /// Opens the folder at its first image.
     pub fn open(place: &Place, folder: &Path, cx: &'a mut TestAppContext) -> Self {
-        Self::open_with(IMAGE, place, folder, cx)
+        Self::open_with(IMAGE, (1200.0, 800.0), place, folder, cx)
     }
 
     pub fn open_with(
         image: (u32, u32),
+        window: (f32, f32),
         place: &Place,
         folder: &Path,
         cx: &'a mut TestAppContext,
@@ -160,7 +161,7 @@ impl<'a> Screen<'a> {
         let mode = Arc::new(TestMode {
             saver: saver.clone(),
         });
-        let window = cx.open_window(size(px(1200.0), px(800.0)), |window, cx| {
+        let window = cx.open_window(size(px(window.0), px(window.1)), |window, cx| {
             let view = cx.new(|cx| MainView::new(vec![mode], state_file, window, cx));
             Root::new(view, window, cx)
         });

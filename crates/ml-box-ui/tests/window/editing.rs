@@ -43,20 +43,22 @@ fn a_shaky_double_click_changes_nothing(cx: &mut TestAppContext) {
     assert_eq!(label_files(&folder), before);
 }
 
-/// One pixel of the canvas is about five of the image.
+/// One pixel of the canvas is about five of the image, as with a photo in a
+/// window of the usual size. Reading a photo takes many seconds without
+/// optimizations, so both are smaller here.
 #[gpui_kit::test]
 fn shaky_clicks_on_a_large_image_change_nothing(cx: &mut TestAppContext) {
     let place = Place::new();
-    let image = (4000, 3200);
+    let image = (1500, 1200);
     let labels = "0 0.500000 0.500000 0.400000 0.400000 0.9";
     let folder = place.folder_of(image, "a", 1, &[("0.txt", labels)]);
-    let mut screen = Screen::open_with(image, &place, &folder, cx);
+    let mut screen = Screen::open_with(image, (700.0, 500.0), &place, &folder, cx);
 
-    screen.click_at(2000.0, 1600.0);
+    screen.click_at(750.0, 600.0);
     // Any save would write shorter numbers, so the text also shows that there was
     // none.
     // Inside the box, and on a handle but not at its center.
-    for (x, y) in [(2000.0, 1600.0), (2810.0, 2230.0)] {
+    for (x, y) in [(750.0, 600.0), (1060.0, 830.0)] {
         for shake in [1.0, 2.0] {
             screen.shaky_click_at(x, y, shake);
             screen.assert_saved("0.txt", Some(labels));
