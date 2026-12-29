@@ -20,7 +20,6 @@ pub struct PlateError {
     pub reason: String,
 }
 
-/// One class per line. Blank lines are skipped.
 pub fn parse_class_names(text: &str) -> Vec<String> {
     without_bom(text)
         .lines()
@@ -30,7 +29,6 @@ pub fn parse_class_names(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Whether any class is a single character from 0-9 or a-z, in either case.
 pub fn has_single_character_class(names: &[String]) -> bool {
     names
         .iter()
