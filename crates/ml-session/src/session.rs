@@ -1,13 +1,18 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ml_files::{AppState, ImageFile, folder_key, load_state, read_last_index, read_text};
+use ml_files::{
+    AppState, ImageFile, folder_key, label_path, load_state, read_last_index, read_text,
+};
 
 use crate::mode::{Fit, Mode, ModeId};
 use crate::writer::{Writer, apply};
 
 /// Deleted images are moved to a folder with this name.
 const DELETED_FOLDER: &str = ".deleted";
+
+/// How many images to look at to notice labels of another format.
+const LABELS_TO_CHECK: usize = 8;
 
 /// Slow work that reads files. It carries all it needs, so it can run on any
 /// thread while the session goes on.
@@ -163,6 +168,27 @@ impl Session {
         });
     }
 
+    /// Whether a label file of the first few images is not in the format of the
+    /// current mode.
+    pub fn labels_look_wrong(&self) -> Job<bool> {
+        let Some((folder, mode)) = self
+            .folder
+            .as_ref()
+            .and_then(|folder| Some((folder, self.mode(folder.mode?)?)))
+        else {
+            return Box::new(|| false);
+        };
+        let images = folder.images.clone();
+        Box::new(move || {
+            images
+                .iter()
+                .take(LABELS_TO_CHECK)
+                // A label file that cannot be read counts as missing.
+                .filter_map(|image| read_text(&label_path(&image.path)).ok().flatten())
+                .any(|text| !is_blank(&text) && !mode.label_fits(&text))
+        })
+    }
+
     /// Like the other functions that move, returns whether the current image is
     /// now another one.
     pub fn go_to(&mut self, index: usize) -> bool {
@@ -213,7 +239,10 @@ impl Session {
 
     /// `None` also for a mode that is not registered any more.
     fn last_mode(&self, root: &Path) -> Option<Arc<dyn Mode>> {
-        let id = self.state.modes.get(&folder_key(root))?;
+        self.mode(self.state.modes.get(&folder_key(root))?)
+    }
+
+    fn mode(&self, id: &str) -> Option<Arc<dyn Mode>> {
         self.modes.iter().find(|mode| mode.id() == id).cloned()
     }
 
@@ -225,6 +254,11 @@ impl Session {
 
 fn clamp_index(index: usize, count: usize) -> Option<usize> {
     count.checked_sub(1).map(|last| index.min(last))
+}
+
+/// `trim` alone leaves a byte order mark.
+fn is_blank(text: &str) -> bool {
+    text.trim_start_matches('\u{feff}').trim().is_empty()
 }
 
 /// Goes by the key, so that every way to write the path counts.

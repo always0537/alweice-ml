@@ -1,4 +1,5 @@
 mod common;
+mod labels;
 mod mode;
 mod moving;
 mod open;
