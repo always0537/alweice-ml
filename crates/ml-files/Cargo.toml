@@ -5,5 +5,8 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[dependencies]
+walkdir.workspace = true
+
 [dev-dependencies]
 tempfile.workspace = true
