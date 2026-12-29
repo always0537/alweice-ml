@@ -1,15 +1,17 @@
 //! What the panel, the toolbar and the keys share.
 
 use std::mem;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity};
 use ml_label::{Choices, Plate, parse_plates};
 use ml_session::{Label, LabelSet};
-use ml_ui::{Canvas, Desk, ImageFile, Labels};
+use ml_ui::{Canvas, Desk, Filter, ImageFile, Labels, Matches};
 
 use crate::attributes::{Attributes, format};
+use crate::filter::Conditions;
 use crate::{PLATES_FILE, texts};
 
 /// Makes the edits of the current image.
@@ -34,6 +36,11 @@ pub struct State {
     /// The thumbnails on the screen.
     visible: Vec<usize>,
     pub stage: Stage,
+    pub is_filter_open: bool,
+    conditions: Conditions,
+    filter: Filter<Attributes>,
+    #[allow(clippy::type_complexity)]
+    list_only: Rc<dyn Fn(Option<Vec<usize>>, &mut App)>,
 }
 
 pub enum Stage {
@@ -44,6 +51,16 @@ pub enum Stage {
     /// is opened again.
     Failed(String),
     Ready(Sheet),
+}
+
+/// What there is to say about the filter.
+pub enum FilterResult {
+    /// There is no condition.
+    Off,
+    /// How many labels are read, and how many there are.
+    Reading(usize, usize),
+    /// How many images matched when the condition changed.
+    Found(usize),
 }
 
 /// Something that happened to the images of the folder.
@@ -72,6 +89,7 @@ pub struct Sheet {
 
 impl State {
     fn new(desk: Desk, cx: &mut Context<Self>) -> Self {
+        let list_only = desk.list_only.clone();
         let reading = cx.background_spawn({
             let file = desk.root.join(PLATES_FILE);
             let saver = desk.saver.clone();
@@ -105,6 +123,10 @@ impl State {
             index: 0,
             visible: Vec::new(),
             stage: Stage::Reading(Vec::new()),
+            is_filter_open: false,
+            conditions: Conditions::default(),
+            filter: Filter::default(),
+            list_only,
         }
     }
 
@@ -130,6 +152,53 @@ impl State {
         }
     }
 
+    pub fn conditions(&self) -> &Conditions {
+        &self.conditions
+    }
+
+    pub fn filter_result(&self, cx: &App) -> FilterResult {
+        match (&self.stage, self.filter.found()) {
+            (_, Some(count)) => FilterResult::Found(count),
+            (Stage::Ready(sheet), None) if self.filter.is_waiting() => {
+                let (read, all) = sheet.labels.read(cx).progress();
+                FilterResult::Reading(read, all)
+            }
+            _ => FilterResult::Off,
+        }
+    }
+
+    fn change_filter(
+        &mut self,
+        change: impl FnOnce(&mut Conditions, &[Plate]),
+        cx: &mut Context<Self>,
+    ) {
+        let Stage::Ready(Sheet { plates, labels }) = &self.stage else {
+            return;
+        };
+        let before = self.conditions.clone();
+        change(&mut self.conditions, plates);
+        if self.conditions == before {
+            return;
+        }
+        let wanted = (!self.conditions.is_empty()).then(|| {
+            let (conditions, plates) = (self.conditions.clone(), plates.clone());
+            let matches = move |label: Label<Attributes>| conditions.matches(&plates, &label);
+            Box::new(matches) as Matches<Attributes>
+        });
+        if let Some(list) = self.filter.change(wanted, labels.read(cx).set()) {
+            (self.list_only)(list, cx);
+        }
+        cx.notify();
+    }
+
+    fn labels_changed(&mut self, labels: Entity<Labels<Attributes>>, cx: &mut Context<Self>) {
+        let found = self.filter.labels_changed(labels.read(cx).set());
+        if found.is_some() {
+            (self.list_only)(found, cx);
+        }
+        cx.notify();
+    }
+
     fn read_first(&self, cx: &mut Context<Self>) {
         if let Stage::Ready(sheet) = &self.stage {
             let (current, visible) = (self.index, self.visible.clone());
@@ -148,7 +217,7 @@ impl Sheet {
             set.remove(index);
         }
         let labels = cx.new(|cx| Labels::new(set, cx));
-        cx.observe(&labels, |_, _, cx| cx.notify()).detach();
+        cx.observe(&labels, State::labels_changed).detach();
         Self { plates, labels }
     }
 }
@@ -196,6 +265,19 @@ impl Board {
                 _ => false,
             },
         }
+    }
+
+    pub fn toggle_filter(&self, cx: &mut App) {
+        self.state.update(cx, |state, cx| {
+            state.is_filter_open = !state.is_filter_open;
+            cx.notify();
+        });
+    }
+
+    /// Changes what the filter looks for. Does nothing without plates.
+    pub fn change_filter(&self, cx: &mut App, change: impl FnOnce(&mut Conditions, &[Plate])) {
+        self.state
+            .update(cx, |state, cx| state.change_filter(change, cx));
     }
 
     /// Lets the user choose for an image whose label is in another format. The

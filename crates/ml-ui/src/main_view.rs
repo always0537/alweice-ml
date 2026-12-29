@@ -327,6 +327,11 @@ impl MainView {
             .as_ref()
             .filter(|_| self.current().is_some())
             .map(|working| working.right_panel.clone());
+        // Also without an image: the user needs it to find some again.
+        let filter_panel = self
+            .working
+            .as_ref()
+            .and_then(|working| working.filter_panel.clone());
         let side_panel = |width: Pixels| {
             resizable_panel()
                 .fixed()
@@ -343,7 +348,15 @@ impl MainView {
                         .test_support(),
                 ),
             )
-            .child(resizable_panel().child(self.center(cx)))
+            .child(
+                resizable_panel().child(
+                    div()
+                        .size_full()
+                        .flex()
+                        .child(div().flex_1().min_w_0().h_full().child(self.center(cx)))
+                        .children(filter_panel),
+                ),
+            )
             .child(
                 side_panel(RIGHT_WIDTH).visible(self.right_open).child(
                     div()
@@ -407,6 +420,7 @@ impl Render for MainView {
             }))
             .on_action(Self::on_free::<ToggleInfo>(cx, Self::toggle_info))
             .on_key_down(cx.listener(Self::delete_by_key))
+            .on_key_down(Self::filter_by_key(cx))
             .relative()
             .size_full()
             .flex()

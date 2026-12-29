@@ -138,6 +138,10 @@ fn images_are_filtered_by_class(cx: &mut TestAppContext) {
         let before = screen.is_on("labels-crosshair");
         screen.press("g");
         assert_eq!(screen.is_on("labels-crosshair"), !before);
+        // There is no filter panel to open.
+        let canvas = screen.bounds("canvas");
+        screen.press("f");
+        assert_eq!(screen.bounds("canvas"), canvas);
         screen.press("left");
         screen.click(FILTER);
     }

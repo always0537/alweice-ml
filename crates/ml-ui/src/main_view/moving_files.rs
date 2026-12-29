@@ -25,7 +25,6 @@ use ml_session::{DELETED_FOLDER, Saver};
 use super::MainView;
 use super::notice;
 use super::unsaved::shown_path;
-use super::working::has_focus;
 use crate::dialog::{Act, Buttons};
 use crate::mode_view::Work;
 use crate::texts;
@@ -100,13 +99,7 @@ impl MainView {
         let key = &event.keystroke;
         let is_delete =
             matches!(key.key.as_str(), "delete" | "backspace") && !key.modifiers.modified();
-        if is_delete
-            && !event.is_held
-            && !self.is_busy()
-            && has_focus(&window.context_stack())
-            // The user has to see what goes away.
-            && self.canvas.read(cx).image_size().is_some()
-        {
+        if is_delete && self.is_key_for_image(event, window, cx) {
             self.delete_current(window, cx);
         }
     }

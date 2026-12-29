@@ -98,6 +98,9 @@ fn broken_plates_are_reported(cx: &mut TestAppContext) {
         screen.assert_label("attributes-message", message);
         assert!(!screen.shows("attributes-list"), "{name}");
         assert!(!screen.shows(("attribute", 0_usize)), "{name}");
+        screen.press("f");
+        assert!(!screen.is_enabled("attributes-status-labeled"), "{name}");
+        assert!(!screen.shows("attributes-filter-list"), "{name}");
         screen.press("right");
         screen.assert_label("canvas-picture", "1.bmp");
         screen.close();

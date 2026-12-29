@@ -35,7 +35,9 @@ impl Choice {
     }
 
     pub fn color_button(self, cx: &App) -> Button {
-        let swatch = swatch(&self.text, self.is_chosen).when(!self.can_edit, |it| it.opacity(0.5));
+        let swatch = swatch(&self.text, SWATCH)
+            .when(self.is_chosen, |it| it.child(chosen_mark()))
+            .when(!self.can_edit, |it| it.opacity(0.5));
         self.button()
             // The other styles would paint over the color under the mouse.
             .custom(ButtonCustomVariant::new(cx))
@@ -55,16 +57,15 @@ impl Choice {
 }
 
 /// Without a fill when the text is not a color.
-fn swatch(text: &str, is_chosen: bool) -> Div {
+pub fn swatch(text: &str, size: Pixels) -> Div {
     let color = parse_color(text).map(|color| rgba(u32::from_be_bytes(color)));
     div()
         .flex_none()
-        .size(SWATCH)
-        .rounded(px(6.0))
+        .size(size)
+        .rounded(size / 4.0)
         .border_1()
         .border_color(rgb(OUTLINE))
         .when_some(color, |this, color| this.bg(color))
-        .when(is_chosen, |this| this.child(chosen_mark()))
 }
 
 /// White and black together can be seen on every color.
