@@ -1,6 +1,6 @@
 # Alweice-ML
 
-A Windows desktop app for labeling images, written in Rust with GPUI. Work in progress: you can open a folder and look through its images, but not label them yet.
+A Windows desktop app for labeling images, written in Rust with GPUI. Work in progress, but every mode can already label images.
 
 ## Run it
 
