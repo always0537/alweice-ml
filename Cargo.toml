@@ -11,6 +11,7 @@ license = "MIT"
 async-channel = "2"
 base64 = "0.23"
 ed25519-dalek = { version = "3.0.0", default-features = false }
+getrandom = "0.4"
 gpui-kit = "=1.2.0"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "bmp", "webp", "tiff"] }
 object = { version = "0.40", default-features = false, features = ["read_core", "pe"] }

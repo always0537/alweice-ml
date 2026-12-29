@@ -19,7 +19,7 @@ pub fn check(exe: &Path, version: &str) -> Result<(), String> {
     check_imports(&imports(exe)?)
 }
 
-fn check_version_format(version: &str) -> Result<(), String> {
+pub(crate) fn check_version_format(version: &str) -> Result<(), String> {
     // The version information of a Windows file has 16 bits for each number.
     let numbers: Option<Vec<u16>> = version.split('.').map(|part| part.parse().ok()).collect();
     match numbers.as_deref() {

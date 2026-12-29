@@ -1,7 +1,7 @@
 //! Turns a built program into an installer.
 
 mod inno_setup;
-mod program;
+pub(crate) mod program;
 #[cfg(test)]
 mod tests;
 

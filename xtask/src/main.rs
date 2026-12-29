@@ -3,6 +3,7 @@ mod icon;
 mod installer;
 mod layers;
 mod modes;
+mod release;
 
 use std::env;
 use std::ffi::OsString;
@@ -19,7 +20,12 @@ Commands:
   icon          Draw the icon of the program again
   installer <exe> <version> [--fail hash|late]
                 Build the installer of a program. With --fail, build one
-                that fails on purpose, for the installer test";
+                that fails on purpose, for the installer test
+  release check <tag>
+                Check that the commit can be released as this version tag
+  release key <file>
+                Create a key to sign releases with. The private key goes into
+                the file; the public key is printed";
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -31,6 +37,8 @@ fn main() -> ExitCode {
         ["icon"] => icon::write(),
         ["installer", exe, version] => installer::run(exe, version, None),
         ["installer", exe, version, "--fail", kind] => installer::run(exe, version, Some(kind)),
+        ["release", "check", tag] => release::check(tag),
+        ["release", "key", file] => release::key(file),
         _ => Err(USAGE.to_string()),
     };
     match result {
