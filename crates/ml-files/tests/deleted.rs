@@ -3,7 +3,7 @@ use std::fs::{self, File, OpenOptions};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 
-use ml_files::{Deleted, MoveProblem, delete_image};
+use ml_files::{Deleted, MoveProblem, Restored, delete_image, restore_image};
 use tempfile::tempdir;
 
 /// Creates the files and their folders. The content of each file is its path,
@@ -66,6 +66,21 @@ fn delete(root: &Path, image: &str) -> PathBuf {
 fn expect_no_delete(root: &Path, image: &str, problem: MoveProblem) {
     let before = files(root);
     assert_eq!(delete_image(root, &root.join(image)), Err(problem));
+    assert_eq!(files(root), before);
+}
+
+fn restore(root: &Path, image: &str) -> Result<Restored, MoveProblem> {
+    let deleted_root = root.join(".deleted");
+    restore_image(&deleted_root, &deleted_root.join(image))
+}
+
+fn restored(image: PathBuf, kept_label: bool) -> Result<Restored, MoveProblem> {
+    Ok(Restored { image, kept_label })
+}
+
+fn expect_no_restore(root: &Path, image: &str, problem: MoveProblem) {
+    let before = files(root);
+    assert_eq!(restore(root, image), Err(problem));
     assert_eq!(files(root), before);
 }
 
@@ -288,4 +303,215 @@ fn an_image_that_cannot_move_is_reported() {
     let mut expected = outside;
     expected.remove(r"root\.deleted");
     assert_eq!(files(folder.path()), expected);
+}
+
+#[test]
+fn restoring_undoes_deleting() {
+    // Each entry is what is in `.deleted` before, and what is deleted.
+    for (in_deleted, deleted) in [
+        (&[][..], &[r"sub\deep\a.jpg", r"sub\deep\a.txt"][..]),
+        (&[], &[r"sub\b.PNG"]),
+        (&[r".deleted\a.jpg", r".deleted\a.txt"], &["A.JPG", "A.txt"]),
+        (
+            &[r".deleted\a.jpg", r".deleted\a.deleted-2.txt"],
+            &["A.JPG", "A.txt"],
+        ),
+        (&[], &["a.deleted-2.jpg", "a.deleted-2.txt"]),
+        (&[], &[".deleted-2.jpg", ".deleted-2.txt"]),
+    ] {
+        let folder = tempdir().unwrap();
+        let root = folder.path();
+        add(root, in_deleted);
+        add(root, deleted);
+        let before = files(root);
+        let image = root.join(deleted[0]);
+
+        let moved = delete_image(root, &image).unwrap().image;
+        assert_eq!(files(root).len(), before.len());
+        assert!(!image.exists());
+        assert_eq!(
+            restore_image(&root.join(".deleted"), &moved),
+            restored(image, false)
+        );
+        assert_eq!(files(root), before);
+    }
+}
+
+#[test]
+fn a_read_only_image_is_restored() {
+    let folder = tempdir().unwrap();
+    let root = folder.path();
+    add(root, &["a.jpg"]);
+    set_read_only(&root.join("a.jpg"), true);
+    delete(root, "a.jpg");
+    let result = restore(root, "a.jpg");
+    set_read_only(&root.join("a.jpg"), false);
+    assert_eq!(result, restored(root.join("a.jpg"), false));
+}
+
+#[test]
+fn a_renamed_image_can_come_back_after_the_name_is_free() {
+    let folder = tempdir().unwrap();
+    let root = folder.path();
+    add(root, &["a.jpg", "a.txt"]);
+    delete(root, "a.jpg");
+    add(root, &["a.jpg", "a.txt"]);
+    delete(root, "a.jpg");
+    assert_eq!(restore(root, "a.jpg"), restored(root.join("a.jpg"), false));
+    expect_no_restore(
+        root,
+        "a.deleted-2.jpg",
+        MoveProblem::Exists(root.join("a.jpg")),
+    );
+
+    for file in ["a.jpg", "a.txt"] {
+        fs::rename(root.join(file), root.join(format!("moved {file}"))).unwrap();
+    }
+    assert_eq!(
+        restore(root, "a.deleted-2.jpg"),
+        restored(root.join("a.jpg"), false)
+    );
+    expect_files(
+        root,
+        &[
+            ("a.jpg", "a.jpg"),
+            ("a.txt", "a.txt"),
+            ("moved a.jpg", "a.jpg"),
+            ("moved a.txt", "a.txt"),
+        ],
+    );
+}
+
+#[test]
+fn the_folder_is_created_again() {
+    let folder = tempdir().unwrap();
+    let root = folder.path();
+    add(root, &[r"sub\deep\a.jpg", r"sub\deep\a.txt"]);
+    let before = files(root);
+    delete(root, r"sub\deep\a.jpg");
+    fs::remove_dir_all(root.join("sub")).unwrap();
+
+    assert_eq!(
+        restore(root, r"sub\deep\a.jpg"),
+        restored(root.join(r"sub\deep\a.jpg"), false)
+    );
+    assert_eq!(files(root), before);
+}
+
+#[test]
+fn an_existing_image_is_not_replaced() {
+    for existing in ["a.jpg", "A.JPG"] {
+        let folder = tempdir().unwrap();
+        let root = folder.path();
+        add(root, &[existing, r".deleted\a.jpg", r".deleted\a.txt"]);
+        expect_no_restore(root, "a.jpg", MoveProblem::Exists(root.join("a.jpg")));
+    }
+}
+
+#[test]
+fn a_label_in_use_is_kept() {
+    let folder = tempdir().unwrap();
+    let root = folder.path();
+    add(root, &["A.png", "a.txt"]);
+    add(
+        root,
+        &[r".deleted\a.deleted-2.jpg", r".deleted\a.deleted-2.txt"],
+    );
+    assert_eq!(
+        restore(root, "a.deleted-2.jpg"),
+        restored(root.join("a.jpg"), true)
+    );
+    expect_files(
+        root,
+        &[
+            ("A.png", "A.png"),
+            ("a.txt", "a.txt"),
+            ("a.jpg", r".deleted\a.deleted-2.jpg"),
+            (r".deleted\a.deleted-2.txt", r".deleted\a.deleted-2.txt"),
+        ],
+    );
+}
+
+#[test]
+fn a_label_without_an_image_is_not_replaced() {
+    for in_deleted in [
+        &[r".deleted\a.jpg", r".deleted\a.txt"][..],
+        &[r".deleted\a.jpg"][..],
+    ] {
+        let folder = tempdir().unwrap();
+        let root = folder.path();
+        add(root, &["a.txt"]);
+        add(root, in_deleted);
+        expect_no_restore(root, "a.jpg", MoveProblem::Exists(root.join("a.txt")));
+    }
+}
+
+#[test]
+fn a_label_is_not_given_to_another_image() {
+    let folder = tempdir().unwrap();
+    let root = folder.path();
+    add(root, &["a.png", r".deleted\a.jpg", r".deleted\a.txt"]);
+    expect_no_restore(root, "a.jpg", MoveProblem::Exists(root.join("a.png")));
+
+    fs::remove_file(root.join(r".deleted\a.txt")).unwrap();
+    assert_eq!(restore(root, "a.jpg"), restored(root.join("a.jpg"), false));
+    expect_files(root, &[("a.png", "a.png"), ("a.jpg", r".deleted\a.jpg")]);
+}
+
+#[test]
+fn a_shared_label_in_deleted_is_copied() {
+    let folder = tempdir().unwrap();
+    let root = folder.path();
+    add(
+        root,
+        &[r".deleted\a.jpg", r".deleted\a.png", r".deleted\a.txt"],
+    );
+
+    assert_eq!(restore(root, "a.jpg"), restored(root.join("a.jpg"), false));
+    let mut expected = vec![
+        ("a.jpg", r".deleted\a.jpg"),
+        ("a.txt", r".deleted\a.txt"),
+        (r".deleted\a.txt", r".deleted\a.txt"),
+        (r".deleted\a.png", r".deleted\a.png"),
+    ];
+    expect_files(root, &expected);
+
+    assert_eq!(restore(root, "a.png"), restored(root.join("a.png"), true));
+    expected[3].0 = "a.png";
+    expect_files(root, &expected);
+}
+
+#[test]
+fn nothing_is_restored_when_a_file_is_locked() {
+    for others in [
+        &[r".deleted\a.txt"][..],
+        &[r".deleted\a.txt", r".deleted\a.png"][..],
+    ] {
+        let folder = tempdir().unwrap();
+        let root = folder.path();
+        let deleted_root = root.join(".deleted");
+        add(root, &[r".deleted\a.jpg"]);
+        add(root, others);
+        let _lock = lock(&deleted_root.join("a.jpg"));
+        expect_no_restore(
+            root,
+            "a.jpg",
+            MoveProblem::Failed(deleted_root.join("a.jpg")),
+        );
+    }
+
+    let folder = tempdir().unwrap();
+    let root = folder.path();
+    let deleted_root = root.join(".deleted");
+    add(root, &["outside.jpg", r".deleted\a.jpg", r".deleted\a.txt"]);
+    let _lock = lock(&deleted_root.join("a.txt"));
+    expect_no_restore(
+        root,
+        "a.jpg",
+        MoveProblem::Failed(deleted_root.join("a.txt")),
+    );
+
+    for image in ["gone.jpg", r"..\outside.jpg"] {
+        expect_no_restore(root, image, MoveProblem::Failed(deleted_root.join(image)));
+    }
 }

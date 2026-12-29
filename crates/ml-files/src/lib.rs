@@ -12,7 +12,7 @@ mod state;
 mod text;
 
 pub use class_settings::{ClassSettings, read_class_settings, write_class_settings};
-pub use deleted::{Deleted, MoveProblem, delete_image};
+pub use deleted::{Deleted, MoveProblem, Restored, delete_image, restore_image};
 pub use elapsed::{add_elapsed, read_elapsed};
 pub use position::{read_last_index, write_last_index};
 pub use scan::{ImageFile, ScanEnd, scan};

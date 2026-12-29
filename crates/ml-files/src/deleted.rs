@@ -42,6 +42,46 @@ pub fn delete_image(root: &Path, image: &Path) -> Result<Deleted, MoveProblem> {
     Ok(Deleted { image: to_image })
 }
 
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Restored {
+    /// Where the image is now.
+    pub image: PathBuf,
+    /// The image uses a label that was already there. Its own label, if it has
+    /// one, is still in `.deleted`.
+    pub kept_label: bool,
+}
+
+/// Moves an image and its label from `.deleted` back to where they were, and
+/// takes off the number that `delete_image` added. `deleted_root` is the
+/// `.deleted` folder. Moves both or neither, and never replaces a file. Nothing
+/// may be writing the label meanwhile.
+pub fn restore_image(deleted_root: &Path, image: &Path) -> Result<Restored, MoveProblem> {
+    let failed = || MoveProblem::Failed(image.to_path_buf());
+    let source = Source::find(deleted_root, image)?;
+    let root = deleted_root.parent().ok_or_else(failed)?;
+    let folder = root.join(source.subfolder);
+    fs::create_dir_all(&folder).map_err(|_| failed())?;
+
+    let stem = without_number(source.stem).unwrap_or(source.stem);
+    let to_image = folder.join(source.image_name(stem));
+    check_free(image, &to_image)?;
+    let other = other_image(&to_image, stem).map_err(|_| failed())?;
+    let to_label = folder.join(label_name(stem));
+    let kept_label = is_present(&to_label).map_err(|_| failed())?;
+    let label = match other {
+        Some(_) if kept_label => None,
+        None if kept_label => return Err(MoveProblem::Exists(to_label)),
+        // The label would become the label of that image too.
+        Some(other) if source.label.is_some() => return Err(MoveProblem::Exists(other)),
+        _ => source.label_move(&folder, stem)?,
+    };
+    move_together(image, &to_image, label.as_ref())?;
+    Ok(Restored {
+        image: to_image,
+        kept_label,
+    })
+}
+
 /// An image that is about to be moved.
 struct Source<'a> {
     image: &'a Path,
