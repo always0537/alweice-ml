@@ -6,7 +6,8 @@ use super::*;
 #[track_caller]
 fn assert_fails_early(exe: &Path, version: &str, reason: &str) {
     let target = tempfile::tempdir().unwrap();
-    let error = build(target.path(), exe, version).unwrap_err();
+    let root = workspace_root().unwrap();
+    let error = build(&root, target.path(), exe, version, None).unwrap_err();
     assert!(error.contains(reason), "{error}");
     assert_eq!(fs::read_dir(target.path()).unwrap().count(), 0);
 }

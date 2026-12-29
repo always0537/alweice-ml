@@ -17,8 +17,9 @@ Commands:
   check-layers  Check which crates depend on which
   check-modes   Check that shared code does not name a mode
   icon          Draw the icon of the program again
-  installer <exe> <version>
-                Build the installer of a program";
+  installer <exe> <version> [--fail hash|late]
+                Build the installer of a program. With --fail, build one
+                that fails on purpose, for the installer test";
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -28,7 +29,8 @@ fn main() -> ExitCode {
         ["check-layers"] => layers::check(),
         ["check-modes"] => modes::check(),
         ["icon"] => icon::write(),
-        ["installer", exe, version] => installer::run(exe, version),
+        ["installer", exe, version] => installer::run(exe, version, None),
+        ["installer", exe, version, "--fail", kind] => installer::run(exe, version, Some(kind)),
         _ => Err(USAGE.to_string()),
     };
     match result {

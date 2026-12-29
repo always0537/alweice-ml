@@ -28,3 +28,14 @@ fn a_held_mutex_can_be_found_and_held_again() {
     hold_mutex(&name).unwrap();
     assert!(exists(&name));
 }
+
+#[test]
+fn the_installer_and_its_test_app_use_the_same_name() {
+    let installer = include_str!("../../../../installer/alweice-ml.iss");
+    let line = format!("#define AppMutexName \"{MUTEX_NAME}\"");
+    assert!(installer.lines().any(|found| found == line));
+
+    let test_app = include_str!("../../../../installer/test-app/src/main.rs");
+    let line = format!("const MUTEX_NAME: &str = r\"{MUTEX_NAME}\";");
+    assert!(test_app.lines().any(|found| found == line));
+}

@@ -18,6 +18,7 @@ Alweice-ML is a Windows desktop app for labeling images, written in Rust with GP
 | `crates/ml-mode-box/` | The mode that draws boxes around objects and gives each a class |
 | `crates/ml-app/` | The program: lists the modes, decides where the state file is and opens the window |
 | `xtask/` | The checks behind `cargo xtask` |
+| `installer/` | The Inno Setup script of the installer, its test, and `test-app/`, a small program that stands in for the app in that test |
 | `.github/workflows/ci.yml` | Runs the same checks on pull requests and `main` |
 | `REVIEW_RULE.md` | What a review checks in this repo |
 
@@ -44,6 +45,15 @@ cargo xtask ci
 ```
 
 It stops at the first step that fails. To run the tests of one crate, use `cargo nextest run -p <crate>`.
+
+To build the installer, give `cargo xtask installer` the program and its version. It downloads the Inno Setup compiler the first time and prints where the installer is:
+
+```
+cargo build --release -p ml-app
+cargo xtask installer target/release/alweice-ml.exe <version>
+```
+
+**Do not run `installer/test.ps1` on your own computer.** It installs and removes the app and changes the registry; it is made for a GitHub runner.
 
 ## The icon
 
