@@ -4,6 +4,9 @@ pub const LIST: &str = "標註列表";
 pub const CLEAR_BUTTON: &str = "清除全部標註 (U)";
 pub const READING: &str = "讀取中…";
 pub const NO_BOXES: &str = "此圖片尚無標註";
+pub const NOT_BOXES: &str = "標註檔的內容不是框，這張圖片不能編輯。";
+pub const NOT_TEXT: &str = "標註檔不是 UTF-8 文字，讀不到內容，這張圖片不能編輯。";
+pub const UNREADABLE: &str = "讀不到標註檔（可能被其他程式鎖住，或沒有權限），這張圖片不能編輯。";
 pub const READ_ONLY: &str = "這是已刪除圖片的資料夾，只能看，不能編輯。";
 pub const OVERLAP: &str = "與其他框重疊 (IoU > 0.8)";
 pub const CHANGE_CLASS: &str = "更換類別";
@@ -46,6 +49,10 @@ pub const DRAWING_CLASS: &str = "點擊更改繪製類別";
 
 pub fn object_count(count: usize) -> String {
     format!("{count} 個物件")
+}
+
+pub fn hidden_lines(count: usize) -> String {
+    format!("有 {count} 行沒有顯示：不是框，或超出圖片。存檔時會原樣保留。")
 }
 
 pub fn add_class(name: &str) -> String {

@@ -7,16 +7,16 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::menu::{ContextMenuExt, PopupMenu, PopupMenuItem};
 use gpui_kit::component::tooltip::Tooltip;
-use gpui_kit::component::{ActiveTheme, Disableable, Icon, Sizable, WindowExt};
+use gpui_kit::component::{ActiveTheme, Disableable, Icon, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Entity, MouseButton, Role, ScrollStrategy, SharedString,
     Subscription, TestSupportExt, UniformListScrollHandle, Window, div, relative, uniform_list,
 };
 use ml_label::LabelBox;
-use ml_session::Label;
-use ml_ui::Canvas;
-use ml_ui::dialog::{Act, Buttons, closer};
+use ml_session::{Label, ReadProblem};
+use ml_ui::dialog::{Act, Buttons, ask, closer};
+use ml_ui::{Canvas, LockedPanel};
 
 use crate::board::{Board, boxes};
 use crate::classes::Classes;
@@ -133,10 +133,10 @@ impl Panel {
     /// What there is to say besides the list.
     fn messages(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let index = self.board.state.read(cx).index;
-        let message = |id: &'static str, text: &'static str| {
+        let message = |id: &'static str, text: SharedString| {
             div()
                 .id(id)
-                .aria_label(text)
+                .aria_label(text.clone())
                 .flex_none()
                 .px_3()
                 .py_1()
@@ -147,14 +147,34 @@ impl Panel {
         };
         let mut messages = Vec::new();
         match self.board.labels.read(cx).set().get(index) {
-            Label::Unread => messages.push(message("labels-message", texts::READING)),
-            Label::Ready(labels) if labels.boxes.is_empty() => {
-                messages.push(message("labels-message", texts::NO_BOXES));
+            Label::Unread => messages.push(message("labels-message", texts::READING.into())),
+            Label::Unreadable(problem) => {
+                let reason = match problem {
+                    ReadProblem::NotText => texts::NOT_TEXT,
+                    ReadProblem::Other => texts::UNREADABLE,
+                };
+                messages.push(LockedPanel::new(reason.into()).into_any_element());
             }
-            _ => {}
+            Label::Foreign(_) => {
+                let mut panel = LockedPanel::new(texts::NOT_BOXES.into());
+                if !self.read_only {
+                    let board = self.board.clone();
+                    panel = panel.on_start_over(move |_, cx| board.start_over(index, cx));
+                }
+                messages.push(panel.into_any_element());
+            }
+            Label::Ready(labels) => {
+                if labels.boxes.is_empty() {
+                    messages.push(message("labels-message", texts::NO_BOXES.into()));
+                }
+                if !labels.kept.is_empty() {
+                    let text = texts::hidden_lines(labels.kept.len());
+                    messages.push(message("labels-hidden", text.into()));
+                }
+            }
         }
         if self.read_only {
-            messages.push(message("labels-read-only", texts::READ_ONLY));
+            messages.push(message("labels-read-only", texts::READ_ONLY.into()));
         }
         messages
     }
@@ -340,12 +360,12 @@ fn ask_to_clear(board: &Board, window: &mut Window, cx: &mut App) {
         confirm_label: texts::CLEAR,
         confirm: clear,
     };
-    window.open_dialog(cx, move |dialog, _, _| {
-        let body = div()
-            .id("clear")
-            .aria_label(texts::CLEAR_QUESTION)
-            .child(texts::CLEAR_QUESTION)
-            .test_support();
-        buttons.add_to(dialog.title(texts::CLEAR_TITLE).child(body), true)
-    });
+    ask(
+        "clear",
+        texts::CLEAR_TITLE,
+        texts::CLEAR_QUESTION,
+        buttons,
+        window,
+        cx,
+    );
 }

@@ -178,7 +178,7 @@ fn clearing_asks_first(cx: &mut TestAppContext) {
     screen.assert_saved("0.txt", Some(&labels));
 
     screen.click("labels-clear");
-    screen.click("clear-confirm");
+    screen.press("enter");
     screen.assert_saved("0.txt", None);
     assert!(!screen.is_enabled("labels-clear"));
     screen.press("ctrl-z");

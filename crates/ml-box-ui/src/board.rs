@@ -267,6 +267,14 @@ impl Board {
         }
     }
 
+    /// Lets the user draw on an image whose label is not one with boxes. The file
+    /// stays as it is until the first edit.
+    pub fn start_over(&self, index: usize, cx: &mut App) {
+        self.labels.update(cx, |labels, cx| {
+            labels.change(cx, |set| set.start_over(index));
+        });
+    }
+
     /// The set itself refuses to change labels that cannot be edited.
     fn change(&self, cx: &mut App, change: impl FnOnce(&mut LabelSet<BoxLabels>) -> bool) -> bool {
         self.labels
