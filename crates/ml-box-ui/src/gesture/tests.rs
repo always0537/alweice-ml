@@ -311,18 +311,51 @@ fn a_selected_box_moves_and_stays_inside() {
     }
 }
 
+/// The second place is on a handle, but not at its center.
+const BOX_AND_HANDLE: [(f64, f64); 2] = [(150.0, 140.0), (203.0, 183.0)];
+
 #[test]
-fn a_click_on_the_selected_box_is_no_edit() {
-    let mut hand = Hand::new(&[BOX]);
-    for (x, y) in [(150.0, 140.0), (150.0, 140.0), (203.0, 183.0)] {
-        hand.click(x, y);
-        // Windows also tells of moves that are none.
-        hand.down(x, y);
-        hand.move_to(x, y);
-        hand.up(x, y);
+fn a_shaky_click_on_the_selected_box_is_no_edit() {
+    for (x, y) in BOX_AND_HANDLE {
+        for (right, down) in [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0), (0.0, -2.0), (1.4, 1.4)] {
+            // One canvas pixel is five image pixels.
+            for scale in [1.0, 0.2] {
+                let mut hand = Hand::new(&[BOX]);
+                hand.place.view = View {
+                    scale,
+                    origin: at(x - x * scale, y - y * scale),
+                };
+                hand.act(Action::SelectNext);
+                hand.down(x, y);
+                hand.move_to(x + right, y + down);
+                hand.up(x + right, y + down);
+                assert!(hand.is_idle());
+                assert_eq!(hand.gesture.selected(), Some(0));
+                assert_eq!(hand.edits(), 0, "{x} {y}, {right} {down}, {scale}");
+            }
+        }
     }
-    assert_eq!(hand.gesture.selected(), Some(0));
-    assert_eq!(hand.edits(), 0);
+}
+
+#[test]
+fn a_drag_begins_after_two_pixels_and_does_not_lose_them() {
+    for ((x, y), expected) in BOX_AND_HANDLE
+        .into_iter()
+        .zip([[103.0, 100.0, 203.0, 180.0], [100.0, 100.0, 206.0, 183.0]])
+    {
+        let mut hand = Hand::new(&[BOX]);
+        hand.act(Action::SelectNext);
+        hand.drag((x, y), (x + 3.0, y));
+        assert_eq!(hand.boxes(), [expected]);
+    }
+    // Back to where it began.
+    let mut hand = Hand::new(&[BOX]);
+    hand.act(Action::SelectNext);
+    hand.down(150.0, 140.0);
+    hand.move_to(170.0, 160.0);
+    hand.move_to(151.0, 140.0);
+    hand.up(150.0, 140.0);
+    assert_eq!((hand.boxes(), hand.edits()), (vec![BOX], 0));
 }
 
 #[test]
@@ -418,7 +451,18 @@ fn erasing_removes_what_it_touches_in_one_edit() {
         assert_eq!(hand.edits(), usize::from(expected.len() < 3));
         assert!(hand.gesture.is_erasing());
         assert!(hand.is_idle());
+        hand.act(Action::Undo);
+        assert_eq!(hand.boxes(), THREE);
     }
+}
+
+#[test]
+fn nothing_is_deleted_without_a_selection() {
+    let mut hand = Hand::new(&THREE);
+    // Pointing at a box does not select it.
+    hand.move_to(150.0, 150.0);
+    hand.act(Action::Delete);
+    assert_eq!((hand.boxes(), hand.edits()), (THREE.to_vec(), 0));
 }
 
 /// Everything that can be going on, each with the position for the release.

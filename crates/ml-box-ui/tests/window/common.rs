@@ -20,6 +20,7 @@ use ml_ui::view::{self, View};
 use ml_ui::{Desk, MainView, ModeView, Work};
 use tempfile::TempDir;
 
+/// The size of the images, unless a test needs another one.
 pub const IMAGE: (u32, u32) = (100, 80);
 
 /// A temporary folder with room for a state file and folders of images.
@@ -41,10 +42,20 @@ impl Place {
     /// A folder with images of 100 × 80, named `0.bmp`, `1.bmp` and so on, and
     /// the given files.
     pub fn image_folder(&self, name: &str, count: usize, files: &[(&str, &str)]) -> PathBuf {
+        self.folder_of(IMAGE, name, count, files)
+    }
+
+    pub fn folder_of(
+        &self,
+        (width, height): (u32, u32),
+        name: &str,
+        count: usize,
+        files: &[(&str, &str)],
+    ) -> PathBuf {
         let root = self.path(name);
         fs::create_dir(&root).unwrap();
         for index in 0..count {
-            RgbImage::from_pixel(IMAGE.0, IMAGE.1, Rgb([200, 100, 50]))
+            RgbImage::from_pixel(width, height, Rgb([200, 100, 50]))
                 .save(root.join(format!("{index}.bmp")))
                 .unwrap();
         }
@@ -122,6 +133,8 @@ pub struct Screen<'a> {
     window: AnyWindowHandle,
     folder: PathBuf,
     saver: Arc<Mutex<Option<Saver>>>,
+    /// The size of the images.
+    image: (u32, u32),
     /// Where the picture is on the canvas.
     view: View,
 }
@@ -129,6 +142,15 @@ pub struct Screen<'a> {
 impl<'a> Screen<'a> {
     /// Opens the folder at its first image.
     pub fn open(place: &Place, folder: &Path, cx: &'a mut TestAppContext) -> Self {
+        Self::open_with(IMAGE, place, folder, cx)
+    }
+
+    pub fn open_with(
+        image: (u32, u32),
+        place: &Place,
+        folder: &Path,
+        cx: &'a mut TestAppContext,
+    ) -> Self {
         // The thread that saves is not one of the test.
         cx.executor().allow_parking();
         cx.update(gpui_kit::init);
@@ -148,6 +170,7 @@ impl<'a> Screen<'a> {
             window: window.into(),
             folder: folder.to_path_buf(),
             saver,
+            image,
             view: View {
                 scale: 1.0,
                 origin: view::Point { x: 0.0, y: 0.0 },
@@ -179,7 +202,7 @@ impl<'a> Screen<'a> {
     /// How the canvas shows a picture at first.
     fn fitted(&mut self) -> View {
         let canvas = self.frame(|window, _| window.find("canvas").bounds().size);
-        let (width, height) = IMAGE;
+        let (width, height) = self.image;
         View::fit(
             view::Point {
                 x: canvas.width.into(),
@@ -259,16 +282,26 @@ impl<'a> Screen<'a> {
         self.up(to.0, to.1);
     }
 
-    /// The mouse moves one canvas pixel to the right during the second click.
-    pub fn shaky_double_click_at(&mut self, x: f64, y: f64) {
+    /// The mouse moves this many canvas pixels to the right before the release.
+    pub fn shaky_click_at(&mut self, x: f64, y: f64, shake: f32) {
+        self.shaky_press(x, y, shake, 1);
+    }
+
+    /// Only the second click is shaky.
+    pub fn shaky_double_click_at(&mut self, x: f64, y: f64, shake: f32) {
         self.click_at(x, y);
+        self.shaky_press(x, y, shake, 2);
+    }
+
+    fn shaky_press(&mut self, x: f64, y: f64, shake: f32, click_count: usize) {
         let at = self.at(x, y);
-        let shaken = at + point(px(1.0), px(0.0));
+        let shaken = at + point(px(shake), px(0.0));
         self.frame(|window, cx| {
+            window.pointer_move(at, None, cx);
             let event = MouseDownEvent {
                 button: MouseButton::Left,
                 position: at,
-                click_count: 2,
+                click_count,
                 ..Default::default()
             };
             window.dispatch_event(event.to_platform_input(), cx);

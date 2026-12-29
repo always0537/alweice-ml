@@ -19,6 +19,14 @@ use crate::tag::{tag_area, tag_text};
 /// In canvas pixels. A mouse that moved further is dragging, not clicking.
 const CLICK_DISTANCE: f64 = 5.0;
 
+/// In canvas pixels. A hand shakes this much during a click on a box or a handle.
+/// It is less than `CLICK_DISTANCE`, so that small corrections stay possible.
+const SHAKE_DISTANCE: f64 = 2.0;
+
+/// The mouse comes in `f32` window coordinates, so distances are less exact than
+/// the ones that only go through the view.
+const MOUSE_ROUNDING: f64 = 1e-3;
+
 /// In canvas pixels. A smaller box is an accident.
 const MIN_SIZE: f64 = 6.0;
 
@@ -101,14 +109,35 @@ struct Start {
 }
 
 impl Start {
-    fn is_near(self, at: Point) -> bool {
-        let distance = (at.x - self.canvas.x).hypot(at.y - self.canvas.y);
-        distance <= CLICK_DISTANCE + ROUNDING
+    fn is_click(self, at: Point) -> bool {
+        is_within(CLICK_DISTANCE, self.canvas, at)
     }
 
     /// In image pixels.
     fn rect_to(self, at: Point, picture: &Picture) -> Rect {
         Rect::between(self.image, picture.to_image(at))
+    }
+}
+
+/// Tells a drag of a box or a handle from a shaky click on it.
+struct Drag {
+    /// Where the button went down, in canvas coordinates.
+    start: Point,
+    has_begun: bool,
+}
+
+impl Drag {
+    fn new(start: Point) -> Self {
+        Self {
+            start,
+            has_begun: false,
+        }
+    }
+
+    /// Once it has begun, it goes on also when the mouse comes back.
+    fn reaches(&mut self, at: Point) -> bool {
+        self.has_begun |= !is_within(SHAKE_DISTANCE, self.start, at);
+        self.has_begun
     }
 }
 
@@ -124,8 +153,7 @@ enum State {
         /// From the center of the box to the mouse, in image pixels.
         grab: Point,
         moved: LabelBox,
-        /// Where the mouse was last.
-        last: Point,
+        drag: Drag,
     },
     Resizing {
         index: usize,
@@ -133,7 +161,7 @@ enum State {
         /// In image pixels.
         before: Rect,
         resized: Rect,
-        last: Point,
+        drag: Drag,
     },
     Erasing(Start),
 }
@@ -222,7 +250,7 @@ impl Gesture {
                     handle,
                     before,
                     resized: before,
-                    last: at,
+                    drag: Drag::new(at),
                 };
                 return None;
             }
@@ -452,7 +480,7 @@ impl Gesture {
         let State::Erasing(start) = self.state else {
             return None;
         };
-        let at = self.mouse.filter(|at| !start.is_near(*at))?;
+        let at = self.mouse.filter(|at| !start.is_click(*at))?;
         Some(start.rect_to(at, picture).to_canvas(picture.place.view))
     }
 
@@ -470,32 +498,32 @@ impl Gesture {
             .collect()
     }
 
-    /// Lets the box follow the mouse. Only when the mouse really moved: Windows
-    /// also tells of moves to the same place, and a click on a handle that is a
-    /// little off its center must not change the box.
+    /// Lets the box follow the mouse.
     fn follow(&mut self, at: Point, picture: &Picture) {
         let mouse = picture.to_image(at);
         match &mut self.state {
-            State::Pressed(start) if !start.is_near(at) => {
+            State::Pressed(start) if !start.is_click(at) => {
                 self.state = State::Drawing(*start);
             }
             State::Moving {
-                grab, moved, last, ..
-            } if *last != at => {
-                let (width, height) = picture.place.image;
-                moved.x = keep_inside(mouse.x - grab.x, moved.width, width);
-                moved.y = keep_inside(mouse.y - grab.y, moved.height, height);
-                *last = at;
+                grab, moved, drag, ..
+            } => {
+                if drag.reaches(at) {
+                    let (width, height) = picture.place.image;
+                    moved.x = keep_inside(mouse.x - grab.x, moved.width, width);
+                    moved.y = keep_inside(mouse.y - grab.y, moved.height, height);
+                }
             }
             State::Resizing {
                 handle,
                 before,
                 resized,
-                last,
+                drag,
                 ..
-            } if *last != at => {
-                *resized = handle.drag(*before, mouse).cut(picture.place.image);
-                *last = at;
+            } => {
+                if drag.reaches(at) {
+                    *resized = handle.drag(*before, mouse).cut(picture.place.image);
+                }
             }
             _ => {}
         }
@@ -550,8 +578,12 @@ fn moving(index: usize, at: Point, picture: &Picture) -> State {
             y: mouse.y - label.y * f64::from(height),
         },
         moved: label.clone(),
-        last: at,
+        drag: Drag::new(at),
     }
+}
+
+fn is_within(distance: f64, a: Point, b: Point) -> bool {
+    (a.x - b.x).hypot(a.y - b.y) <= distance + MOUSE_ROUNDING
 }
 
 /// `center` is in pixels, `length` and the result are fractions of `size`. Not

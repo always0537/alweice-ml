@@ -36,11 +36,38 @@ fn a_shaky_double_click_changes_nothing(cx: &mut TestAppContext) {
     screen.zoom_in(20.0, 16.0);
     assert!(!screen.is_fitted());
 
-    screen.shaky_double_click_at(40.0, 32.0);
+    screen.shaky_double_click_at(40.0, 32.0, 1.0);
     assert!(screen.is_fitted());
     screen.press("ctrl-z");
     screen.close();
     assert_eq!(label_files(&folder), before);
+}
+
+/// One pixel of the canvas is about five of the image.
+#[gpui_kit::test]
+fn shaky_clicks_on_a_large_image_change_nothing(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let image = (4000, 3200);
+    let labels = "0 0.500000 0.500000 0.400000 0.400000 0.9";
+    let folder = place.folder_of(image, "a", 1, &[("0.txt", labels)]);
+    let mut screen = Screen::open_with(image, &place, &folder, cx);
+
+    screen.click_at(2000.0, 1600.0);
+    // Any save would write shorter numbers, so the text also shows that there was
+    // none.
+    // Inside the box, and on a handle but not at its center.
+    for (x, y) in [(2000.0, 1600.0), (2810.0, 2230.0)] {
+        for shake in [1.0, 2.0] {
+            screen.shaky_click_at(x, y, shake);
+            screen.assert_saved("0.txt", Some(labels));
+            screen.shaky_double_click_at(x, y, shake);
+            screen.assert_saved("0.txt", Some(labels));
+        }
+    }
+    // The box was selected all the time.
+    screen.press("delete");
+    screen.assert_saved("0.txt", None);
+    screen.close();
 }
 
 #[gpui_kit::test]
@@ -93,20 +120,6 @@ fn edits_can_be_undone_on_each_image(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn nothing_is_deleted_without_a_selection(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.image_folder("a", 1, &[("0.txt", &text(&[(0, A)]))]);
-    let before = label_files(&folder);
-    let mut screen = Screen::open(&place, &folder, cx);
-    // Pointing at a box does not select it.
-    screen.move_to(20.0, 20.0);
-    screen.press("delete");
-    screen.press("backspace");
-    screen.close();
-    assert_eq!(label_files(&folder), before);
-}
-
-#[gpui_kit::test]
 fn clearing_deletes_the_file(cx: &mut TestAppContext) {
     let place = Place::new();
     let labels = text(&[(0, A), (3, B)]);
@@ -125,18 +138,13 @@ fn clearing_deletes_the_file(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn erasing_is_one_step(cx: &mut TestAppContext) {
+fn erasing_goes_on_at_the_next_image(cx: &mut TestAppContext) {
     let place = Place::new();
     let labels = text(&[(0, A), (9999, B)]);
-    let folder = place.image_folder("a", 2, &[("0.txt", &labels), ("1.txt", &labels)]);
+    let folder = place.image_folder("a", 2, &[("1.txt", &labels)]);
     let mut screen = Screen::open(&place, &folder, cx);
 
     screen.press("e");
-    screen.drag((5.0, 20.0), (60.0, 25.0));
-    screen.assert_saved("0.txt", None);
-    screen.press("ctrl-z");
-    screen.assert_saved("0.txt", Some(&labels));
-
     screen.press("right");
     screen.drag((5.0, 20.0), (40.0, 25.0));
     screen.assert_saved("1.txt", Some(&text(&[(9999, B)])));
