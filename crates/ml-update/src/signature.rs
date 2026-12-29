@@ -12,6 +12,14 @@ pub fn installer_name(version: &Version) -> String {
     format!("alweice-ml-{version}-setup.exe")
 }
 
+/// What the signature of `sums` is made for. The version is part of it, so the
+/// files of an old release cannot pass for a new one.
+pub fn signed_message(version: &Version, sums: &[u8]) -> Vec<u8> {
+    let mut message = format!("alweice-ml release v{version}\n").into_bytes();
+    message.extend_from_slice(sums);
+    message
+}
+
 /// The SHA-256 that the installer of `version` must have. `sums` is not read
 /// before its signature is found to be ours.
 pub fn installer_hash(
@@ -24,16 +32,13 @@ pub fn installer_hash(
     find_hash(sums, &installer_name(version)).ok_or(Problem::Invalid)
 }
 
-/// The version is part of what is signed, so the files of an old release
-/// cannot pass for a new one.
 fn verify(public_key: &[u8; 32], version: &Version, sums: &[u8], signature: &[u8]) -> Option<()> {
     let key = VerifyingKey::from_bytes(public_key).ok()?;
     let signature = STANDARD.decode(signature.trim_ascii()).ok()?;
     let signature = Signature::from_slice(&signature).ok()?;
-    let mut message = format!("alweice-ml release v{version}\n").into_bytes();
-    message.extend_from_slice(sums);
     // Not `verify`: with a weak key it accepts forged signatures.
-    key.verify_strict(&message, &signature).ok()
+    key.verify_strict(&signed_message(version, sums), &signature)
+        .ok()
 }
 
 fn find_hash(sums: &[u8], file: &str) -> Option<[u8; 32]> {

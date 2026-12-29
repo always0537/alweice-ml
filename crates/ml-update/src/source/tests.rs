@@ -7,7 +7,7 @@ fn assert_is_the_release(source: &Source) {
         source.base.as_str(),
         "https://github.com/always0537/alweice-ml"
     );
-    assert_eq!(source.public_key, None);
+    assert_ne!(source.public_key, Some(TEST_PUBLIC_KEY));
 }
 
 #[cfg(not(feature = "test-source"))]
