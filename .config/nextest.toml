@@ -1,0 +1,5 @@
+nextest-version = { required = "0.9.154" }
+
+[profile.default]
+fail-fast = false
+slow-timeout = { period = "60s", terminate-after = 5 }
