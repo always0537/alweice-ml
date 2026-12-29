@@ -4,10 +4,14 @@
 mod tests;
 
 use std::path::{Path, PathBuf};
+use std::rc::Rc;
 
-use gpui_kit::{Context, Window};
+use gpui_kit::component::WindowExt;
+use gpui_kit::prelude::*;
+use gpui_kit::{Context, SharedString, TestSupportExt, Window, div};
 use ml_files::folder_key;
 
+use super::dialog::{Act, Buttons};
 use super::{MainView, notice};
 use crate::texts;
 
@@ -36,18 +40,93 @@ impl MainView {
 
     /// Also for another folder, because that changes how the files are written.
     pub(super) fn update_save_notice(&self, window: &mut Window, cx: &mut Context<Self>) {
-        let files = self.session.saver().failures();
-        if files.is_empty() {
-            notice::clear_failed_saves(window, cx);
-        } else {
-            let text = format!("{}\n{}", texts::NOT_SAVED, self.list(&files));
+        if let Some(files) = self.failed_saves() {
+            let text = format!("{}\n{files}", texts::NOT_SAVED);
             notice::show_failed_saves(text, window, cx);
+        } else {
+            notice::clear_failed_saves(window, cx);
         }
     }
 
-    fn list(&self, files: &[PathBuf]) -> String {
+    /// Whether everything is saved, so that the window can close. If not, asks
+    /// the user.
+    pub(super) fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        self.session.finish();
+        if self.failed_saves().is_none() {
+            return true;
+        }
+        if self.asking_to_close {
+            // Other files may have failed this time.
+            window.refresh();
+        } else {
+            self.ask_to_close(window, cx);
+        }
+        false
+    }
+
+    fn ask_to_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        self.asking_to_close = true;
+        let this = cx.weak_entity();
+        let retry: Act = Rc::new({
+            let this = this.clone();
+            move |window, cx| {
+                this.update(cx, |this, cx| {
+                    this.session.saver().retry();
+                    if this.may_close(window, cx) {
+                        window.remove_window();
+                    }
+                })
+                .ok();
+            }
+        });
+        let go_back: Act = Rc::new({
+            let this = this.clone();
+            move |window, cx| {
+                this.update(cx, |this, cx| {
+                    this.asking_to_close = false;
+                    this.close_dialog(window, cx);
+                })
+                .ok();
+            }
+        });
+        let buttons = Buttons {
+            cancel_id: "unsaved-discard",
+            cancel_label: texts::DISCARD_AND_CLOSE,
+            // Does not ask again.
+            cancel: Rc::new(|window, _| window.remove_window()),
+            escape: go_back,
+            confirm_id: "unsaved-retry",
+            confirm_label: texts::RETRY,
+            confirm: retry,
+        };
+        let focus = cx.focus_handle();
+        let body_focus = focus.clone();
+        window.open_dialog(cx, move |dialog, _, cx| {
+            let files = this.read_with(cx, |this, _| this.failed_saves());
+            let files = SharedString::from(files.ok().flatten().unwrap_or_default());
+            let body = div()
+                .id("unsaved")
+                .track_focus(&body_focus)
+                .aria_label(files.clone())
+                .flex()
+                .flex_col()
+                .gap_3()
+                .child(texts::CLOSE_UNSAVED_WARNING)
+                .child(files)
+                .test_support();
+            buttons.add_to(dialog.title(texts::CLOSE_UNSAVED).child(body), true)
+        });
+        // Otherwise the dialog focuses the button that discards, and Enter would
+        // press it.
+        focus.focus(window, cx);
+    }
+
+    /// The files that could not be saved, as they are shown. `None` when there
+    /// are none.
+    fn failed_saves(&self) -> Option<String> {
+        let files = self.session.saver().failures();
         let root = self.session.folder().map(|folder| folder.root.as_path());
-        list(files, root)
+        (!files.is_empty()).then(|| list(&files, root))
     }
 }
 

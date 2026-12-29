@@ -5,7 +5,7 @@ use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::thread;
 
-use gpui_kit::test::{TestEventExt, TestQueryExt};
+use gpui_kit::test::{TestEventExt, TestQueryExt, TestWindowExt};
 use gpui_kit::{MouseButton, TestAppContext};
 
 use crate::common::{MODE_FILE, Place, Screen};
@@ -182,4 +182,126 @@ fn a_position_that_fails_is_not_mentioned(cx: &mut TestAppContext) {
     assert!(!screen.shows("notice-save"));
     screen.close();
     assert_eq!(fs::read_to_string(&settings).unwrap(), "{}");
+}
+
+fn read(folder: &Path, name: &str) -> String {
+    fs::read_to_string(folder.join(name)).unwrap()
+}
+
+/// Opens the folder, adds a line to the first labels and tries to close the
+/// window.
+fn edit_and_close<'a>(
+    place: &Place,
+    folder: &Path,
+    count: usize,
+    cx: &'a mut TestAppContext,
+) -> Screen<'a> {
+    let mut screen = Screen::start(place, cx);
+    screen.open(folder);
+    for _ in 0..count {
+        screen.press("x");
+        screen.press("right");
+    }
+    assert!(!screen.try_to_close());
+    screen
+}
+
+#[gpui_kit::test]
+fn closing_asks_about_failed_saves(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = labeled_folder(&place, "a", 2);
+    let _held = ["000.txt", "001.txt"].map(|name| hold(&folder.join(name)));
+    let mut screen = edit_and_close(&place, &folder, 2, cx);
+    screen.assert_label("unsaved", "000.txt\n001.txt");
+
+    assert!(!screen.try_to_close());
+    screen.assert_label("unsaved", "000.txt\n001.txt");
+    screen.press("escape");
+    screen.let_animations_end();
+    assert!(!screen.shows("unsaved"), "there was a second dialog");
+}
+
+#[gpui_kit::test]
+fn retrying_closes_once_everything_is_saved(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = labeled_folder(&place, "a", 2);
+    let [first, second] = ["000.txt", "001.txt"].map(|name| hold(&folder.join(name)));
+    let mut screen = edit_and_close(&place, &folder, 2, cx);
+
+    // Enter does the same as the button.
+    screen.press("enter");
+    screen.assert_label("unsaved", "000.txt\n001.txt");
+
+    drop(first);
+    screen.click("unsaved-retry");
+    screen.assert_label("unsaved", "001.txt");
+    assert_eq!(read(&folder, "000.txt"), "always\nedited");
+    assert_eq!(read(&folder, "001.txt"), "always");
+
+    drop(second);
+    screen.press("enter");
+    assert!(screen.is_gone());
+    assert_eq!(read(&folder, "001.txt"), "always\nedited");
+}
+
+#[gpui_kit::test]
+fn giving_up_closes_the_window(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = labeled_folder(&place, "a", 1);
+    let _held = hold(&folder.join("000.txt"));
+    let mut screen = edit_and_close(&place, &folder, 1, cx);
+
+    screen.click("unsaved-discard");
+    assert!(screen.is_gone());
+    assert_eq!(read(&folder, "000.txt"), "always");
+}
+
+#[gpui_kit::test]
+fn escape_goes_back_to_the_app(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = labeled_folder(&place, "a", 2);
+    let _held = hold(&folder.join("000.txt"));
+    let mut screen = edit_and_close(&place, &folder, 1, cx);
+
+    screen.press("escape");
+    assert!(!screen.shows("unsaved"));
+    wait_for_notice(&mut screen, "000.txt");
+    screen.press("home");
+    screen.assert_label("canvas-picture", "000.bmp");
+
+    assert!(!screen.try_to_close());
+    screen.assert_label("unsaved", "000.txt");
+}
+
+#[gpui_kit::test]
+fn escape_goes_back_to_the_dialog_below(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = labeled_folder(&place, "a", 2);
+    let _held = hold(&folder.join("000.txt"));
+    let mut screen = Screen::start(&place, cx);
+    screen.open(&folder);
+    screen.press("x");
+    screen.press("ctrl-f");
+
+    assert!(!screen.try_to_close());
+    assert!(screen.shows("unsaved"));
+    screen.press("escape");
+    assert!(!screen.shows("unsaved"));
+    screen.frame(|window, cx| window.input("2", cx));
+    screen.press("enter");
+    assert!(!screen.shows("goto"));
+    screen.assert_label("canvas-picture", "001.bmp");
+}
+
+#[gpui_kit::test]
+fn the_last_edit_is_checked_too(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = labeled_folder(&place, "a", 1);
+    let _held = hold(&folder.join("000.txt"));
+    let mut screen = Screen::start(&place, cx);
+    screen.open(&folder);
+
+    screen.press_without_waiting("x");
+    assert!(!screen.try_to_close());
+    screen.assert_label("unsaved", "000.txt");
 }

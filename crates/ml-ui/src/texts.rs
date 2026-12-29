@@ -35,6 +35,10 @@ pub const CHOOSE_MODE: &str = "選擇工作模式";
 pub const GO_TO: &str = "跳轉";
 
 pub const NOT_SAVED: &str = "這些檔案沒有存成功：";
+pub const CLOSE_UNSAVED: &str = "還有檔案沒有存成功";
+pub const CLOSE_UNSAVED_WARNING: &str = "現在關閉會失去這些檔案最後的修改。";
+pub const RETRY: &str = "重試";
+pub const DISCARD_AND_CLOSE: &str = "放棄並關閉";
 
 pub fn image_count(count: usize) -> String {
     format!("{count} 張")

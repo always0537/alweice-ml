@@ -54,6 +54,8 @@ pub struct MainView {
     left_open: bool,
     right_open: bool,
     system_dialog_open: bool,
+    /// Whether the dialog about files that could not be saved is open.
+    asking_to_close: bool,
     scanning: Option<Scanning>,
     _subscriptions: [Subscription; 3],
 }
@@ -93,9 +95,9 @@ impl MainView {
             .collect();
         window.on_window_should_close(cx, {
             let this = cx.weak_entity();
-            move |_, cx| {
-                this.update(cx, |this, _| this.session.finish()).ok();
-                true
+            move |window, cx| {
+                this.update(cx, |this, cx| this.may_close(window, cx))
+                    .unwrap_or(true)
             }
         });
         let mut this = Self {
@@ -108,6 +110,7 @@ impl MainView {
             left_open: true,
             right_open: true,
             system_dialog_open: false,
+            asking_to_close: false,
             scanning: None,
             _subscriptions: [focus_lost, picked, keys],
         };
