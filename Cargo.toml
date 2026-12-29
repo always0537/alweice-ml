@@ -21,5 +21,6 @@ tempfile = "3"
 url = "2.5"
 walkdir = "3"
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_Security", "Win32_System_Threading"] }
+winresource = "0.1.34"
 # `deflate` would also bring in `zopfli`, and the default features encryption.
 zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }

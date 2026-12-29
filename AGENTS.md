@@ -45,6 +45,16 @@ cargo xtask ci
 
 It stops at the first step that fails. To run the tests of one crate, use `cargo nextest run -p <crate>`.
 
+## The icon
+
+`crates/ml-app/assets/icon.ico` is drawn by `xtask/src/icon.rs`. After a change there, draw it again and commit the new file:
+
+```
+cargo xtask icon
+```
+
+The build uses the file as it is, so you can also replace it with your own icon. Store every size in it as PNG; a test in `xtask` lists the sizes it needs and checks that the corners are transparent.
+
 ## Rules
 
 1. Crates may only depend on each other as the table in `xtask/src/layers.rs` allows. `cargo xtask check-layers` checks this.
