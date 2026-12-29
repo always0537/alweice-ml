@@ -17,3 +17,4 @@ sha2.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+yaml-rust2.workspace = true

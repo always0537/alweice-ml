@@ -1,0 +1,131 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          # The check needs `origin/main` and the commits up to it.
+          fetch-depth: 0
+          persist-credentials: false
+      - run: rustup show
+      - name: Check the tag
+        run: cargo run --locked -p xtask -- release check $env:GITHUB_REF_NAME
+
+  ci:
+    needs: check
+    uses: ./.github/workflows/ci.yml
+
+  installer:
+    needs: ci
+    uses: ./.github/workflows/installer.yml
+
+  draft:
+    needs: installer
+    runs-on: windows-latest
+    timeout-minutes: 30
+    environment: release
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      # No cache: this job gets the private key, so it uses nothing that another
+      # workflow left behind.
+      - run: rustup show
+      - run: cargo build --locked -p xtask
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: installer
+          path: tested
+      - name: Prepare the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          commit=$(git rev-parse HEAD)
+          releases=$(gh api --paginate "repos/$GITHUB_REPOSITORY/releases?per_page=100" \
+            --jq '.[] | select(.tag_name == env.GITHUB_REF_NAME) | "\(.draft) \(.target_commitish)"')
+          case "$releases" in
+            '')
+              gh release create "$GITHUB_REF_NAME" --draft --verify-tag --target "$commit" \
+                --title "$GITHUB_REF_NAME" --notes-file .github/release-notes.md
+              ;;
+            "true $commit")
+              # If this run fails halfway, a new installer must not be left next
+              # to an old signature.
+              assets=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name')
+              for asset in latest.json SHA256SUMS SHA256SUMS.sig; do
+                if grep -qxF "$asset" <<< "$assets"; then
+                  gh release delete-asset "$GITHUB_REF_NAME" "$asset" --yes
+                fi
+              done
+              ;;
+            *$'\n'*)
+              echo "::error::There is more than one release for $GITHUB_REF_NAME."
+              exit 1
+              ;;
+            false\ *)
+              echo "::error::$GITHUB_REF_NAME is already published. Release a new version instead."
+              exit 1
+              ;;
+            *)
+              echo "::error::The draft for $GITHUB_REF_NAME belongs to another commit. Delete it and run this again."
+              exit 1
+              ;;
+          esac
+      - name: Upload the installer and download it again
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          installer="alweice-ml-${GITHUB_REF_NAME#v}-setup.exe"
+          gh release upload "$GITHUB_REF_NAME" "tested/$installer" --clobber
+          gh release download "$GITHUB_REF_NAME" --pattern "$installer" --dir files
+      - name: Write the checksums
+        env:
+          TESTED_SHA256: ${{ needs.installer.outputs.sha256 }}
+        run: target/debug/xtask release sums files "${GITHUB_REF_NAME#v}" "$TESTED_SHA256"
+      # The only step that gets the private key. It runs nothing but our program,
+      # which is already built.
+      - name: Sign the checksums
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+        run: target/debug/xtask release sign files "${GITHUB_REF_NAME#v}"
+      - name: Upload the checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$GITHUB_REF_NAME" --clobber \
+            files/latest.json files/SHA256SUMS files/SHA256SUMS.sig
+      # The end: a person looks at the draft and publishes it.
+      - name: Check the draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TESTED_SHA256: ${{ needs.installer.outputs.sha256 }}
+        run: |
+          installer="alweice-ml-${GITHUB_REF_NAME#v}-setup.exe"
+          expected=$(printf '%s\n' "$installer" latest.json SHA256SUMS SHA256SUMS.sig | sort)
+          found=$(gh release view "$GITHUB_REF_NAME" --json assets --jq '.assets[].name' | sort)
+          if [ "$found" != "$expected" ]; then
+            echo "::error::The draft does not have exactly the four files of a release."
+            echo "$found"
+            exit 1
+          fi
+          gh release download "$GITHUB_REF_NAME" --pattern "$installer" --dir final
+          echo "$TESTED_SHA256  final/$installer" | sha256sum --check --strict

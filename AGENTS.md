@@ -10,18 +10,20 @@ Alweice-ML is a Windows desktop app for labeling images, written in Rust with GP
 | `crates/ml-image/` | Decodes and scales images; does not schedule work or draw |
 | `crates/ml-label/` | Reads and writes the text formats of label files, and calculates where boxes go; does not touch files itself |
 | `crates/ml-session/` | Keeps the open folder, its mode and the current image, and decides when to save them; keeps which images are listed, switches to the trash of the folder and back, and counts the time spent; keeps the label of every image and undoes edits, saves label files in the background and keeps what fails; does not depend on GPUI |
-| `crates/ml-update/` | Looks for a newer version, downloads its installer, checks that we signed it and starts it; does not decide when, and draws nothing |
+| `crates/ml-update/` | Looks for a newer version, downloads its installer, checks that we signed it and starts it; does not decide when, and draws nothing; the tool that makes a release uses its format of the signature |
 | `crates/ml-ui/` | Draws the user interface with GPUI, except for the zoom and pan math in `src/view.rs`; lets a mode put a tool on the canvas (`Tool`) and reads the labels of a folder in the background (`Labels`); has the dialogs (`dialog`) and the explanation of locked images (`LockedPanel`) that modes share |
 | `crates/ml-box-ui/` | Draws boxes on the canvas, lists them in the right panel, and turns the mouse and the keys into edits of them; lets the user choose, add and set up their classes. For every mode whose labels are boxes; does not know the modes |
 | `crates/ml-mode-attr/` | The mode that picks attributes for a whole image |
 | `crates/ml-mode-char/` | The mode that draws a box around each character of a license plate |
 | `crates/ml-mode-box/` | The mode that draws boxes around objects and gives each a class |
 | `crates/ml-app/` | The program: lists the modes, decides where the state file is and opens the window |
-| `xtask/` | The checks behind `cargo xtask` |
+| `xtask/` | The checks behind `cargo xtask`, and the commands that build the installer, check a release and sign it |
 | `installer/` | The Inno Setup script of the installer, its test, and `test-app/`, a small program that stands in for the app in that test |
 | `.github/workflows/ci.yml` | Runs the same checks on pull requests and `main` |
-| `.github/workflows/installer.yml` | Builds the installer and runs `installer/test.ps1` on pull requests that can change it |
+| `.github/workflows/installer.yml` | Builds the installer and runs `installer/test.ps1` on pull requests that can change it, and for every release |
+| `.github/workflows/release.yml` | Tests, builds and signs a version when its tag is pushed, and stops at a draft |
 | `.github/release-notes.md` | The text on the download page of every version, in English and Chinese |
+| `docs/release.md` | How the maintainer sets up and makes a release |
 | `REVIEW_RULE.md` | What a review checks in this repo |
 
 Add a row when you add a crate.
@@ -57,6 +59,10 @@ cargo xtask installer target/release/alweice-ml.exe <version>
 
 **Do not run `installer/test.ps1` on your own computer.** It installs and removes the app and changes the registry; it is made for a GitHub runner.
 
+## Releasing
+
+A release starts with a version tag. Only the maintainer makes one: see [docs/release.md](docs/release.md).
+
 ## The icon
 
 `crates/ml-app/assets/icon.ico` is drawn by `xtask/src/icon.rs`. After a change there, draw it again and commit the new file:
@@ -77,3 +83,4 @@ The build uses the file as it is, so you can also replace it with your own icon.
 6. Write docs, comments and commit messages in English, and on-screen text in Traditional Chinese. The one exception is `.github/release-notes.md`, which also has a part in Chinese for the people who install the app. Commit titles are imperative and at most 72 characters.
 7. Do not set `panic = "abort"` in any profile. Image decoding relies on catching panics.
 8. The mode ids `box`, `char` and `attr` may only appear as strings in `ml-mode-*`, `ml-app` and tests. `cargo xtask check-modes` checks this.
+9. Pin every action in a workflow to a full commit, with its version in a comment. A test in `xtask` checks this.
