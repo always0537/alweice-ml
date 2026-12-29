@@ -1,0 +1,12 @@
+[package]
+name = "ml-session"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+ml-files = { path = "../ml-files" }
+
+[dev-dependencies]
+tempfile.workspace = true

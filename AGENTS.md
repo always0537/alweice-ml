@@ -9,6 +9,7 @@ Alweice-ML is a Windows desktop app for labeling images, written in Rust with GP
 | `crates/ml-files/` | Scans folders for images, and reads and writes text files, the position and the app state |
 | `crates/ml-image/` | Decodes and scales images; does not schedule work or draw |
 | `crates/ml-label/` | Reads the text formats of label files; does not touch files itself |
+| `crates/ml-session/` | Keeps the open folder, its mode and the current image, and decides when to save them; does not depend on GPUI |
 | `xtask/` | The checks behind `cargo xtask` |
 | `.github/workflows/ci.yml` | Runs the same checks on pull requests and `main` |
 | `REVIEW_RULE.md` | What a review checks in this repo |
