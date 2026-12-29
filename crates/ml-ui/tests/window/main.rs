@@ -12,5 +12,6 @@ mod panels;
 mod reopening;
 mod restoring;
 mod thumbnails;
+mod trash;
 mod unsaved;
 mod work;

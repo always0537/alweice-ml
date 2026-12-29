@@ -184,7 +184,7 @@ impl MainView {
                 }
                 Err(problem) => {
                     if problem.is_label_lost(&image) {
-                        this.lost_labels.push(index);
+                        this.lost_labels.push((opened, index));
                     }
                     this.reread(opened, index, window, cx);
                     let text = problem.not_deleted(this.root());
@@ -319,7 +319,7 @@ impl MainView {
             .update(cx, |canvas, cx| canvas.forget(opened, index, cx));
         self.thumbnails
             .update(cx, |thumbnails, cx| thumbnails.forget(opened, index, cx));
-        if self.lost_labels.contains(&index) {
+        if self.lost_labels.contains(&(opened, index)) {
             return;
         }
         if let Some(working) = &self.working {

@@ -9,8 +9,8 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::notification::NotificationType;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AsyncWindowContext, Context, PathPromptOptions, SharedString, Task, TestSupportExt, WeakEntity,
-    Window, div,
+    App, AsyncWindowContext, Context, PathPromptOptions, SharedString, Task, TestSupportExt,
+    WeakEntity, Window, div,
 };
 use ml_files::ScanEnd;
 use ml_session::{ModeId, Next, Prepared};
@@ -21,7 +21,7 @@ use super::notice::{self, FolderNotice};
 use crate::texts;
 
 /// The scan screen is there from the start of the scan until everything about
-/// the folder is known.
+/// the folder is known. Also for the deleted images of the open folder.
 pub struct Scanning {
     cancel: Arc<AtomicBool>,
     found: usize,
@@ -68,14 +68,33 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        let folder = root.clone();
+        self.scan(
+            async move |cancel, this, cx| look_into(&folder, cancel, this, cx).await,
+            move |this, outcome, window, cx| this.end_opening(&root, outcome, window, cx),
+            window,
+            cx,
+        );
+    }
+
+    /// Shows the scan screen while `look` runs. `end` is not called when the user
+    /// cancels.
+    pub(super) fn scan<T: 'static>(
+        &mut self,
+        look: impl AsyncFnOnce(&Arc<AtomicBool>, &WeakEntity<Self>, &mut AsyncWindowContext) -> T
+        + 'static,
+        end: impl FnOnce(&mut Self, T, &mut Window, &mut Context<Self>) + 'static,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
         let cancel = Arc::new(AtomicBool::new(false));
         let stop = cancel.clone();
         let opening = cx.spawn_in(window, async move |this, cx| {
-            let outcome = look_into(&root, &stop, &this, cx).await;
+            let result = look(&stop, &this, cx).await;
             this.update_in(cx, |this, window, cx| {
                 this.scanning = None;
                 cx.notify();
-                this.end_opening(&root, outcome, window, cx);
+                end(this, result, window, cx);
             })
             .ok();
         });
@@ -137,13 +156,7 @@ impl MainView {
                 return;
             }
         };
-        notice::show::<FolderNotice>(
-            "notice-folder",
-            NotificationType::Error,
-            problem,
-            window,
-            cx,
-        );
+        show_problem(problem, window, cx);
     }
 
     fn open(
@@ -154,8 +167,8 @@ impl MainView {
         cx: &mut Context<Self>,
     ) {
         self.session.open(prepared, mode);
+        self.outside = None;
         self.deleted.clear();
-        self.lost_labels.clear();
         notice::clear(window, cx);
         self.update_save_notice(window, cx);
         self.start_work(window, cx);
@@ -204,6 +217,29 @@ async fn look_into(
     view: &WeakEntity<MainView>,
     cx: &mut AsyncWindowContext,
 ) -> Outcome {
+    let images = match find_images(root, cancel, view, cx).await {
+        ScanEnd::Done(images) => images,
+        ScanEnd::Cancelled => return Outcome::Cancelled,
+        ScanEnd::NotFound => return Outcome::NotFound,
+        // The reason is in the language of the system.
+        ScanEnd::Failed(_) => return Outcome::Unreadable,
+    };
+    let prepare = view.update(cx, |this, _| {
+        this.session.prepare(root.to_path_buf(), images)
+    });
+    match prepare {
+        Ok(prepare) => Outcome::Ready(cx.background_spawn(async move { prepare() }).await),
+        Err(_) => Outcome::Cancelled,
+    }
+}
+
+/// Keeps the count on the scan screen up to date.
+pub async fn find_images(
+    root: &Path,
+    cancel: &Arc<AtomicBool>,
+    view: &WeakEntity<MainView>,
+    cx: &mut AsyncWindowContext,
+) -> ScanEnd {
     let (sender, counts) = async_channel::unbounded();
     let scan = cx.background_spawn({
         let (root, cancel) = (root.to_path_buf(), cancel.clone());
@@ -218,19 +254,20 @@ async fn look_into(
     while let Ok(count) = counts.recv().await {
         view.update(cx, |this, cx| this.set_found(count, cx)).ok();
     }
-    let images = match scan.await {
-        ScanEnd::Done(images) => images,
-        ScanEnd::Cancelled => return Outcome::Cancelled,
-        ScanEnd::NotFound => return Outcome::NotFound,
-        // The reason is in the language of the system.
-        ScanEnd::Failed(_) => return Outcome::Unreadable,
-    };
-    let prepare = view.update(cx, |this, cx| {
-        this.set_found(images.len(), cx);
-        this.session.prepare(root.to_path_buf(), images)
-    });
-    match prepare {
-        Ok(prepare) => Outcome::Ready(cx.background_spawn(async move { prepare() }).await),
-        Err(_) => Outcome::Cancelled,
+    let end = scan.await;
+    if let ScanEnd::Done(images) = &end {
+        view.update(cx, |this, cx| this.set_found(images.len(), cx))
+            .ok();
     }
+    end
+}
+
+pub fn show_problem(problem: String, window: &mut Window, cx: &mut App) {
+    notice::show::<FolderNotice>(
+        "notice-folder",
+        NotificationType::Error,
+        problem,
+        window,
+        cx,
+    );
 }

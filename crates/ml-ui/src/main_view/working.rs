@@ -8,6 +8,7 @@ use ml_session::is_deleted_folder;
 
 use super::{KEY_CONTEXT, MainView};
 use crate::mode_view::{Desk, Work};
+use crate::tool::Tool;
 
 /// The views are kept, because the work must not be asked while this window is
 /// being updated, and drawing it is an update.
@@ -15,25 +16,32 @@ pub struct Working {
     pub work: Rc<dyn Work>,
     pub right_panel: AnyView,
     pub toolbar: Option<AnyView>,
+    pub tool: Option<Rc<dyn Tool>>,
 }
 
 impl MainView {
     /// Drops the work so far and starts the one of the current folder and mode.
     pub(super) fn start_work(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.canvas
-            .update(cx, |canvas, cx| canvas.set_tool(None, cx));
-        self.thumbnails
-            .update(cx, |thumbnails, cx| thumbnails.set_work(None, cx));
-        self.working = None;
+        self.use_work(None, cx);
         let (Some(folder), Some(mode)) = (self.session.folder(), self.mode().cloned()) else {
             return;
         };
+        if folder.images.is_empty() {
+            return;
+        }
         let thumbnails = self.thumbnails.entity_id();
         let desk = Desk {
-            root: folder.root.clone(),
+            // Deleted images have no class names or other files of their own.
+            root: match &self.outside {
+                Some(outside) => outside.root.clone(),
+                None => folder.root.clone(),
+            },
             images: folder.images.clone(),
             removed: (0..folder.images.len())
-                .filter(|index| self.session.is_removed(*index) || self.lost_labels.contains(index))
+                .filter(|index| {
+                    self.session.is_removed(*index)
+                        || self.lost_labels.contains(&(folder.opened, *index))
+                })
                 .collect(),
             read_only: is_deleted_folder(&folder.root),
             saver: self.session.saver(),
@@ -55,23 +63,29 @@ impl MainView {
             let working = Working {
                 right_panel: work.right_panel(),
                 toolbar: work.toolbar(),
+                tool: work.tool(),
                 work: work.clone(),
             };
-            let tool = work.tool();
             let index = this.update(cx, |this, cx| {
-                this.thumbnails.update(cx, |thumbnails, cx| {
-                    thumbnails.set_work(Some(work.clone()), cx);
-                });
-                this.canvas
-                    .update(cx, |canvas, cx| canvas.set_tool(tool, cx));
-                this.working = Some(working);
-                cx.notify();
+                this.use_work(Some(working), cx);
                 this.session.folder()?.index
             });
             if let Some(index) = index {
                 work.show(index, window, cx);
             }
         });
+    }
+
+    /// Drops the work so far.
+    pub(super) fn use_work(&mut self, working: Option<Working>, cx: &mut Context<Self>) {
+        let work = working.as_ref().map(|working| working.work.clone());
+        let tool = working.as_ref().and_then(|working| working.tool.clone());
+        self.canvas
+            .update(cx, |canvas, cx| canvas.set_tool(tool, cx));
+        self.thumbnails
+            .update(cx, |thumbnails, cx| thumbnails.set_work(work, cx));
+        self.working = working;
+        cx.notify();
     }
 
     /// What `Desk::list_only` is for the folder that was opened this time.

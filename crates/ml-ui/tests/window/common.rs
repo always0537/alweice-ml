@@ -35,6 +35,14 @@ pub fn text(file: impl AsRef<Path>) -> Option<String> {
     fs::read_to_string(file).ok()
 }
 
+pub fn bmp(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = Cursor::new(Vec::new());
+    RgbImage::from_pixel(width, height, Rgb([200, 100, 50]))
+        .write_to(&mut bytes, ImageFormat::Bmp)
+        .unwrap();
+    bytes.into_inner()
+}
+
 /// A temporary folder with room for a state file and folders of images.
 pub struct Place {
     folder: TempDir,
@@ -63,12 +71,9 @@ impl Place {
     pub fn image_folder(&self, name: &str, count: usize) -> PathBuf {
         let root = self.path(name);
         fs::create_dir(&root).unwrap();
-        let mut bytes = Cursor::new(Vec::new());
-        RgbImage::from_pixel(40, 20, Rgb([200, 100, 50]))
-            .write_to(&mut bytes, ImageFormat::Bmp)
-            .unwrap();
+        let bytes = bmp(40, 20);
         for index in 0..count {
-            fs::write(root.join(format!("{index:03}.bmp")), bytes.get_ref()).unwrap();
+            fs::write(root.join(format!("{index:03}.bmp")), &bytes).unwrap();
         }
         root
     }
@@ -87,6 +92,17 @@ impl Place {
             fs::write(root.join(format!("{index:03}.txt")), own_label(index)).unwrap();
         }
         root
+    }
+
+    /// Puts images into `.deleted` that were deleted some other time, each with a
+    /// label that has its name.
+    pub fn fill_trash(&self, root: &Path, names: &[&str]) {
+        let trash = root.join(".deleted");
+        fs::create_dir_all(&trash).unwrap();
+        for name in names {
+            fs::write(trash.join(format!("{name}.bmp")), bmp(40, 20)).unwrap();
+            fs::write(trash.join(format!("{name}.txt")), format!("always {name}")).unwrap();
+        }
     }
 
     pub fn remember_mode(&self, root: &Path, mode: ModeId) {

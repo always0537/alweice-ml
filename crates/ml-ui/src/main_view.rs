@@ -4,6 +4,7 @@ mod moving_files;
 mod notice;
 mod opening;
 mod toolbar;
+mod trash;
 mod unsaved;
 mod working;
 
@@ -32,6 +33,7 @@ pub use notice::show as show_notice;
 use moving_files::{Deleted, Moving};
 use opening::Scanning;
 use toolbar::tool;
+use trash::Outside;
 use working::Working;
 
 actions!(
@@ -55,6 +57,8 @@ pub struct MainView {
     thumbnails: Entity<Thumbnails>,
     /// `None` without images.
     working: Option<Working>,
+    /// The folder to go back to, while its deleted images are shown.
+    outside: Option<Outside>,
     focus: FocusHandle,
     left_open: bool,
     right_open: bool,
@@ -66,11 +70,11 @@ pub struct MainView {
     /// What was deleted since the folder was opened and can be restored, the last one
     /// at the end.
     deleted: Vec<Deleted>,
-    /// Images of the open folder whose label went to `.deleted` without them and
+    /// Images whose label went to `.deleted` without them and
     /// could not be moved back. Reading it again would find none, and the next edit
     /// would make a second one. So nobody can edit these until the folder is opened
     /// again.
-    lost_labels: Vec<usize>,
+    lost_labels: Vec<(u64, usize)>,
     _subscriptions: [Subscription; 4],
 }
 
@@ -125,6 +129,7 @@ impl MainView {
             canvas: cx.new(|cx| Canvas::new(window, cx)),
             thumbnails,
             working: None,
+            outside: None,
             focus,
             left_open: true,
             right_open: true,

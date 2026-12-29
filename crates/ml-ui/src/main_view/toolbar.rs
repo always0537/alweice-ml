@@ -1,6 +1,6 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable};
+use gpui_kit::component::{ActiveTheme, Disableable, Selectable, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, SharedString, TestSupportExt, div};
 use ml_session::Session;
@@ -50,7 +50,7 @@ impl MainView {
                     .and_then(|working| working.toolbar.clone()),
             )
             .child(div().flex_1())
-            .children(self.mode().map(|mode| {
+            .children(self.mode().filter(|_| self.outside.is_none()).map(|mode| {
                 Button::new("toolbar-mode")
                     .small()
                     .ghost()
@@ -135,10 +135,16 @@ impl MainView {
         Some(tools)
     }
 
-    /// What moves the files of images. Only there while a folder is open that does
-    /// not hold deleted images itself.
+    /// What has to do with deleted images. Only there while a folder is open that was
+    /// not opened as one of deleted images.
     fn file_tools(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
-        if self.session.folder().is_none() || self.session.is_trash() {
+        self.session.folder()?;
+        if self.outside.is_some() {
+            let leave = trash_button(texts::LEAVE_TRASH, true)
+                .on_click(Self::on_free(cx, Self::leave_trash));
+            return Some(div().child(leave));
+        }
+        if self.session.is_trash() {
             return None;
         }
         let tools = div()
@@ -156,6 +162,10 @@ impl MainView {
                     .icon(IconName::RotateCcw)
                     .disabled(self.deleted.is_empty())
                     .on_click(Self::on_free(cx, Self::restore_last)),
+            )
+            .child(
+                trash_button(texts::OPEN_TRASH, false)
+                    .on_click(Self::on_free(cx, Self::open_trash)),
             );
         Some(tools)
     }
@@ -167,4 +177,11 @@ pub fn tool(id: &'static str, text: &'static str) -> Button {
         .ghost()
         .tooltip(text)
         .accessibility_label(text)
+}
+
+fn trash_button(text: &'static str, is_on: bool) -> Button {
+    tool("toolbar-trash", text)
+        .icon(IconName::Trash)
+        .selected(is_on)
+        .toggled(is_on)
 }
