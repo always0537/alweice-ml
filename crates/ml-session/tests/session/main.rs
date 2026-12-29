@@ -9,5 +9,6 @@ mod position;
 mod removed_labels;
 mod removing;
 mod saver;
+mod settling;
 mod state;
 mod trash;

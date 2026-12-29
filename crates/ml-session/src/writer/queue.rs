@@ -47,6 +47,10 @@ impl Write {
         }
     }
 
+    fn is_text_of(&self, file_key: &str) -> bool {
+        matches!(self, Self::Text { key, .. } if key == file_key)
+    }
+
     /// The file to name when it cannot be written. `None` when nobody is told.
     fn reported_file(&self) -> Option<PathBuf> {
         match self {
@@ -68,6 +72,7 @@ pub struct Queue {
     /// its file, even when that still waits.
     failed: Vec<Write>,
     closed: bool,
+    ended: bool,
 }
 
 impl Queue {
@@ -129,8 +134,30 @@ impl Queue {
         }
     }
 
+    /// Like `retry`, for the text of one file.
+    pub fn retry_text(&mut self, file_key: &str) {
+        let failed = self
+            .failed
+            .iter()
+            .find(|failed| failed.is_text_of(file_key));
+        if let Some(failed) = failed
+            && !self.is_waiting(failed)
+        {
+            self.waiting.push_back(failed.clone());
+        }
+    }
+
     pub fn close(&mut self) {
         self.closed = true;
+    }
+
+    /// The writing thread is gone: what is pushed from now on stays unwritten.
+    pub fn end(&mut self) {
+        self.ended = true;
+    }
+
+    pub fn has_ended(&self) -> bool {
+        self.ended
     }
 
     /// Whether the writing thread has nothing to do for now.
@@ -148,6 +175,14 @@ impl Queue {
             .iter()
             .chain(&self.current)
             .any(|write| matches!(write, Write::Position { key, .. } if key == folder_key))
+    }
+
+    /// Like `has_position`.
+    pub fn has_text(&self, file_key: &str) -> bool {
+        self.waiting
+            .iter()
+            .chain(&self.current)
+            .any(|write| write.is_text_of(file_key))
     }
 
     /// What was saved last for a file, or `None` when the disk has it. The inner

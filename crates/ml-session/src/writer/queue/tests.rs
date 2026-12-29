@@ -205,3 +205,26 @@ fn retry_uses_the_newest_text() {
     queue.retry();
     assert_eq!(queue.waiting, [text("a", Some("1")), text("b", Some("2"))]);
 }
+
+#[test]
+fn one_text_can_be_tried_again() {
+    let mut queue = Queue::default();
+    for write in [text("a", Some("1")), text("b", Some("1"))] {
+        queue.push(write);
+    }
+    while queue.start_next().is_some() {
+        queue.end_current(false);
+    }
+    assert!(!queue.has_text("a"));
+    queue.retry_text("a");
+    queue.retry_text("c");
+    assert_eq!(queue.waiting, [text("a", Some("1"))]);
+    assert!(queue.has_text("a"));
+
+    // The newer one is a retry already.
+    queue.push(text("a", Some("2")));
+    queue.retry_text("a");
+    assert_eq!(queue.waiting, [text("a", Some("2"))]);
+    queue.start_next();
+    assert!(queue.has_text("a"));
+}

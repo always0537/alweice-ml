@@ -101,6 +101,36 @@ impl Shared {
         self.changed.notify_all();
     }
 
+    /// See `Saver::settle`.
+    pub fn settle_text(&self, file_key: &str) -> bool {
+        self.retry_and_wait(
+            |queue| queue.retry_text(file_key),
+            |queue| queue.has_text(file_key),
+        )
+        .unwritten_text(file_key)
+        .is_none()
+    }
+
+    /// See `Saver::settle_all`.
+    pub fn settle_all(&self) {
+        drop(self.retry_and_wait(Queue::retry, |queue| !queue.is_done()));
+    }
+
+    /// Keeps the lock from the retry until it waits. Otherwise a write that ends
+    /// in between would be done again.
+    fn retry_and_wait(
+        &self,
+        retry: impl FnOnce(&mut Queue),
+        is_busy: impl Fn(&Queue) -> bool,
+    ) -> MutexGuard<'_, Queue> {
+        let mut queue = self.lock();
+        retry(&mut queue);
+        self.changed.notify_all();
+        self.changed
+            .wait_while(queue, |queue| is_busy(queue) && !queue.has_ended())
+            .unwrap()
+    }
+
     pub fn listen(&self, listener: Box<dyn Fn() + Send>) {
         self.listeners.lock().unwrap().push(listener);
     }
@@ -138,6 +168,8 @@ impl Shared {
                 }
             }
         }
+        self.lock().end();
+        self.changed.notify_all();
         // A listener may hold a `Saver`, and the two would keep each other alive.
         self.listeners.lock().unwrap().clear();
     }

@@ -89,6 +89,21 @@ impl Saver {
         self.shared.retry();
     }
 
+    /// Waits until this text file does not wait to be written any more, and tries
+    /// it once more first when it failed before. Returns whether the disk has what
+    /// was saved last, which is also so when nothing was saved. Do not call it on
+    /// the thread that draws the screen. Returns at once when the session was
+    /// dropped.
+    pub fn settle(&self, file: &Path) -> bool {
+        self.shared.settle_text(&folder_key(file))
+    }
+
+    /// Like `settle`, for everything that is saved. What fails again is in
+    /// `failures` then.
+    pub fn settle_all(&self) {
+        self.shared.settle_all();
+    }
+
     /// Calls `changed` when a file is added to or removed from the failures. It
     /// runs on the writing thread and holds up all writes, so it should only send
     /// a signal. It must not call `on_change`.
