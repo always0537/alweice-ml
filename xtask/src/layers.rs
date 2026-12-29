@@ -15,8 +15,18 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("ml-image", &[]),
     ("ml-session", &["ml-files"]),
     ("ml-ui", &["ml-session", "ml-files", "ml-image"]),
-    ("ml-mode-box", &["ml-ui", "ml-session", "ml-label"]),
-    ("ml-mode-char", &["ml-ui", "ml-session", "ml-label"]),
+    (
+        "ml-box-ui",
+        &["ml-ui", "ml-session", "ml-files", "ml-label"],
+    ),
+    (
+        "ml-mode-box",
+        &["ml-box-ui", "ml-ui", "ml-session", "ml-label"],
+    ),
+    (
+        "ml-mode-char",
+        &["ml-box-ui", "ml-ui", "ml-session", "ml-label"],
+    ),
     ("ml-mode-attr", &["ml-ui", "ml-session", "ml-label"]),
     (
         "ml-app",

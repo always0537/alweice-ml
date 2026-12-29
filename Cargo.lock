@@ -4396,6 +4396,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "ml-box-ui"
+version = "0.1.0"
+dependencies = [
+ "ml-label",
+ "ml-ui",
+]
+
+[[package]]
 name = "ml-files"
 version = "0.1.0"
 dependencies = [

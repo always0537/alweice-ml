@@ -11,6 +11,7 @@ Alweice-ML is a Windows desktop app for labeling images, written in Rust with GP
 | `crates/ml-label/` | Reads and writes the text formats of label files, and calculates where boxes go; does not touch files itself |
 | `crates/ml-session/` | Keeps the open folder, its mode and the current image, and decides when to save them; keeps the label of every image and undoes edits, saves label files in the background and keeps what fails; does not depend on GPUI |
 | `crates/ml-ui/` | Draws the user interface with GPUI, except for the zoom and pan math in `src/view.rs`; lets a mode put a tool on the canvas (`Tool`) and reads the labels of a folder in the background (`Labels`) |
+| `crates/ml-box-ui/` | Draws boxes on the canvas and turns the mouse and the keys into edits of them, for every mode whose labels are boxes; does not know the modes |
 | `crates/ml-mode-attr/` | The mode that picks attributes for a whole image |
 | `crates/ml-mode-char/` | The mode that draws a box around each character of a license plate |
 | `crates/ml-mode-box/` | The mode that draws boxes around objects and gives each a class |
