@@ -14,7 +14,8 @@ pub struct Place {
 
 /// What a mode does with the mouse on the canvas and draws over the picture.
 ///
-/// `at` is in canvas coordinates. Nothing is called before the picture is ready.
+/// `at` is in canvas coordinates. Nothing is called before the picture is ready,
+/// except that `cancel` for one picture may come when the next is on its way.
 /// Neither the canvas nor the main view is being updated during a call, so a tool
 /// can read the canvas, and it notifies the canvas when it looks different.
 pub trait Tool {

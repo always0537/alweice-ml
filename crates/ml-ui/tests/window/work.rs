@@ -183,8 +183,21 @@ fn every_label_is_read(cx: &mut TestAppContext) {
     write_last_index(&folder, 150).unwrap();
     let mut screen = Screen::start(&place, cx);
 
-    screen.open(&folder);
+    screen.choose(&folder);
+    while screen.log.take().is_empty() {
+        assert!(screen.cx.executor().tick(), "the work did not start");
+    }
     let log = screen.log.clone();
+    let mut labels = screen.cx.read(|cx| log.labels(cx));
+    while labels.iter().all(Option::is_none) {
+        assert!(screen.cx.executor().tick(), "no label was read");
+        labels = screen.cx.read(|cx| log.labels(cx));
+    }
+    // The first batch knows which image the window shows.
+    assert_eq!(labels.iter().flatten().count(), 64);
+    assert_eq!(labels[150], Some(vec!["150".to_string()]));
+
+    screen.cx.run_until_parked();
     let labels = screen.cx.read(|cx| log.labels(cx));
     let expected: Vec<_> = (0..200)
         .map(|index| Some(vec![index.to_string()]))

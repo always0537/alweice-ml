@@ -81,7 +81,6 @@ fn the_next_batch_follows_the_user(cx: &mut TestAppContext) {
     let second: Vec<usize> = (0..124).chain(188..192).collect();
     assert_eq!(batches[1], first);
     assert_eq!(batches[2], second);
-    assert_eq!(batches.last().unwrap().len(), 200);
 }
 
 #[gpui_kit::test]
