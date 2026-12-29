@@ -3,6 +3,7 @@ use std::time::Duration;
 
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ScrollDelta, TestAppContext, point, px};
+use image::RgbImage;
 
 use crate::common::{Place, Screen};
 
@@ -39,6 +40,23 @@ fn is_fully_visible(screen: &mut Screen, index: usize) -> bool {
 
 fn is_current(screen: &mut Screen, index: usize) -> bool {
     screen.frame(|window, _| window.find(("thumbnail", index)).selected()) == Some(true)
+}
+
+/// The file name is below the picture, inside the same item.
+#[gpui_kit::test]
+fn a_tall_picture_leaves_room_for_the_name(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = place.known_folder("a", 1);
+    RgbImage::new(40, 400)
+        .save(folder.join("tall.png"))
+        .unwrap();
+    let mut screen = Screen::start(&place, cx);
+    screen.open(&folder);
+
+    for index in [0_usize, 1] {
+        let picture = screen.bounds(("thumbnail-picture", index));
+        assert_eq!(picture.size.height, px(56.0), "{index}");
+    }
 }
 
 #[gpui_kit::test]

@@ -193,14 +193,10 @@ impl Thumbnails {
         let Some(loaded) = self.queue.get(index)? else {
             return Some(Icon::new(IconName::TriangleAlert).into_any_element());
         };
-        let picture = div()
+        let picture = img(loaded.image.clone())
             .id(("thumbnail-picture", index))
             .size_full()
-            .child(
-                img(loaded.image.clone())
-                    .size_full()
-                    .object_fit(ObjectFit::Contain),
-            )
+            .object_fit(ObjectFit::Contain)
             .test_support();
         Some(picture.into_any_element())
     }
