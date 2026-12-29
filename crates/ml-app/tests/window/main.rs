@@ -53,7 +53,7 @@ fn every_mode_has_its_own_right_panel(cx: &mut TestAppContext) {
     let mut screen = Screen::start(&place, cx);
 
     for (name, mode, panel, text) in [
-        ("a", "mode-attr", "attr-panel", "這個模式的標記功能還沒完成"),
+        ("a", "mode-attr", "attr-panel", "圖片屬性"),
         ("b", "mode-char", "labels-count", "0 個物件"),
         ("c", "mode-box", "labels-count", "0 個物件"),
     ] {

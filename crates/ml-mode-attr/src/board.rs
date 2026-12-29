@@ -1,0 +1,164 @@
+//! What the panel and the work share.
+
+use std::ops::Range;
+use std::sync::Arc;
+
+use gpui_kit::prelude::*;
+use gpui_kit::{App, Context, Entity};
+use ml_label::{Choices, Plate, parse_plates};
+use ml_session::{Label, LabelSet};
+use ml_ui::{Canvas, Desk, Labels};
+
+use crate::attributes::{Attributes, format};
+use crate::{PLATES_FILE, texts};
+
+/// Makes the edits of the current image.
+#[derive(Clone)]
+pub struct Board {
+    pub canvas: Entity<Canvas>,
+    pub state: Entity<State>,
+}
+
+/// Starts anew with each folder and each mode. Observers are also notified when a
+/// label changes.
+pub struct State {
+    /// Of the current image.
+    pub index: usize,
+    /// The thumbnails on the screen.
+    visible: Range<usize>,
+    pub stage: Stage,
+}
+
+pub enum Stage {
+    /// `plate.names` is being read.
+    Reading,
+    /// Nothing can be labeled, and this is why. Stays like this until the folder
+    /// is opened again.
+    Failed(String),
+    Ready(Sheet),
+}
+
+/// What can be chosen, and what was chosen for each image.
+#[derive(Clone)]
+pub struct Sheet {
+    pub plates: Arc<[Plate]>,
+    pub labels: Entity<Labels<Attributes>>,
+}
+
+impl State {
+    fn new(desk: Desk, cx: &mut Context<Self>) -> Self {
+        let reading = cx.background_spawn({
+            let file = desk.root.join(PLATES_FILE);
+            let saver = desk.saver.clone();
+            async move {
+                let Ok(Some(text)) = saver.read(&file) else {
+                    return Err(texts::PLATES_UNREADABLE.to_string());
+                };
+                parse_plates(&text).map_err(|error| texts::broken_plates(error.line))
+            }
+        });
+        cx.spawn(async move |this, cx| {
+            let plates = reading.await;
+            // By then the user may have left the folder.
+            this.update(cx, |this, cx| {
+                this.stage = match plates {
+                    Ok(plates) => Stage::Ready(Sheet::new(plates.into(), desk, cx)),
+                    Err(reason) => Stage::Failed(reason),
+                };
+                this.read_first(cx);
+                cx.notify();
+            })
+            .ok();
+        })
+        .detach();
+        Self {
+            index: 0,
+            visible: 0..0,
+            stage: Stage::Reading,
+        }
+    }
+
+    pub fn show(&mut self, index: usize, cx: &mut Context<Self>) {
+        self.index = index;
+        self.read_first(cx);
+        cx.notify();
+    }
+
+    pub fn see(&mut self, visible: Range<usize>, cx: &mut Context<Self>) {
+        self.visible = visible;
+        self.read_first(cx);
+    }
+
+    fn read_first(&self, cx: &mut Context<Self>) {
+        if let Stage::Ready(sheet) = &self.stage {
+            let (current, visible) = (self.index, self.visible.clone());
+            sheet
+                .labels
+                .update(cx, |labels, _| labels.first(current, visible));
+        }
+    }
+}
+
+impl Sheet {
+    fn new(plates: Arc<[Plate]>, desk: Desk, cx: &mut Context<State>) -> Self {
+        let format = format(plates.clone());
+        let set = LabelSet::new(desk.images, desk.saver, format, desk.read_only);
+        let labels = cx.new(|cx| Labels::new(set, cx));
+        cx.observe(&labels, |_, _, cx| cx.notify()).detach();
+        Self { plates, labels }
+    }
+}
+
+impl Board {
+    pub fn new(desk: Desk, cx: &mut App) -> Self {
+        Self {
+            canvas: desk.canvas.clone(),
+            state: cx.new(|cx| State::new(desk, cx)),
+        }
+    }
+
+    pub fn can_edit(&self, cx: &App) -> bool {
+        self.editable(cx).is_some()
+    }
+
+    pub fn toggle(&self, plate: usize, item: usize, cx: &mut App) {
+        self.edit(cx, |choices, plates| choices.toggled(plates, plate, item));
+    }
+
+    /// Lets the user choose for an image whose label is in another format. The
+    /// file stays as it is until the first choice.
+    pub fn start_over(&self, index: usize, cx: &mut App) {
+        if let Stage::Ready(sheet) = &self.state.read(cx).stage {
+            let labels = sheet.labels.clone();
+            labels.update(cx, |labels, cx| {
+                labels.change(cx, |set| set.start_over(index));
+            });
+        }
+    }
+
+    /// The number of the current image, once its picture and its label are ready.
+    /// Every change goes through here.
+    fn editable(&self, cx: &App) -> Option<(usize, Sheet)> {
+        self.canvas.read(cx).image_size()?;
+        let state = self.state.read(cx);
+        let Stage::Ready(sheet) = &state.stage else {
+            return None;
+        };
+        let can_edit = sheet.labels.read(cx).set().can_edit(state.index);
+        can_edit.then(|| (state.index, sheet.clone()))
+    }
+
+    fn edit(&self, cx: &mut App, edit: impl FnOnce(&Choices, &[Plate]) -> Choices) {
+        let Some((index, Sheet { plates, labels })) = self.editable(cx) else {
+            return;
+        };
+        labels.update(cx, |labels, cx| {
+            labels.change(cx, |set| {
+                if let Label::Ready(before) = set.get(index) {
+                    let new = edit(&before.choices, &plates);
+                    set.edit(index, new.into());
+                }
+            });
+        });
+    }
+}
