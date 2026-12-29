@@ -154,7 +154,7 @@ impl MainView {
     }
 
     fn delete_current(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if self.session.is_trash() {
+        if self.is_packing() || self.session.is_trash() {
             return;
         }
         let (Some((opened, index)), Some(folder), Some(file)) =
@@ -200,6 +200,9 @@ impl MainView {
     }
 
     pub(super) fn restore_last(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.is_packing() {
+            return;
+        }
         let Some(folder) = self.session.folder() else {
             return;
         };
@@ -244,7 +247,7 @@ impl MainView {
 
     /// Restores a deleted image that is shown.
     pub(super) fn restore_current(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if !self.session.is_trash() {
+        if self.is_packing() || !self.session.is_trash() {
             return;
         }
         let (Some((opened, index)), Some(folder), Some(image)) =

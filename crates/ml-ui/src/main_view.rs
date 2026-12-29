@@ -18,7 +18,7 @@ use std::time::Instant;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
-use gpui_kit::component::{ActiveTheme, Sizable, Theme, ThemeMode, WindowExt};
+use gpui_kit::component::{ActiveTheme, Disableable, Sizable, Theme, ThemeMode, WindowExt};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Context, Entity, FocusHandle, KeyBinding, Pixels, Subscription, Task, TestSupportExt,
@@ -266,6 +266,9 @@ impl MainView {
                                     .small()
                                     .icon(IconName::ArchiveRestore)
                                     .label(texts::RESTORE_IMAGE)
+                                    .when(self.is_packing(), |this| {
+                                        this.disabled(true).tooltip(texts::NO_MOVE_WHILE_PACKING)
+                                    })
                                     .on_click(Self::on_free(cx, Self::restore_current)),
                             )
                         })

@@ -51,6 +51,10 @@ pub const LEAVE_TRASH: &str = "離開 .deleted 檢視";
 pub const TRY_IN_TRASH: &str = "可以按「瀏覽 .deleted 資料夾」處理。";
 
 pub const PACK: &str = "打包當前資料夾為 ZIP";
+pub const SAVING: &str = "正在存檔…";
+pub const PACKING: &str = "打包中…";
+pub const CANCEL_PACKING: &str = "取消打包";
+pub const NO_MOVE_WHILE_PACKING: &str = "打包中不能刪除或還原圖片";
 pub const REPLACE_FILE: &str = "取代檔案";
 pub const REPLACE: &str = "取代";
 pub const NOT_PACKED_UNSAVED: &str = "這些檔案沒有存成功，所以沒有打包：";
@@ -146,6 +150,10 @@ pub fn kept_label(name: &str) -> String {
 
 pub fn replace_file(name: &str) -> String {
     format!("「{name}」已經存在，要取代它嗎？")
+}
+
+pub fn packing(done: usize, total: usize) -> String {
+    format!("打包中 {done} / {total}")
 }
 
 pub fn packed(count: usize) -> String {

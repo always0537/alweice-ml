@@ -11,14 +11,14 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::atomic::AtomicBool;
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::Disableable;
-use gpui_kit::component::button::Button;
 use gpui_kit::component::notification::NotificationType;
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Window};
+use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, Window, div};
 use ml_files::{PackEnd, folder_key, pack};
 
 use super::MainView;
@@ -34,9 +34,39 @@ const SETTINGS_FILE: &str = ".labeler.conf";
 pub struct Packing {
     root: PathBuf,
     to: PathBuf,
+    /// Is there from the start, so that saving can be cancelled too.
+    cancel: Arc<AtomicBool>,
+    step: Step,
+}
+
+enum Step {
+    Saving,
+    /// The files done and the files in total, once they are counted.
+    Packing(Option<(usize, usize)>),
+}
+
+impl Packing {
+    fn new(root: PathBuf, to: PathBuf) -> Self {
+        Self {
+            root,
+            to,
+            cancel: Arc::default(),
+            step: Step::Saving,
+        }
+    }
+
+    fn is_cancelled(&self) -> bool {
+        self.cancel.load(Ordering::Relaxed)
+    }
 }
 
 impl MainView {
+    /// Whether a zip is being made. The files of all images have to stay where they
+    /// are then, or some could be missing in it.
+    pub(super) fn is_packing(&self) -> bool {
+        self.packing.is_some()
+    }
+
     fn choose_zip(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let Some(folder) = self.session.folder() else {
             return;
@@ -111,11 +141,11 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if self.packing.is_some() {
+        if self.is_packing() {
             return;
         }
         notice::clear_pack(window, cx);
-        self.packing = Some(Packing { root, to });
+        self.packing = Some(Packing::new(root, to));
         cx.notify();
         let saver = self.session.saver();
         let settled = cx.background_spawn(async move { saver.settle_all() });
@@ -128,9 +158,13 @@ impl MainView {
     }
 
     fn pack_saved(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let Some(packing) = &self.packing else {
+        let Some(packing) = &mut self.packing else {
             return;
         };
+        if packing.is_cancelled() {
+            self.end_packing(PackEnd::Cancelled, window, cx);
+            return;
+        }
         let unsaved = unsaved_in(self.session.saver().failures(), &packing.root);
         if !unsaved.is_empty() {
             let files = list(&unsaved, self.root());
@@ -138,15 +172,53 @@ impl MainView {
             self.finish_packing(NotificationType::Error, text, window, cx);
             return;
         }
+        packing.step = Step::Packing(None);
+        cx.notify();
+
         let (root, to) = (packing.root.clone(), packing.to.clone());
-        let packed = cx
-            .background_spawn(async move { pack(&root, &to, &AtomicBool::new(false), &|_, _| {}) });
+        let cancel = packing.cancel.clone();
+        let counts = Arc::new((AtomicUsize::new(0), AtomicUsize::new(0)));
+        // There can be thousands of files. One signal is enough: whoever gets it
+        // looks at the newest counts.
+        let (sender, changes) = async_channel::bounded(1);
+        let packed = cx.background_spawn({
+            let counts = counts.clone();
+            async move {
+                pack(&root, &to, &cancel, &|done, total| {
+                    counts.0.store(done, Ordering::Relaxed);
+                    counts.1.store(total, Ordering::Relaxed);
+                    // Fails when a signal waits already or the window is gone.
+                    let _ = sender.try_send(());
+                })
+            }
+        });
         cx.spawn_in(window, async move |this, cx| {
+            // Ends when the packing drops the sender.
+            while changes.recv().await.is_ok() {
+                let (done, total) = &*counts;
+                let progress = (done.load(Ordering::Relaxed), total.load(Ordering::Relaxed));
+                this.update(cx, |this, cx| this.set_progress(progress, cx))
+                    .ok();
+            }
             let end = packed.await;
             this.update_in(cx, |this, window, cx| this.end_packing(end, window, cx))
                 .ok();
         })
         .detach();
+    }
+
+    fn set_progress(&mut self, progress: (usize, usize), cx: &mut Context<Self>) {
+        if let Some(packing) = &mut self.packing {
+            packing.step = Step::Packing(Some(progress));
+            cx.notify();
+        }
+    }
+
+    fn cancel_packing(&mut self, cx: &mut Context<Self>) {
+        if let Some(packing) = &self.packing {
+            packing.cancel.store(true, Ordering::Relaxed);
+            cx.notify();
+        }
     }
 
     fn end_packing(&mut self, end: PackEnd, window: &mut Window, cx: &mut Context<Self>) {
@@ -173,16 +245,51 @@ impl MainView {
         notice::show_pack(type_, text, window, cx);
     }
 
-    /// Only there while a folder is open that does not hold deleted images.
-    pub(super) fn pack_button(&self, cx: &Context<Self>) -> Option<Button> {
+    /// The button is only there while a folder is open that does not hold deleted
+    /// images. The progress is always there.
+    pub(super) fn pack_tools(&self, cx: &Context<Self>) -> Option<AnyElement> {
+        if let Some(packing) = &self.packing {
+            return Some(Self::pack_progress(packing, cx).into_any_element());
+        }
         if self.session.folder().is_none() || self.session.is_trash() {
             return None;
         }
         let button = tool("toolbar-pack", texts::PACK)
             .icon(IconName::Package)
-            .disabled(self.packing.is_some())
             .on_click(Self::on_free(cx, Self::choose_zip));
-        Some(button)
+        Some(button.into_any_element())
+    }
+
+    fn pack_progress(packing: &Packing, cx: &Context<Self>) -> impl IntoElement {
+        let text = SharedString::from(progress_text(&packing.step));
+        let cancel = matches!(packing.step, Step::Packing(_)).then(|| {
+            tool("pack-cancel", texts::CANCEL_PACKING)
+                .icon(IconName::Close)
+                .disabled(packing.is_cancelled())
+                .on_click(cx.listener(|this, _, _, cx| this.cancel_packing(cx)))
+        });
+        div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(
+                div()
+                    .id("pack-progress")
+                    .aria_label(text.clone())
+                    .px_1()
+                    .text_sm()
+                    .child(text)
+                    .test_support(),
+            )
+            .children(cancel)
+    }
+}
+
+fn progress_text(step: &Step) -> String {
+    match step {
+        Step::Saving => texts::SAVING.to_string(),
+        Step::Packing(None) => texts::PACKING.to_string(),
+        &Step::Packing(Some((done, total))) => texts::packing(done, total),
     }
 }
 
