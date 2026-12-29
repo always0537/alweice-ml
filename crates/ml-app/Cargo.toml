@@ -15,6 +15,7 @@ ml-mode-attr = { path = "../ml-mode-attr" }
 ml-mode-box = { path = "../ml-mode-box" }
 ml-mode-char = { path = "../ml-mode-char" }
 ml-ui = { path = "../ml-ui" }
+windows-sys.workspace = true
 
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }

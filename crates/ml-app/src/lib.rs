@@ -1,5 +1,6 @@
 //! Puts the modes into the main window, and knows where the app keeps its state.
 
+pub mod running;
 #[cfg(test)]
 mod tests;
 

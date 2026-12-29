@@ -4,8 +4,17 @@
 use std::env;
 
 use gpui_kit::{App, TitlebarOptions, WindowBounds, WindowOptions, px, size};
+use ml_app::running;
 
 fn main() {
+    // The installer and its tests expect exactly this line.
+    if env::args_os().nth(1).is_some_and(|arg| arg == "--version") {
+        println!("alweice-ml {}", env!("CARGO_PKG_VERSION"));
+        return;
+    }
+    // Only the installer needs the mutex, so the app also opens without it.
+    let _ = running::hold_mutex(running::MUTEX_NAME);
+
     let app_data = env::var_os("APPDATA").expect("Windows sets APPDATA");
     let state_file = ml_app::state_file(app_data);
     gpui_kit::application()
