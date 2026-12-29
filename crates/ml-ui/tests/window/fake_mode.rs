@@ -8,17 +8,30 @@ use std::sync::{Arc, Mutex};
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyView, App, Context, CursorStyle, Entity, Keystroke, Modifiers, TestSupportExt, WeakEntity,
-    Window, div,
+    AnyView, App, Context, CursorStyle, Entity, Hsla, Keystroke, Modifiers, TestSupportExt,
+    WeakEntity, Window, div,
 };
 use ml_session::{Fit, Format, Label, LabelSet, Mode, ModeId, Parsed};
 use ml_ui::view::Point;
-use ml_ui::{Canvas, Desk, Labels, MainView, Mark, ModeView, Place, Tool, Work};
+use ml_ui::{Badge, Canvas, Desk, Labels, MainView, Mark, MarkBox, ModeView, Place, Tool, Work};
 
 pub const NEEDS_FILE: ModeId = "needs-file";
 pub const ALWAYS: ModeId = "always";
 /// The file a folder needs for the first mode.
 pub const MODE_FILE: &str = "mode.txt";
+
+pub const MARK_BOX: MarkBox = MarkBox {
+    left: 0.25,
+    top: 0.5,
+    width: 0.5,
+    height: 0.25,
+    color: Hsla {
+        h: 0.0,
+        s: 1.0,
+        l: 0.5,
+        a: 1.0,
+    },
+};
 
 /// A label of a fake mode: one text per line.
 pub type Lines = Vec<String>;
@@ -28,6 +41,7 @@ pub type Lines = Vec<String>;
 pub struct Log {
     lines: Arc<Mutex<Vec<String>>>,
     keys: Arc<Mutex<Vec<String>>>,
+    seen: Arc<Mutex<Vec<Range<usize>>>>,
     takes_i: Arc<AtomicBool>,
     labels: Arc<Mutex<Option<WeakEntity<Labels<Lines>>>>>,
     main_view: Arc<Mutex<Option<WeakEntity<MainView>>>>,
@@ -42,6 +56,11 @@ impl Log {
     /// The keys a work was asked about since the last time.
     pub fn take_keys(&self) -> Vec<String> {
         std::mem::take(&mut *self.keys.lock().unwrap())
+    }
+
+    /// The visible thumbnails a work was told of since the last time.
+    pub fn take_seen(&self) -> Vec<Range<usize>> {
+        std::mem::take(&mut *self.seen.lock().unwrap())
     }
 
     /// Whether the works handle `i`, which is also a key of the main window.
@@ -213,6 +232,8 @@ impl Work for FakeWork {
     }
 
     fn see(&self, visible: Range<usize>, cx: &mut App) {
+        self.log.check(&self.canvas, cx);
+        self.log.seen.lock().unwrap().push(visible.clone());
         self.visible.replace(visible);
         self.read_first(cx);
     }
@@ -233,8 +254,18 @@ impl Work for FakeWork {
         }))
     }
 
-    fn mark(&self, _: usize, _: &App) -> Mark {
-        Mark::default()
+    /// A box and a count for each line.
+    fn mark(&self, index: usize, cx: &App) -> Mark {
+        let Label::Ready(lines) = self.labels.read(cx).set().get(index) else {
+            return Mark::default();
+        };
+        Mark {
+            boxes: vec![MARK_BOX; lines.len()],
+            badge: match lines.len() {
+                0 => Badge::Empty,
+                count => Badge::Count(count),
+            },
+        }
     }
 
     fn key(&self, key: &Keystroke, _: &mut Window, cx: &mut App) -> bool {

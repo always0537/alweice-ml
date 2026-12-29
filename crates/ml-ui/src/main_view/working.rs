@@ -21,6 +21,8 @@ impl MainView {
     pub(super) fn start_work(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.canvas
             .update(cx, |canvas, cx| canvas.set_tool(None, cx));
+        self.thumbnails
+            .update(cx, |thumbnails, cx| thumbnails.set_work(None, cx));
         self.working = None;
         let (Some(folder), Some(mode)) = (self.session.folder(), self.mode().cloned()) else {
             return;
@@ -51,6 +53,9 @@ impl MainView {
             };
             let tool = work.tool();
             let index = this.update(cx, |this, cx| {
+                this.thumbnails.update(cx, |thumbnails, cx| {
+                    thumbnails.set_work(Some(work.clone()), cx);
+                });
                 this.canvas
                     .update(cx, |canvas, cx| canvas.set_tool(tool, cx));
                 this.working = Some(working);
