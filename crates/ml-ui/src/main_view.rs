@@ -3,6 +3,7 @@ mod moving;
 mod moving_files;
 mod notice;
 mod opening;
+mod packing;
 mod toolbar;
 mod trash;
 mod unsaved;
@@ -17,7 +18,7 @@ use std::time::Instant;
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
-use gpui_kit::component::{ActiveTheme, Sizable, Theme, ThemeMode, WindowExt};
+use gpui_kit::component::{ActiveTheme, Disableable, Sizable, Theme, ThemeMode, WindowExt};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Context, Entity, FocusHandle, KeyBinding, Pixels, Subscription, Task, TestSupportExt,
@@ -35,6 +36,7 @@ pub use notice::show as show_notice;
 
 use moving_files::{Deleted, Moving};
 use opening::Scanning;
+use packing::Packing;
 use toolbar::tool;
 use trash::Outside;
 use work_time::WorkTime;
@@ -71,6 +73,7 @@ pub struct MainView {
     asking_to_close: bool,
     scanning: Option<Scanning>,
     moving: Option<Moving>,
+    packing: Option<Packing>,
     /// What was deleted since the folder was opened and can be restored, the last one
     /// at the end.
     deleted: Vec<Deleted>,
@@ -126,6 +129,8 @@ impl MainView {
         });
         // Logging off does not close the window first, and nobody can be asked then.
         let quit = cx.on_app_quit(|this, cx| {
+            // Nothing waits for it to stop. What it may leave behind is never packed.
+            this.cancel_packing(cx);
             this.save_place_outside();
             this.save_all_time(cx);
             this.session.finish();
@@ -145,6 +150,7 @@ impl MainView {
             asking_to_close: false,
             scanning: None,
             moving: None,
+            packing: None,
             deleted: Vec::new(),
             lost_labels: Vec::new(),
             time: WorkTime::default(),
@@ -262,6 +268,9 @@ impl MainView {
                                     .small()
                                     .icon(IconName::ArchiveRestore)
                                     .label(texts::RESTORE_IMAGE)
+                                    .when(self.is_packing(), |this| {
+                                        this.disabled(true).tooltip(texts::NO_MOVE_WHILE_PACKING)
+                                    })
                                     .on_click(Self::on_free(cx, Self::restore_current)),
                             )
                         })

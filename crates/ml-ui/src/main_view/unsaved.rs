@@ -49,11 +49,15 @@ impl MainView {
     }
 
     /// Whether the window can close. It cannot while files are being moved; it
-    /// closes after that. When something is not saved, asks the user.
+    /// closes after that. When a zip is being made or something is not saved, asks
+    /// the user.
     pub(super) fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         // Before everything else: what is known about the images is not right until
         // their files have arrived.
         if self.close_after_move() {
+            return false;
+        }
+        if self.close_after_packing(window, cx) {
             return false;
         }
         self.leave_trash(window, cx);
@@ -142,7 +146,7 @@ impl MainView {
 }
 
 /// One file per line, and how many more there are.
-fn list(files: &[PathBuf], root: Option<&Path>) -> String {
+pub(super) fn list(files: &[PathBuf], root: Option<&Path>) -> String {
     let mut lines: Vec<_> = files
         .iter()
         .take(FILES_TO_LIST)
@@ -154,11 +158,12 @@ fn list(files: &[PathBuf], root: Option<&Path>) -> String {
     lines.join("\n")
 }
 
-/// Relative for a file in the open folder.
+/// Relative for a file in the open folder, but not for the folder itself.
 pub(super) fn shown_path<'a>(file: &'a Path, root: Option<&Path>) -> &'a Path {
     // `strip_prefix` alone takes another spelling of the folder for another one.
     root.map(folder_key)
         .and_then(|root| file.ancestors().find(|folder| folder_key(folder) == root))
         .and_then(|folder| file.strip_prefix(folder).ok())
+        .filter(|path| !path.as_os_str().is_empty())
         .unwrap_or(file)
 }

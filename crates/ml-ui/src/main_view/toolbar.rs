@@ -58,6 +58,7 @@ impl MainView {
                     .tooltip(texts::SWITCH_MODE)
                     .on_click(Self::on_free(cx, Self::choose_mode))
             }))
+            .children(self.pack_tools(cx))
             .child(
                 tool("toolbar-right-panel", right_text)
                     .icon(right_icon)
@@ -147,20 +148,28 @@ impl MainView {
         if self.session.is_trash() {
             return None;
         }
+        let is_packing = self.is_packing();
+        let text = |text| {
+            if is_packing {
+                texts::NO_MOVE_WHILE_PACKING
+            } else {
+                text
+            }
+        };
         let tools = div()
             .flex()
             .items_center()
             .gap_1()
             .child(
-                tool("toolbar-delete", texts::DELETE_IMAGE_BUTTON)
+                tool("toolbar-delete", text(texts::DELETE_IMAGE_BUTTON))
                     .icon(IconName::ImageMinus)
-                    .disabled(self.current().is_none())
+                    .disabled(is_packing || self.current().is_none())
                     .on_click(Self::on_free(cx, Self::ask_to_delete)),
             )
             .child(
-                tool("toolbar-restore", texts::RESTORE_LAST)
+                tool("toolbar-restore", text(texts::RESTORE_LAST))
                     .icon(IconName::RotateCcw)
-                    .disabled(self.deleted.is_empty())
+                    .disabled(is_packing || self.deleted.is_empty())
                     .on_click(Self::on_free(cx, Self::restore_last)),
             )
             .child(

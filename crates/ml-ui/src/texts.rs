@@ -50,6 +50,20 @@ pub const OPEN_TRASH: &str = "瀏覽 .deleted 資料夾";
 pub const LEAVE_TRASH: &str = "離開 .deleted 檢視";
 pub const TRY_IN_TRASH: &str = "可以按「瀏覽 .deleted 資料夾」處理。";
 
+pub const PACK: &str = "打包當前資料夾為 ZIP";
+pub const SAVING: &str = "正在存檔…";
+pub const PACKING: &str = "打包中…";
+pub const CANCEL_PACKING: &str = "取消打包";
+pub const NO_MOVE_WHILE_PACKING: &str = "打包中不能刪除或還原圖片";
+pub const REPLACE_FILE: &str = "取代檔案";
+pub const REPLACE: &str = "取代";
+pub const NOT_PACKED_UNSAVED: &str = "這些檔案沒有存成功，所以沒有打包：";
+pub const PACKING_CANCELLED: &str = "已取消打包";
+pub const CLOSE_PACKING: &str = "還在打包";
+pub const CLOSE_PACKING_WARNING: &str = "現在關閉會取消打包，不會留下沒做完的檔案。";
+pub const GO_ON_PACKING: &str = "繼續打包";
+pub const CANCEL_PACKING_AND_CLOSE: &str = "取消打包並關閉";
+
 pub const START_OVER: &str = "改用這個格式";
 pub const START_OVER_WARNING: &str =
     "標註檔原本的內容會被換掉，而且不能用復原救回。還沒編輯之前，檔案不會變。";
@@ -136,6 +150,22 @@ pub fn not_restored_file_exists(file: &Path) -> String {
 
 pub fn kept_label(name: &str) -> String {
     format!("已還原「{name}」，沿用現在的標註，.deleted 裡的標註檔留著。")
+}
+
+pub fn replace_file(name: &str) -> String {
+    format!("「{name}」已經存在，要取代它嗎？")
+}
+
+pub fn packing(done: usize, total: usize) -> String {
+    format!("打包中 {done} / {total}")
+}
+
+pub fn packed(count: usize) -> String {
+    format!("已打包 {count} 個檔案")
+}
+
+pub fn not_packed(file: &Path, reason: &str) -> String {
+    format!("打包失敗：{}\n{reason}", file.display())
 }
 
 pub fn unreadable(name: &str) -> String {

@@ -24,6 +24,7 @@ icon_assets!(
         Crosshair,
         Eraser,
         ImageMinus,
+        Package,
         RotateCcw,
         Trash,
         Type

@@ -8,6 +8,7 @@ mod listing;
 mod modes;
 mod moving;
 mod opening;
+mod packing;
 mod panels;
 mod reopening;
 mod restoring;
