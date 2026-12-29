@@ -7,6 +7,7 @@ fn only_numbers_of_images_count() {
         (" 3 ", Some(2)),
         ("0", None),
         ("4", None),
+        ("+", None),
         ("-1", None),
         ("1.5", None),
         ("99999999999999999999999", None),

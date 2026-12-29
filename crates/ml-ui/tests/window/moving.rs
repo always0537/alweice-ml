@@ -103,14 +103,11 @@ fn goes_to_an_image(cx: &mut TestAppContext) {
     let input = screen.frame(|window, _| window.find("goto-input"));
     assert_eq!(input.focused(), Some(true));
     assert_eq!(input.placeholder(), Some("1 – 5"));
-    for text in ["", "0", "6", " ", "x"] {
-        screen.press("ctrl-a");
-        screen.press("backspace");
-        screen.frame(|window, cx| window.input(text, cx));
-        assert!(is_disabled(&mut screen, "goto-confirm"), "{text:?}");
-        screen.press("enter");
-        assert!(screen.shows("goto"), "{text:?}");
-    }
+    // Which texts count is up to a unit test.
+    screen.frame(|window, cx| window.input("6", cx));
+    assert!(is_disabled(&mut screen, "goto-confirm"));
+    screen.press("enter");
+    assert!(screen.shows("goto"));
     // These belong to the text here.
     for key in ["home", "right", "ctrl-o"] {
         screen.press(key);
