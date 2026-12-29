@@ -48,6 +48,7 @@ impl MainView {
         let Some(root) = self.session.folder().map(|folder| folder.root.clone()) else {
             return;
         };
+        self.save_known_time();
         self.session.enter_trash(images);
         // Before the new work starts, because that drops the one that is there.
         let working = self.working.take();

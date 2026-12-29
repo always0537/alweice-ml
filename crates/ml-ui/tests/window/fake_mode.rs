@@ -4,13 +4,14 @@ use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyView, App, Context, CursorStyle, Entity, Hsla, Keystroke, Modifiers, TestSupportExt,
     WeakEntity, Window, div,
 };
-use ml_session::{Fit, Format, Label, LabelSet, Mode, ModeId, Parsed};
+use ml_session::{Fit, Format, Label, LabelSet, Mode, ModeId, Parsed, Saver};
 use ml_ui::view::Point;
 use ml_ui::{
     Badge, Canvas, Desk, ImageFile, Labels, MainView, Mark, MarkBox, ModeView, Place, Tool, Work,
@@ -110,6 +111,8 @@ pub struct Seat {
     labels: Entity<Labels<Lines>>,
     #[allow(clippy::type_complexity)]
     list_only: Rc<dyn Fn(Option<Vec<usize>>, &mut App)>,
+    elapsed: Rc<dyn Fn(&App) -> Duration>,
+    pub saver: Saver,
 }
 
 impl Seat {
@@ -126,6 +129,10 @@ impl Seat {
     /// In the middle of an update, like a work that hears that a label changed.
     pub fn list_only(&self, matches: Option<Vec<usize>>, cx: &mut App) {
         (self.list_only)(matches, cx);
+    }
+
+    pub fn elapsed(&self, cx: &App) -> Duration {
+        (self.elapsed)(cx)
     }
 }
 
@@ -189,7 +196,7 @@ impl ModeView for FakeMode {
             [] => String::new(),
             removed => format!(" without {removed:?}"),
         };
-        let mut set = LabelSet::new(desk.images, desk.saver, format(), desk.read_only);
+        let mut set = LabelSet::new(desk.images, desk.saver.clone(), format(), desk.read_only);
         for index in desk.removed {
             set.remove(index);
         }
@@ -197,6 +204,8 @@ impl ModeView for FakeMode {
         let seat = cx.new(|_| Seat {
             labels: labels.clone(),
             list_only: desk.list_only,
+            elapsed: desk.elapsed,
+            saver: desk.saver,
         });
         self.log.seats.lock().unwrap().push(seat.downgrade());
         let marks_changed = desk.marks_changed;

@@ -57,6 +57,7 @@ impl MainView {
             return false;
         }
         self.leave_trash(window, cx);
+        self.save_all_time(cx);
         self.session.finish();
         if self.failed_saves().is_none() {
             return true;

@@ -1,7 +1,6 @@
 //! The work of the current mode in the open folder.
 
 use std::rc::Rc;
-use std::time::Duration;
 
 use gpui_kit::{AnyView, App, Context, KeyContext, Subscription, Window};
 use ml_session::is_deleted_folder;
@@ -48,7 +47,13 @@ impl MainView {
             canvas: self.canvas.clone(),
             marks_changed: Rc::new(move |cx| cx.notify(thumbnails)),
             list_only: Self::lister(folder.opened, window, cx),
-            elapsed: Rc::new(|_| Duration::ZERO),
+            elapsed: Rc::new({
+                let this = cx.weak_entity();
+                move |cx| {
+                    this.read_with(cx, |this, _| this.time.total())
+                        .unwrap_or_default()
+                }
+            }),
         };
         let wanted = self.opened_mode();
         let this = cx.weak_entity();
@@ -135,7 +140,8 @@ impl MainView {
         }
     }
 
-    /// Lets the work have each key before the key bindings.
+    /// Lets the work have each key before the key bindings. Any key in this window
+    /// also tells that the user is there.
     pub(super) fn offer_keys(window: &Window, cx: &mut Context<Self>) -> Subscription {
         let this = cx.weak_entity();
         let own_window = window.window_handle();
@@ -144,7 +150,10 @@ impl MainView {
             if window.window_handle() != own_window {
                 return;
             }
-            let is_moving = this.read_with(cx, |this, _| this.moving.is_some());
+            let is_moving = this.update(cx, |this, cx| {
+                this.touch(cx);
+                this.moving.is_some()
+            });
             if is_moving.unwrap_or(false) {
                 cx.stop_propagation();
                 return;

@@ -15,3 +15,4 @@ mod thumbnails;
 mod trash;
 mod unsaved;
 mod work;
+mod work_time;

@@ -396,7 +396,7 @@ impl MainView {
     }
 
     /// The folder that the user opened.
-    fn root(&self) -> Option<&Path> {
+    pub(super) fn root(&self) -> Option<&Path> {
         match &self.outside {
             Some(outside) => Some(&outside.root),
             None => self.session.folder().map(|folder| folder.root.as_path()),

@@ -6,11 +6,13 @@ mod opening;
 mod toolbar;
 mod trash;
 mod unsaved;
+mod work_time;
 mod working;
 
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Instant;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::Button;
@@ -18,8 +20,8 @@ use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::{ActiveTheme, Sizable, Theme, ThemeMode, WindowExt};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Context, Entity, FocusHandle, KeyBinding, Pixels, Subscription, TestSupportExt, Window,
-    actions, div, px,
+    App, Context, Entity, FocusHandle, KeyBinding, Pixels, Subscription, Task, TestSupportExt,
+    Window, actions, div, px,
 };
 use ml_session::{Mode, Session};
 
@@ -35,6 +37,7 @@ use moving_files::{Deleted, Moving};
 use opening::Scanning;
 use toolbar::tool;
 use trash::Outside;
+use work_time::WorkTime;
 use working::Working;
 
 actions!(
@@ -76,6 +79,9 @@ pub struct MainView {
     /// would make a second one. So nobody can edit these until the folder is opened
     /// again.
     lost_labels: Vec<(u64, usize)>,
+    time: WorkTime,
+    window_opened: Instant,
+    reading_time: Option<Task<()>>,
     _subscriptions: [Subscription; 4],
 }
 
@@ -120,8 +126,9 @@ impl MainView {
             }
         });
         // Logging off does not close the window first, and nobody can be asked then.
-        let quit = cx.on_app_quit(|this, _| {
+        let quit = cx.on_app_quit(|this, cx| {
             this.save_place_outside();
+            this.save_all_time(cx);
             this.session.finish();
             async {}
         });
@@ -141,9 +148,13 @@ impl MainView {
             moving: None,
             deleted: Vec::new(),
             lost_labels: Vec::new(),
+            time: WorkTime::default(),
+            window_opened: cx.background_executor().now(),
+            reading_time: None,
             _subscriptions: [focus_lost, picked, keys, quit],
         };
         this.watch_failed_saves(window, cx);
+        Self::count_time(cx);
         if let Some(folder) = this.session.folder_to_reopen() {
             this.open_folder(folder, window, cx);
         }
@@ -375,6 +386,7 @@ impl Render for MainView {
             .flex_col()
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
+            .child(Self::mouse_watcher(cx))
             .child(self.toolbar(cx))
             .child(div().flex_1().min_h_0().child(self.panels(cx)))
             .children(self.scan_screen(cx))

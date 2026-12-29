@@ -166,7 +166,9 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        self.save_all_time(cx);
         self.session.open(prepared, mode);
+        self.start_time(cx);
         self.deleted.clear();
         notice::clear(window, cx);
         self.update_save_notice(window, cx);
