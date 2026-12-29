@@ -1,0 +1,12 @@
+[package]
+name = "ml-mode-box"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+gpui-kit.workspace = true
+ml-label = { path = "../ml-label" }
+ml-session = { path = "../ml-session" }
+ml-ui = { path = "../ml-ui" }
