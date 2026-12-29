@@ -46,7 +46,9 @@ fn brightness_always_starts_from_the_file(cx: &mut TestAppContext) {
     let folder = TempDir::new().unwrap();
     let images: Arc<[ImageFile]> = Arc::new([save(&folder, "a.png", [200, 100, 50])]);
     let window = open(cx);
-    act(window, cx, |canvas, cx| canvas.show(images, 1, Some(0), cx));
+    act(window, cx, |canvas, cx| {
+        canvas.show(images, [0].into(), 1, Some(0), cx)
+    });
     cx.run_until_parked();
     assert_eq!(pixel(window, cx), [50, 100, 200, 255]);
 
@@ -66,7 +68,9 @@ fn quick_steps_end_at_the_last_brightness(cx: &mut TestAppContext) {
     let folder = TempDir::new().unwrap();
     let images: Arc<[ImageFile]> = Arc::new([save(&folder, "a.png", [100, 100, 100])]);
     let window = open(cx);
-    act(window, cx, |canvas, cx| canvas.show(images, 1, Some(0), cx));
+    act(window, cx, |canvas, cx| {
+        canvas.show(images, [0].into(), 1, Some(0), cx)
+    });
     cx.run_until_parked();
 
     act(window, cx, |canvas, cx| {
@@ -87,12 +91,14 @@ fn a_late_brightness_does_not_reach_the_next_image(cx: &mut TestAppContext) {
     ]);
     let window = open(cx);
     let first = images.clone();
-    act(window, cx, |canvas, cx| canvas.show(first, 1, Some(0), cx));
+    act(window, cx, |canvas, cx| {
+        canvas.show(first, [0, 1].into(), 1, Some(0), cx)
+    });
     cx.run_until_parked();
 
     act(window, cx, |canvas, cx| {
         canvas.change_brightness(5, cx);
-        canvas.show(images, 1, Some(1), cx);
+        canvas.show(images, [0, 1].into(), 1, Some(1), cx);
     });
     cx.run_until_parked();
     assert_eq!(pixel(window, cx), [20, 20, 20, 255]);

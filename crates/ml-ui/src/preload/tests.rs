@@ -109,3 +109,12 @@ fn the_current_image_is_still_read_when_the_others_are_too_big() {
     assert_eq!(preload.get(0), Some(Some(&"0")));
     assert_eq!(preload.start(), []);
 }
+
+#[test]
+fn only_listed_images_are_wanted() {
+    let shown = [1, 4, 6, 9, 12, 15, 18];
+    assert_eq!(wanted(&shown, Some(9)), [9, 12, 15, 18, 6, 4]);
+    // An image that was added later has a higher index than those after it.
+    assert_eq!(wanted(&[0, 7, 1], Some(7)), [7, 1, 0]);
+    assert!(wanted(&shown, None).is_empty());
+}

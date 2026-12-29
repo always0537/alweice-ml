@@ -27,6 +27,7 @@ pub const IMAGE_LIST: &str = "圖片列表";
 pub const NO_FOLDER_IN_LIST: &str = "尚未開啟資料夾";
 pub const NO_FOLDER: &str = "請先開啟圖片資料夾";
 pub const NO_IMAGES: &str = "資料夾內沒有圖片";
+pub const NO_DELETED_IMAGES: &str = "沒有刪除的圖片";
 
 pub const SCANNING: &str = "正在掃描資料夾...";
 pub const CANCEL: &str = "取消";
@@ -48,8 +49,9 @@ pub fn image_count(count: usize) -> String {
     format!("{count} 張")
 }
 
-pub fn position(index: Option<usize>, total: usize) -> String {
-    let number = index.map_or(0, |index| index + 1);
+/// `place` counts from 1 and is `None` without a current image.
+pub fn position(place: Option<usize>, total: usize) -> String {
+    let number = place.unwrap_or(0);
     format!("{number} / {total}")
 }
 

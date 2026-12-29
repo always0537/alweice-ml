@@ -1,7 +1,6 @@
 //! A mode for tests. It writes down what the main window asks of it.
 
 use std::cell::{Cell, RefCell};
-use std::ops::Range;
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -41,7 +40,7 @@ pub type Lines = Vec<String>;
 pub struct Log {
     lines: Arc<Mutex<Vec<String>>>,
     keys: Arc<Mutex<Vec<String>>>,
-    seen: Arc<Mutex<Vec<Range<usize>>>>,
+    seen: Arc<Mutex<Vec<Vec<usize>>>>,
     takes_i: Arc<AtomicBool>,
     labels: Arc<Mutex<Option<WeakEntity<Labels<Lines>>>>>,
     main_view: Arc<Mutex<Option<WeakEntity<MainView>>>>,
@@ -59,7 +58,7 @@ impl Log {
     }
 
     /// The visible thumbnails a work was told of since the last time.
-    pub fn take_seen(&self) -> Vec<Range<usize>> {
+    pub fn take_seen(&self) -> Vec<Vec<usize>> {
         std::mem::take(&mut *self.seen.lock().unwrap())
     }
 
@@ -169,7 +168,7 @@ impl ModeView for FakeMode {
         let work = FakeWork {
             labels,
             current: Cell::new(0),
-            visible: RefCell::new(0..0),
+            visible: RefCell::default(),
             name: format!("{} {folder}", self.id),
             log: self.log.clone(),
             canvas: desk.canvas,
@@ -194,7 +193,7 @@ fn format() -> Format<Lines> {
 struct FakeWork {
     labels: Entity<Labels<Lines>>,
     current: Cell<usize>,
-    visible: RefCell<Range<usize>>,
+    visible: RefCell<Vec<usize>>,
     /// The mode and the folder.
     name: String,
     log: Log,
@@ -236,10 +235,10 @@ impl Work for FakeWork {
         self.read_first(cx);
     }
 
-    fn see(&self, visible: Range<usize>, cx: &mut App) {
+    fn see(&self, visible: &[usize], cx: &mut App) {
         self.log.check(&self.canvas, cx);
-        self.log.seen.lock().unwrap().push(visible.clone());
-        self.visible.replace(visible);
+        self.log.seen.lock().unwrap().push(visible.to_vec());
+        self.visible.replace(visible.to_vec());
         self.read_first(cx);
     }
 

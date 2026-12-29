@@ -257,7 +257,7 @@ fn the_work_hears_which_thumbnails_are_visible(cx: &mut TestAppContext) {
     let mut screen = Screen::start(&place, cx);
     screen.open(&folder);
     let seen = screen.log.take_seen();
-    assert_eq!(seen.last().unwrap().start, 0);
+    assert_eq!(seen.last().unwrap()[0], 0);
 
     scroll(&mut screen, 9600.0);
     let visible = visible(&mut screen, 200);

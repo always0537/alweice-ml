@@ -1,4 +1,3 @@
-use std::ops::Range;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -38,8 +37,9 @@ pub trait Work {
     /// This image is the current one now. Also called right after the start.
     fn show(&self, index: usize, window: &mut Window, cx: &mut App);
 
-    /// These thumbnails are on the screen, so their labels are wanted first.
-    fn see(&self, visible: Range<usize>, cx: &mut App);
+    /// The thumbnails of these images are on the screen, from top to bottom, so
+    /// their labels are wanted first.
+    fn see(&self, visible: &[usize], cx: &mut App);
 
     /// Called once after the start, like `toolbar` and `tool`.
     fn right_panel(&self) -> AnyView;

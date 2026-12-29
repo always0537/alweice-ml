@@ -70,10 +70,11 @@ impl MainView {
     /// Only there while a folder is open.
     fn image_tools(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let folder = self.session.folder()?;
-        let total = folder.images.len();
-        let position: SharedString = texts::position(folder.index, total).into();
-        let at_start = folder.index.is_none_or(|index| index == 0);
-        let at_end = folder.index.is_none_or(|index| index + 1 == total);
+        let total = folder.shown.len();
+        let place = self.session.place().map(|(place, _)| place);
+        let position: SharedString = texts::position(place, total).into();
+        let at_start = place.is_none_or(|place| place == 1);
+        let at_end = place.is_none_or(|place| place == total);
         let tools = div()
             .flex()
             .items_center()

@@ -1,4 +1,3 @@
-use std::ops::Range;
 use std::rc::Rc;
 
 use gpui_kit::prelude::*;
@@ -41,7 +40,7 @@ impl Work for AttrWork {
             .update(cx, |state, cx| state.show(index, cx));
     }
 
-    fn see(&self, visible: Range<usize>, cx: &mut App) {
+    fn see(&self, visible: &[usize], cx: &mut App) {
         self.board
             .state
             .update(cx, |state, cx| state.see(visible, cx));

@@ -16,7 +16,7 @@ use ml_files::ImageFile;
 use ml_image::Picture;
 
 use crate::loaded::{Loaded, drop_pictures};
-use crate::preload::{Item, Preload};
+use crate::preload::{Item, Preload, wanted};
 use crate::texts;
 use crate::tool::{Place, Tool};
 use crate::view::{Point, View};
@@ -27,6 +27,8 @@ use mouse::{Drag, Hover, Press};
 /// handles the keys and decides which image to show.
 pub struct Canvas {
     images: Arc<[ImageFile]>,
+    /// The listed images in their order, as indices into `images`.
+    shown: Arc<[usize]>,
     opened: u64,
     index: Option<usize>,
     preload: Preload<Loaded>,
@@ -58,6 +60,7 @@ impl Canvas {
     pub fn new(_window: &mut Window, _cx: &mut Context<Self>) -> Self {
         Self {
             images: Arc::new([]),
+            shown: Arc::new([]),
             opened: 0,
             index: None,
             preload: Preload::new(),
@@ -75,27 +78,31 @@ impl Canvas {
     }
 
     /// `opened` counts how many times a folder was opened: the same index in
-    /// another folder is another image.
+    /// another folder is another image. `shown` are the listed images in their
+    /// order.
     pub fn show(
         &mut self,
         images: Arc<[ImageFile]>,
+        shown: Arc<[usize]>,
         opened: u64,
         index: Option<usize>,
         cx: &mut Context<Self>,
     ) {
-        if (opened, index) == (self.opened, self.index) {
+        let is_same_image = (opened, index) == (self.opened, self.index);
+        if is_same_image && shown == self.shown {
             return;
         }
-        self.drop_buttons(cx);
+        if !is_same_image {
+            self.drop_buttons(cx);
+            self.view = None;
+            self.brightness = NORMAL_BRIGHTNESS;
+            self.drop_brightened(cx);
+        }
         self.images = images;
+        self.shown = shown;
         self.opened = opened;
         self.index = index;
-        self.view = None;
-        self.brightness = NORMAL_BRIGHTNESS;
-        self.drop_brightened(cx);
-        let wanted = index.map_or(Vec::new(), |index| {
-            ml_image::wanted(index, self.images.len())
-        });
+        let wanted = wanted(&self.shown, index);
         let dropped = self.preload.want(opened, wanted);
         drop_pictures(dropped, cx);
         self.read_wanted(cx);

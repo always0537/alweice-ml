@@ -5,7 +5,6 @@
 mod tests;
 
 use std::collections::HashMap;
-use std::ops::Range;
 
 use crate::preload::Key;
 
@@ -14,7 +13,7 @@ const MAX_KEPT: usize = 500;
 
 pub struct Queue<T> {
     opened: u64,
-    visible: Range<usize>,
+    visible: Vec<usize>,
     /// The next one to read is at the end.
     waiting: Vec<usize>,
     /// When each was last visible. Includes images of earlier folders: a read
@@ -35,7 +34,7 @@ impl<T> Queue<T> {
     pub fn new() -> Self {
         Self {
             opened: 0,
-            visible: 0..0,
+            visible: Vec::new(),
             waiting: Vec::new(),
             reading: HashMap::new(),
             finished: HashMap::new(),
@@ -46,7 +45,7 @@ impl<T> Queue<T> {
     /// Starts over with another folder. Returns what is no longer needed.
     pub fn reset(&mut self, opened: u64) -> Vec<T> {
         self.opened = opened;
-        self.visible = 0..0;
+        self.visible.clear();
         self.waiting.clear();
         self.finished
             .drain()
@@ -55,12 +54,12 @@ impl<T> Queue<T> {
     }
 
     /// Asks for the thumbnails that are visible now, instead of those that were
-    /// visible before.
-    pub fn show(&mut self, visible: Range<usize>) {
+    /// visible before. The top one comes first.
+    pub fn show(&mut self, visible: Vec<usize>) {
         self.now += 1;
         self.waiting.retain(|index| visible.contains(index));
         // Backwards, so that of those asked for together the top one is first.
-        for index in visible.clone().rev() {
+        for index in visible.iter().rev().copied() {
             if let Some(kept) = self.finished.get_mut(&index) {
                 if let Some(kept) = kept {
                     kept.last_visible = self.now;

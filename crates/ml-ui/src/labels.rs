@@ -1,8 +1,6 @@
 #[cfg(test)]
 mod tests;
 
-use std::ops::Range;
-
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Task};
 use ml_session::{Job, Label, LabelSet, ReadLabels};
@@ -14,7 +12,7 @@ const BATCH: usize = 64;
 pub struct Labels<D> {
     set: LabelSet<D>,
     current: usize,
-    visible: Range<usize>,
+    visible: Vec<usize>,
     /// Dropping it is what discards the batch on its way.
     _reading: Task<()>,
 }
@@ -36,13 +34,13 @@ impl<D: Clone + PartialEq + Default + Send + 'static> Labels<D> {
         Self {
             set,
             current: 0,
-            visible: 0..0,
+            visible: Vec::new(),
             _reading: reading,
         }
     }
 
     /// Reads these before the others, from the next batch on.
-    pub fn first(&mut self, current: usize, visible: Range<usize>) {
+    pub fn first(&mut self, current: usize, visible: Vec<usize>) {
         self.current = current;
         self.visible = visible;
     }
@@ -63,12 +61,9 @@ impl<D: Clone + PartialEq + Default + Send + 'static> Labels<D> {
 
     /// `None` when every label was read.
     fn next_read(&self) -> Option<Job<ReadLabels<D>>> {
-        let batch = next_batch(
-            self.set.count(),
-            self.current,
-            self.visible.clone(),
-            |index| matches!(self.set.get(index), Label::Unread),
-        );
+        let batch = next_batch(self.set.count(), self.current, &self.visible, |index| {
+            matches!(self.set.get(index), Label::Unread)
+        });
         (!batch.is_empty()).then(|| self.set.read(batch))
     }
 }
@@ -77,16 +72,15 @@ impl<D: Clone + PartialEq + Default + Send + 'static> Labels<D> {
 fn next_batch(
     count: usize,
     current: usize,
-    visible: Range<usize>,
+    visible: &[usize],
     is_unread: impl Fn(usize) -> bool,
 ) -> Vec<usize> {
-    let visible = visible.start..visible.end.min(count);
     let is_urgent = |index: &usize| *index == current || visible.contains(index);
     let current_first = (current < count).then_some(current).into_iter();
     current_first
-        .chain(visible.clone().filter(|index| *index != current))
+        .chain(visible.iter().copied().filter(|index| *index != current))
         .chain((0..count).filter(|index| !is_urgent(index)))
-        .filter(|index| is_unread(*index))
+        .filter(|index| *index < count && is_unread(*index))
         .take(BATCH)
         .collect()
 }

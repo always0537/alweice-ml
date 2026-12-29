@@ -32,12 +32,16 @@ const MAX_SIZE: (u32, u32) = (1200, 112);
 pub struct Thumbnails {
     /// `None` until a folder is opened.
     images: Option<Arc<[ImageFile]>>,
+    /// The image of each row, as an index into `images`.
+    shown: Arc<[usize]>,
+    /// What to say when there are no rows.
+    empty: &'static str,
     opened: u64,
     current: Option<usize>,
     queue: Queue<Loaded>,
     work: Option<Rc<dyn Work>>,
     /// What the work was told last.
-    seen: Option<Range<usize>>,
+    seen: Option<Vec<usize>>,
     scroll: UniformListScrollHandle,
 }
 
@@ -50,6 +54,8 @@ impl Thumbnails {
     pub fn new() -> Self {
         Self {
             images: None,
+            shown: Arc::new([]),
+            empty: texts::NO_IMAGES,
             opened: 0,
             current: None,
             queue: Queue::new(),
@@ -59,29 +65,52 @@ impl Thumbnails {
         }
     }
 
-    /// `opened` counts how many times a folder was opened.
+    /// `opened` counts how many times a folder was opened. `shown` are the listed
+    /// images in their order, and `empty` is what to say when there are none.
     pub fn show(
         &mut self,
         images: Arc<[ImageFile]>,
+        shown: Arc<[usize]>,
         opened: u64,
         current: Option<usize>,
+        empty: &'static str,
         cx: &mut Context<Self>,
     ) {
-        if (opened, current) == (self.opened, self.current) {
+        if (opened, current) == (self.opened, self.current) && shown == self.shown {
             return;
         }
+        let before = (self.opened, self.current, self.current_row());
         if opened != self.opened {
             let dropped = self.queue.reset(opened);
             drop_pictures(dropped, cx);
         }
         self.images = Some(images);
+        self.shown = shown;
+        self.empty = empty;
         self.opened = opened;
         self.current = current;
-        // Only here, so that the user can scroll away from the current image.
-        if let Some(current) = current {
-            self.scroll.scroll_to_item(current, ScrollStrategy::Nearest);
+        // Only when it is somewhere else, so that the user can scroll away from
+        // the current image.
+        let row = self.current_row();
+        if let Some(row) = row.filter(|_| (opened, current, row) != before) {
+            self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
         }
         cx.notify();
+    }
+
+    fn current_row(&self) -> Option<usize> {
+        let current = self.current?;
+        self.shown.iter().position(|index| *index == current)
+    }
+
+    /// The images of these rows. The list can still ask for rows that are gone.
+    fn images_of(&self, rows: Range<usize>) -> Vec<usize> {
+        self.shown
+            .iter()
+            .skip(rows.start)
+            .take(rows.len())
+            .copied()
+            .collect()
     }
 
     /// The one that knows the marks.
@@ -92,16 +121,16 @@ impl Thumbnails {
     }
 
     /// The work, when it does not know yet that these are visible.
-    fn work_to_tell(&mut self, visible: &Range<usize>) -> Option<Rc<dyn Work>> {
-        if self.seen.as_ref() == Some(visible) {
+    fn work_to_tell(&mut self, visible: &[usize]) -> Option<Rc<dyn Work>> {
+        if self.seen.as_deref() == Some(visible) {
             return None;
         }
         let work = self.work.clone()?;
-        self.seen = Some(visible.clone());
+        self.seen = Some(visible.to_vec());
         Some(work)
     }
 
-    fn read_visible(&mut self, visible: Range<usize>, cx: &mut Context<Self>) {
+    fn read_visible(&mut self, visible: Vec<usize>, cx: &mut Context<Self>) {
         self.queue.show(visible);
         self.read_next(cx);
     }
@@ -142,14 +171,15 @@ impl Thumbnails {
     fn message(&self) -> Option<&'static str> {
         match &self.images {
             None => Some(texts::NO_FOLDER_IN_LIST),
-            Some(images) if images.is_empty() => Some(texts::NO_IMAGES),
+            Some(_) if self.shown.is_empty() => Some(self.empty),
             Some(_) => None,
         }
     }
 
     fn list(&self, count: usize, cx: &mut Context<Self>) -> impl IntoElement {
-        let items = cx.processor(|this, range: Range<usize>, _, cx| {
-            range.filter_map(|index| this.item(index, cx)).collect()
+        let items = cx.processor(|this, rows: Range<usize>, _, cx| {
+            let images = this.images_of(rows).into_iter();
+            images.filter_map(|index| this.item(index, cx)).collect()
         });
         div()
             .relative()
@@ -260,15 +290,14 @@ fn details_tooltip(
 }
 
 /// Reads the pictures of the items on the screen and tells the work which ones
-/// those are. The function that builds the
-/// items cannot do that: the list also calls it for the first item at every
+/// those are. The function that builds the items cannot do that: the list also calls it for the first item at every
 /// layout, to measure it.
 struct VisibleRange(Entity<Thumbnails>);
 
 impl UniformListDecoration for VisibleRange {
     fn compute(
         &self,
-        visible_range: Range<usize>,
+        rows: Range<usize>,
         _: Bounds<Pixels>,
         _: Point<Pixels>,
         _: Pixels,
@@ -276,12 +305,13 @@ impl UniformListDecoration for VisibleRange {
         _: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
-        let work = self.0.update(cx, |list, cx| {
-            list.read_visible(visible_range.clone(), cx);
-            list.work_to_tell(&visible_range)
+        let (work, visible) = self.0.update(cx, |list, cx| {
+            let visible = list.images_of(rows);
+            list.read_visible(visible.clone(), cx);
+            (list.work_to_tell(&visible), visible)
         });
         if let Some(work) = work {
-            work.see(visible_range, cx);
+            work.see(&visible, cx);
         }
         div().into_any_element()
     }
@@ -289,7 +319,7 @@ impl UniformListDecoration for VisibleRange {
 
 impl Render for Thumbnails {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let count = self.images.as_ref().map_or(0, |images| images.len());
+        let count = self.shown.len();
         let count_text: SharedString = texts::image_count(count).into();
         div()
             .id("thumbnails")

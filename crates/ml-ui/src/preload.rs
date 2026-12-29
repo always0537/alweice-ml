@@ -106,6 +106,18 @@ impl<T> Preload<T> {
     }
 }
 
+/// Which images to have in memory, most urgent first. `shown` are the listed
+/// images in their order, and `current` is one of them.
+pub fn wanted(shown: &[usize], current: Option<usize>) -> Vec<usize> {
+    let Some(row) = shown.iter().position(|index| Some(*index) == current) else {
+        return Vec::new();
+    };
+    ml_image::wanted(row, shown.len())
+        .into_iter()
+        .map(|row| shown[row])
+        .collect()
+}
+
 fn remove_unless<T>(
     finished: &mut HashMap<usize, Option<Item<T>>>,
     keep: impl Fn(usize) -> bool,

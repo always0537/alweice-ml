@@ -73,7 +73,17 @@ impl<'a> Screen<'a> {
 
     /// Does not wait for background work.
     fn show(&mut self, images: &Arc<[ImageFile]>, opened: u64, index: Option<usize>) {
-        self.canvas(|canvas, cx| canvas.show(images.clone(), opened, index, cx));
+        self.show_only(images, (0..images.len()).collect(), opened, index);
+    }
+
+    fn show_only(
+        &mut self,
+        images: &Arc<[ImageFile]>,
+        shown: Arc<[usize]>,
+        opened: u64,
+        index: Option<usize>,
+    ) {
+        self.canvas(|canvas, cx| canvas.show(images.clone(), shown, opened, index, cx));
     }
 
     fn show_and_wait(&mut self, images: &Arc<[ImageFile]>, opened: u64, index: Option<usize>) {
@@ -920,6 +930,29 @@ fn another_image_or_tool_cancels(cx: &mut TestAppContext) {
     screen.release(at(300.0, 300.0), MouseButton::Left);
     assert_eq!(tool.calls(), ["mouse_down 300 300", "cancel"]);
     assert!(new_tool.calls().is_empty());
+}
+
+/// Another image can disappear from the list while the user works on this one.
+#[gpui_kit::test]
+fn another_list_changes_nothing_about_the_image(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 3);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(1));
+    screen.canvas(|canvas, cx| {
+        canvas.toggle_info(cx);
+        canvas.change_brightness(1, cx);
+    });
+    screen.scroll(at(216.0, 208.0), 1.0);
+    let tool = screen.use_recorder();
+    screen.press(at(300.0, 300.0), MouseButton::Left);
+
+    screen.show_only(&images, [1, 2].into(), 1, Some(1));
+    screen.cx.run_until_parked();
+    screen.assert_picture_at([-8.0, 96.0, 860.16, 430.08]);
+    screen.assert_brightness(110);
+    screen.release(at(300.0, 300.0), MouseButton::Left);
+    assert_eq!(tool.calls(), ["mouse_down 300 300", "mouse_up 300 300"]);
 }
 
 #[gpui_kit::test]

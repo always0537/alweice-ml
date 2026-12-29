@@ -172,12 +172,14 @@ impl MainView {
         let Some(folder) = self.session.folder() else {
             return;
         };
-        let (images, opened, index) = (folder.images.clone(), folder.opened, folder.index);
+        let (images, shown) = (folder.images.clone(), folder.shown.clone());
+        let (opened, index) = (folder.opened, folder.index);
         self.canvas.update(cx, |canvas, cx| {
-            canvas.show(images.clone(), opened, index, cx);
+            canvas.show(images.clone(), shown.clone(), opened, index, cx);
         });
+        let empty = self.empty_text();
         self.thumbnails.update(cx, |thumbnails, cx| {
-            thumbnails.show(images, opened, index, cx);
+            thumbnails.show(images, shown, opened, index, empty, cx);
         });
         cx.notify();
     }
@@ -185,8 +187,16 @@ impl MainView {
     fn message(&self) -> Option<&'static str> {
         match self.session.folder() {
             None => Some(texts::NO_FOLDER),
-            Some(folder) if folder.images.is_empty() => Some(texts::NO_IMAGES),
+            Some(folder) if folder.shown.is_empty() => Some(self.empty_text()),
             Some(_) => None,
+        }
+    }
+
+    fn empty_text(&self) -> &'static str {
+        if self.session.is_trash() {
+            texts::NO_DELETED_IMAGES
+        } else {
+            texts::NO_IMAGES
         }
     }
 

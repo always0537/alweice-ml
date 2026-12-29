@@ -30,10 +30,7 @@ impl MainView {
     }
 
     pub(super) fn ask_for_image(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        let total = self
-            .session
-            .folder()
-            .map_or(0, |folder| folder.images.len());
+        let total = self.session.folder().map_or(0, |folder| folder.shown.len());
         if total == 0 {
             return;
         }
@@ -43,12 +40,12 @@ impl MainView {
             let input = input.clone();
             let this = cx.weak_entity();
             move |window, cx| {
-                let Some(index) = image_index(&input.read(cx).value(), total) else {
+                let Some(row) = image_row(&input.read(cx).value(), total) else {
                     return;
                 };
                 this.update(cx, |this, cx| {
                     this.close_dialog(window, cx);
-                    this.go(|session| session.go_to(index), window, cx);
+                    this.go(|session| session.go_to_place(row + 1), window, cx);
                 })
                 .ok();
             }
@@ -64,7 +61,7 @@ impl MainView {
         };
         let focus = input.focus_handle(cx);
         window.open_dialog(cx, move |dialog, _, cx| {
-            let can_confirm = image_index(&input.read(cx).value(), total).is_some();
+            let can_confirm = image_row(&input.read(cx).value(), total).is_some();
             let body = div()
                 .id("goto")
                 .flex()
@@ -79,8 +76,9 @@ impl MainView {
     }
 }
 
-/// `None` unless `text` is the number of an image, counted from 1.
-fn image_index(text: &str, total: usize) -> Option<usize> {
+/// Which of the listed images `text` means, which counts from 1. `None` when there
+/// is no such image.
+fn image_row(text: &str, total: usize) -> Option<usize> {
     let number: usize = text.trim().parse().ok()?;
     (1..=total).contains(&number).then(|| number - 1)
 }

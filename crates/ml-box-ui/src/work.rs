@@ -1,5 +1,4 @@
 use std::cell::RefCell;
-use std::ops::Range;
 use std::rc::Rc;
 use std::sync::Arc;
 
@@ -33,7 +32,7 @@ pub struct BoxWork {
     board: Board,
     read_only: bool,
     /// The thumbnails on the screen.
-    visible: RefCell<Range<usize>>,
+    visible: RefCell<Vec<usize>>,
     panel: AnyView,
     toolbar: Option<AnyView>,
 }
@@ -71,7 +70,7 @@ impl BoxWork {
         Rc::new(Self {
             board,
             read_only: desk.read_only,
-            visible: RefCell::new(0..0),
+            visible: RefCell::default(),
             panel: panel.into(),
             toolbar,
         })
@@ -109,8 +108,8 @@ impl Work for BoxWork {
         self.read_first(cx);
     }
 
-    fn see(&self, visible: Range<usize>, cx: &mut App) {
-        self.visible.replace(visible);
+    fn see(&self, visible: &[usize], cx: &mut App) {
+        self.visible.replace(visible.to_vec());
         self.read_first(cx);
     }
 

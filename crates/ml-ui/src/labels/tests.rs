@@ -12,14 +12,14 @@ use super::*;
 
 #[test]
 fn a_batch_starts_with_what_the_user_sees() {
-    let batch = next_batch(200, 150, 148..153, |_| true);
+    let batch = next_batch(200, 150, &[148, 149, 150, 151, 152], |_| true);
     assert_eq!(batch.len(), 64);
     assert_eq!(batch[..7], [150, 148, 149, 151, 152, 0, 1]);
 
     // Nothing is read twice, and nothing outside the folder.
-    let batch = next_batch(5, 4, 3..9, |index| index != 3);
+    let batch = next_batch(5, 4, &[3, 4, 5, 6, 7, 8], |index| index != 3);
     assert_eq!(batch, [4, 0, 1, 2]);
-    assert!(next_batch(5, 4, 3..9, |_| false).is_empty());
+    assert!(next_batch(5, 4, &[3, 4, 5, 6, 7, 8], |_| false).is_empty());
 }
 
 /// Labels of images that all have a label file with their index in it.
@@ -65,7 +65,7 @@ fn the_next_batch_follows_the_user(cx: &mut TestAppContext) {
     let labels = labels(&folder, 200, cx);
     // Starts the first batch.
     cx.executor().tick();
-    labels.update(cx, |labels, _| labels.first(190, 188..192));
+    labels.update(cx, |labels, _| labels.first(190, (188..192).collect()));
 
     let mut batches = vec![Vec::new()];
     loop {

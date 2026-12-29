@@ -1,6 +1,5 @@
 //! What the panel, the toolbar and the keys share.
 
-use std::ops::Range;
 use std::sync::Arc;
 
 use gpui_kit::prelude::*;
@@ -32,7 +31,7 @@ pub struct State {
     /// Of the current image.
     pub index: usize,
     /// The thumbnails on the screen.
-    visible: Range<usize>,
+    visible: Vec<usize>,
     pub stage: Stage,
 }
 
@@ -80,7 +79,7 @@ impl State {
         .detach();
         Self {
             index: 0,
-            visible: 0..0,
+            visible: Vec::new(),
             stage: Stage::Reading,
         }
     }
@@ -91,8 +90,8 @@ impl State {
         cx.notify();
     }
 
-    pub fn see(&mut self, visible: Range<usize>, cx: &mut Context<Self>) {
-        self.visible = visible;
+    pub fn see(&mut self, visible: &[usize], cx: &mut Context<Self>) {
+        self.visible = visible.to_vec();
         self.read_first(cx);
     }
 
