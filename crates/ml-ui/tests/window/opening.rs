@@ -92,8 +92,11 @@ fn shows_the_scan_progress(cx: &mut TestAppContext) {
         }
         screen.click_without_waiting("toolbar-left-panel");
         screen.press_without_waiting("space");
-        screen.press_without_waiting("ctrl-o");
+        for key in ["ctrl-o", "ctrl-f", "right", "end"] {
+            screen.press_without_waiting(key);
+        }
         assert!(screen.shows("left-panel"));
+        assert!(!screen.shows("goto"));
         assert!(!screen.cx.did_prompt_for_paths());
         screen.assert_label("toolbar-position", "1 / 3");
         assert!(screen.cx.executor().tick(), "the scan did not end");

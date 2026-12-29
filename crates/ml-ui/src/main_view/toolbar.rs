@@ -1,8 +1,9 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme, Sizable};
+use gpui_kit::component::{ActiveTheme, Disableable, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, SharedString, TestSupportExt, div};
+use ml_session::Session;
 
 use super::MainView;
 use crate::texts;
@@ -41,7 +42,7 @@ impl MainView {
                     .icon(IconName::FolderOpen)
                     .on_click(Self::on_free(cx, Self::choose_folder)),
             )
-            .children(self.position())
+            .children(self.image_tools(cx))
             .child(div().flex_1())
             .children(self.mode().map(|mode| {
                 Button::new("toolbar-mode")
@@ -61,21 +62,68 @@ impl MainView {
             )
     }
 
-    fn position(&self) -> Option<impl IntoElement> {
+    /// Only there while a folder is open.
+    fn image_tools(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let folder = self.session.folder()?;
-        let text: SharedString = texts::position(folder.index, folder.images.len()).into();
-        let position = div()
-            .id("toolbar-position")
-            .aria_label(text.clone())
-            .px_1()
-            .text_sm()
-            .child(text)
-            .test_support();
-        Some(position)
+        let total = folder.images.len();
+        let position: SharedString = texts::position(folder.index, total).into();
+        let at_start = folder.index.is_none_or(|index| index == 0);
+        let at_end = folder.index.is_none_or(|index| index + 1 == total);
+        let tools = div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(
+                tool("toolbar-first", texts::FIRST)
+                    .label("«")
+                    .disabled(at_start)
+                    .on_click(Self::on_free(cx, |this, _, cx| this.go(Session::first, cx))),
+            )
+            .child(
+                tool("toolbar-previous", texts::PREVIOUS)
+                    .label("‹")
+                    .disabled(at_start)
+                    .on_click(Self::on_free(cx, |this, _, cx| {
+                        this.go(Session::previous, cx)
+                    })),
+            )
+            .child(
+                div()
+                    .id("toolbar-position")
+                    .aria_label(position.clone())
+                    .px_1()
+                    .text_sm()
+                    .child(position)
+                    .test_support(),
+            )
+            .child(
+                tool("toolbar-next", texts::NEXT)
+                    .label("›")
+                    .disabled(at_end)
+                    .on_click(Self::on_free(cx, |this, _, cx| this.go(Session::next, cx))),
+            )
+            .child(
+                tool("toolbar-last", texts::LAST)
+                    .label("»")
+                    .disabled(at_end)
+                    .on_click(Self::on_free(cx, |this, _, cx| this.go(Session::last, cx))),
+            )
+            .child(
+                tool("toolbar-goto", texts::GO_TO_BUTTON)
+                    .label("#")
+                    .disabled(total == 0)
+                    .on_click(Self::on_free(cx, Self::ask_for_image)),
+            )
+            .child(
+                tool("toolbar-info", texts::INFO)
+                    .icon(IconName::Info)
+                    .on_click(Self::on_free(cx, Self::toggle_info)),
+            );
+        Some(tools)
     }
 }
 
-fn tool(id: &'static str, text: &'static str) -> Button {
+pub fn tool(id: &'static str, text: &'static str) -> Button {
     Button::new(id)
         .small()
         .ghost()

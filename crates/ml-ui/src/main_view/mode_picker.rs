@@ -3,17 +3,15 @@
 use std::cell::RefCell;
 use std::rc::Rc;
 
-use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::dialog::DialogFooter;
 use gpui_kit::component::notification::NotificationType;
 use gpui_kit::component::radio::{Radio, RadioGroup};
-use gpui_kit::component::{ActiveTheme, Disableable, WindowExt};
+use gpui_kit::component::{ActiveTheme, WindowExt};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, FocusHandle, SharedString, TestSupportExt, Window, div};
 use ml_session::{Choice, Fit, ModeId};
 
 use super::MainView;
-use super::dialog::{Act, on_click};
+use super::dialog::{Act, Buttons};
 use super::notice::{self, LabelsNotice};
 
 use crate::texts;
@@ -79,50 +77,29 @@ impl MainView {
                 .ok();
             }
         });
-        let cancel = self.dialog_closer(cx);
+        let buttons = Buttons {
+            cancel_id: "mode-cancel",
+            cancel: self.dialog_closer(cx),
+            confirm_id: "mode-confirm",
+            confirm_label: texts::CONFIRM,
+            confirm,
+        };
         let focus = cx.focus_handle();
         let selected_is_disabled = lines[*selected.read(cx)].disabled;
         let picker_focus = focus.clone();
 
         window.open_dialog(cx, move |dialog, _, cx| {
-            let on_ok = confirm.clone();
-            let on_cancel = cancel.clone();
-            dialog
-                .title(texts::CHOOSE_MODE)
-                .close_button(false)
-                .overlay_closable(false)
-                .child(body(
-                    &lines,
-                    &selected,
-                    lost.clone(),
-                    &confirm,
-                    &picker_focus,
-                    cx,
-                ))
-                .footer(
-                    DialogFooter::new()
-                        .child(
-                            Button::new("mode-cancel")
-                                .label(texts::CANCEL)
-                                .on_click(on_click(&cancel)),
-                        )
-                        .child(
-                            Button::new("mode-confirm")
-                                .primary()
-                                .label(texts::CONFIRM)
-                                .disabled(lines[*selected.read(cx)].disabled)
-                                .on_click(on_click(&confirm)),
-                        ),
-                )
-                // Both close the dialog themselves.
-                .on_ok(move |_, window, cx| {
-                    on_ok(window, cx);
-                    false
-                })
-                .on_cancel(move |_, window, cx| {
-                    on_cancel(window, cx);
-                    false
-                })
+            let can_confirm = !lines[*selected.read(cx)].disabled;
+            let body = body(
+                &lines,
+                &selected,
+                lost.clone(),
+                &buttons.confirm,
+                &picker_focus,
+                cx,
+            );
+            let dialog = dialog.title(texts::CHOOSE_MODE).child(body);
+            buttons.add_to(dialog, can_confirm)
         });
         // The dialog focuses its first control. That would be the button that
         // cancels here, and Enter must not do that.

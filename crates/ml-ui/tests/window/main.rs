@@ -3,6 +3,7 @@
 
 mod common;
 mod modes;
+mod moving;
 mod opening;
 mod panels;
 mod reopening;

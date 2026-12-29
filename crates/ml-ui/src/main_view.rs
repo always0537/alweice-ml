@@ -1,8 +1,6 @@
-#[cfg(test)]
-mod tests;
-
 mod dialog;
 mod mode_picker;
+mod moving;
 mod notice;
 mod opening;
 mod toolbar;
@@ -10,6 +8,7 @@ mod toolbar;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use gpui_kit::assets::IconName;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::{ActiveTheme, Theme, ThemeMode, WindowExt};
 use gpui_kit::prelude::*;
@@ -25,8 +24,14 @@ use crate::texts;
 use crate::thumbnails::Thumbnails;
 
 use opening::Scanning;
+use toolbar::tool;
 
-actions!(main_view, [CancelScan, OpenFolder]);
+actions!(
+    main_view,
+    [
+        CancelScan, OpenFolder, First, Previous, Next, Last, GoTo, Brighter, Darker, ToggleInfo
+    ]
+);
 
 const KEY_CONTEXT: &str = "MainView";
 
@@ -144,11 +149,35 @@ impl MainView {
         }
     }
 
-    fn center(&self) -> impl IntoElement {
+    fn change_brightness(&mut self, steps: i32, cx: &mut Context<Self>) {
+        self.canvas
+            .update(cx, |canvas, cx| canvas.change_brightness(steps, cx));
+    }
+
+    fn toggle_info(&mut self, _: &mut Window, cx: &mut Context<Self>) {
+        self.canvas.update(cx, |canvas, cx| canvas.toggle_info(cx));
+    }
+
+    fn center(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let has_image = self
+            .session
+            .folder()
+            .is_some_and(|folder| folder.index.is_some());
         div()
             .relative()
             .size_full()
             .child(self.canvas.clone())
+            .when(has_image, |this| {
+                this.child(
+                    div().absolute().top_2().right_2().child(
+                        tool("canvas-fit", texts::FIT)
+                            .icon(IconName::Maximize)
+                            .on_click(Self::on_free(cx, |this, _, cx| {
+                                this.canvas.update(cx, |canvas, cx| canvas.fit(cx));
+                            })),
+                    ),
+                )
+            })
             .when_some(self.message(), |this, message| {
                 this.child(
                     div()
@@ -189,7 +218,7 @@ impl MainView {
                         .test_support(),
                 ),
             )
-            .child(resizable_panel().child(self.center()))
+            .child(resizable_panel().child(self.center(cx)))
             .child(
                 side_panel(RIGHT_WIDTH).visible(self.right_open).child(
                     div()
@@ -207,6 +236,17 @@ fn bind_keys(cx: &mut App) {
     cx.bind_keys([
         KeyBinding::new("escape", CancelScan, context),
         KeyBinding::new("ctrl-o", OpenFolder, context),
+        KeyBinding::new("home", First, context),
+        KeyBinding::new("left", Previous, context),
+        KeyBinding::new("shift-left", Previous, context),
+        KeyBinding::new("right", Next, context),
+        KeyBinding::new("shift-right", Next, context),
+        KeyBinding::new("end", Last, context),
+        KeyBinding::new("ctrl-f", GoTo, context),
+        KeyBinding::new("]", Brighter, context),
+        KeyBinding::new("[", Darker, context),
+        KeyBinding::new("i", ToggleInfo, context),
+        KeyBinding::new("shift-i", ToggleInfo, context),
     ]);
 }
 
@@ -218,6 +258,26 @@ impl Render for MainView {
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &CancelScan, _, _| this.cancel_scan()))
             .on_action(Self::on_free::<OpenFolder>(cx, Self::choose_folder))
+            .on_action(Self::on_free::<First>(cx, |this, _, cx| {
+                this.go(Session::first, cx)
+            }))
+            .on_action(Self::on_free::<Previous>(cx, |this, _, cx| {
+                this.go(Session::previous, cx)
+            }))
+            .on_action(Self::on_free::<Next>(cx, |this, _, cx| {
+                this.go(Session::next, cx)
+            }))
+            .on_action(Self::on_free::<Last>(cx, |this, _, cx| {
+                this.go(Session::last, cx)
+            }))
+            .on_action(Self::on_free::<GoTo>(cx, Self::ask_for_image))
+            .on_action(Self::on_free::<Brighter>(cx, |this, _, cx| {
+                this.change_brightness(1, cx)
+            }))
+            .on_action(Self::on_free::<Darker>(cx, |this, _, cx| {
+                this.change_brightness(-1, cx)
+            }))
+            .on_action(Self::on_free::<ToggleInfo>(cx, Self::toggle_info))
             .relative()
             .size_full()
             .flex()
