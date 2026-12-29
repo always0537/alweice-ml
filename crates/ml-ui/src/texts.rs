@@ -59,6 +59,10 @@ pub const REPLACE_FILE: &str = "取代檔案";
 pub const REPLACE: &str = "取代";
 pub const NOT_PACKED_UNSAVED: &str = "這些檔案沒有存成功，所以沒有打包：";
 pub const PACKING_CANCELLED: &str = "已取消打包";
+pub const CLOSE_PACKING: &str = "還在打包";
+pub const CLOSE_PACKING_WARNING: &str = "現在關閉會取消打包，不會留下沒做完的檔案。";
+pub const GO_ON_PACKING: &str = "繼續打包";
+pub const CANCEL_PACKING_AND_CLOSE: &str = "取消打包並關閉";
 
 pub const START_OVER: &str = "改用這個格式";
 pub const START_OVER_WARNING: &str =

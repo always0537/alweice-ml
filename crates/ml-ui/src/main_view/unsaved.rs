@@ -49,11 +49,15 @@ impl MainView {
     }
 
     /// Whether the window can close. It cannot while files are being moved; it
-    /// closes after that. When something is not saved, asks the user.
+    /// closes after that. When a zip is being made or something is not saved, asks
+    /// the user.
     pub(super) fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         // Before everything else: what is known about the images is not right until
         // their files have arrived.
         if self.close_after_move() {
+            return false;
+        }
+        if self.close_after_packing(window, cx) {
             return false;
         }
         self.leave_trash(window, cx);

@@ -291,6 +291,36 @@ fn another_folder_does_not_stop_the_packing(cx: &mut TestAppContext) {
     assert_ne!(screen.images("b"), images);
 }
 
+/// Opening a folder can ask for its mode at any time.
+#[gpui_kit::test]
+fn only_the_question_about_closing_goes_away(cx: &mut TestAppContext) {
+    let mut screen = Screen::start(cx);
+    let unknown = screen.root("c");
+    fs::create_dir(&unknown).unwrap();
+    fs::copy(screen.root("a").join("0.bmp"), unknown.join("0.bmp")).unwrap();
+    screen.hold_packing();
+    screen.update(|view, window, cx| {
+        assert!(!view.may_close(window, cx));
+        view.open_folder(unknown, window, cx);
+    });
+    assert!(screen.shows("pack-close"));
+    assert!(screen.shows("mode-picker"));
+
+    screen.end_packing();
+    assert!(!screen.shows("pack-close"));
+    assert!(screen.shows("mode-picker"));
+}
+
+#[gpui_kit::test]
+fn quitting_cancels_the_packing(cx: &mut TestAppContext) {
+    let mut screen = Screen::start(cx);
+    screen.hold_packing();
+    let packing = |view: &MainView| view.packing.as_ref().map(|packing| packing.cancel.clone());
+    let cancel = screen.view.read_with(screen.cx, |view, _| packing(view));
+    screen.cx.quit();
+    assert!(cancel.unwrap().load(Ordering::Relaxed));
+}
+
 #[gpui_kit::test]
 fn the_progress_arrives(cx: &mut TestAppContext) {
     let mut screen = Screen::start(cx);

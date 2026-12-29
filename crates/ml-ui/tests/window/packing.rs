@@ -249,3 +249,102 @@ fn packing_can_be_cancelled(cx: &mut TestAppContext) {
         );
     }
 }
+
+const CLOSE_WARNING: &str = "現在關閉會取消打包，不會留下沒做完的檔案。";
+
+#[gpui_kit::test]
+fn closing_asks_about_the_packing(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = place.known_folder("a", 3);
+    let zip = place.path("b.zip");
+    let mut screen = Screen::start(&place, cx);
+    screen.open(&folder);
+
+    start_packing(&mut screen, &zip);
+    for by_key in [true, false] {
+        for _ in 0..2 {
+            assert!(!screen.try_to_close());
+            screen.assert_label("pack-close", CLOSE_WARNING);
+        }
+        if by_key {
+            screen.press_without_waiting("escape");
+        } else {
+            screen.click_without_waiting("pack-close-continue");
+        }
+        assert!(!screen.shows("pack-close"), "there was a second dialog");
+    }
+    assert!(!screen.is_disabled("pack-cancel"));
+    // The window has the focus again.
+    screen.press_without_waiting("right");
+    screen.assert_label("toolbar-position", "2 / 3");
+
+    // The packing ends before the user answers.
+    assert!(!screen.try_to_close());
+    screen.cx.run_until_parked();
+    assert!(!screen.shows("pack-close"));
+    assert!(!screen.is_gone());
+    screen.assert_label("notice-pack", "已打包 3 個檔案");
+    assert_eq!(open_zip(&zip).len(), 3);
+    screen.press("right");
+    screen.assert_label("toolbar-position", "3 / 3");
+    screen.close();
+}
+
+/// Decides to close, tries it once more and lets the packing stop.
+fn cancel_and_close(screen: &mut Screen) {
+    assert!(!screen.try_to_close());
+    screen.click_without_waiting("pack-close-cancel");
+    assert!(!screen.shows("pack-close"));
+    assert!(!screen.try_to_close());
+    assert!(!screen.shows("pack-close"));
+    assert!(!screen.is_gone());
+    screen.cx.run_until_parked();
+}
+
+#[gpui_kit::test]
+fn closing_can_cancel_the_packing(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = place.known_folder("a", 3);
+    let mut screen = Screen::start(&place, cx);
+    screen.open(&folder);
+    let files = files_in(&place);
+
+    start_packing(&mut screen, &place.path("b.zip"));
+    cancel_and_close(&mut screen);
+    assert!(screen.is_gone());
+    assert_eq!(files_in(&place), files);
+}
+
+#[gpui_kit::test]
+fn closing_can_cancel_before_the_packing(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = place.known_folder("a", 3);
+    let mut screen = Screen::start(&place, cx);
+    screen.open(&folder);
+    let files = files_in(&place);
+
+    choose_zip(&mut screen, Some(&place.path("b.zip")));
+    wait_for_label(&mut screen, "pack-progress", "正在存檔…");
+    cancel_and_close(&mut screen);
+    assert!(screen.is_gone());
+    assert_eq!(files_in(&place), files);
+}
+
+#[gpui_kit::test]
+fn failed_saves_are_asked_about_after_the_packing(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = place.labeled_folder("a", 3);
+    let zip = place.path("b.zip");
+    let _held = hold(&folder.join("000.txt"));
+    let mut screen = Screen::start(&place, cx);
+    screen.open(&folder);
+
+    start_packing(&mut screen, &zip);
+    // Too late to stop the packing.
+    screen.press_without_waiting("x");
+    cancel_and_close(&mut screen);
+    assert!(!screen.is_gone());
+    screen.assert_label("unsaved", "000.txt");
+    screen.assert_label("notice-pack", "已取消打包");
+    assert!(!zip.exists());
+}

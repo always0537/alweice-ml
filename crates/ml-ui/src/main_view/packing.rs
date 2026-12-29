@@ -15,8 +15,9 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use gpui_kit::assets::IconName;
-use gpui_kit::component::Disableable;
+use gpui_kit::component::dialog::DialogId;
 use gpui_kit::component::notification::NotificationType;
+use gpui_kit::component::{Disableable, WindowExt};
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyElement, Context, SharedString, TestSupportExt, Window, div};
 use ml_files::{PackEnd, folder_key, pack};
@@ -37,6 +38,15 @@ pub struct Packing {
     /// Is there from the start, so that saving can be cancelled too.
     cancel: Arc<AtomicBool>,
     step: Step,
+    closing: Closing,
+}
+
+/// Whether the window closes once the packing has stopped.
+enum Closing {
+    No,
+    /// The user is being asked in this dialog.
+    Asking(DialogId),
+    Decided,
 }
 
 enum Step {
@@ -52,6 +62,7 @@ impl Packing {
             to,
             cancel: Arc::default(),
             step: Step::Saving,
+            closing: Closing::No,
         }
     }
 
@@ -214,7 +225,7 @@ impl MainView {
         }
     }
 
-    fn cancel_packing(&mut self, cx: &mut Context<Self>) {
+    pub(super) fn cancel_packing(&mut self, cx: &mut Context<Self>) {
         if let Some(packing) = &self.packing {
             packing.cancel.store(true, Ordering::Relaxed);
             cx.notify();
@@ -240,9 +251,50 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        self.packing = None;
+        let Some(packing) = self.packing.take() else {
+            return;
+        };
         cx.notify();
         notice::show_pack(type_, text, window, cx);
+        match packing.closing {
+            Closing::No => {}
+            // Not the newest one: opening a folder may have asked for its mode since.
+            Closing::Asking(dialog) => window.close_dialog_by_id(dialog, cx),
+            Closing::Decided => self.close(window, cx),
+        }
+    }
+
+    /// Whether a zip is being made. Asks the user then, and the window closes after
+    /// the packing has stopped if the user wants that.
+    pub(super) fn close_after_packing(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        let Some(packing) = &mut self.packing else {
+            return false;
+        };
+        if matches!(packing.closing, Closing::No) {
+            packing.closing = Closing::Asking(ask_to_close(window, cx));
+        }
+        true
+    }
+
+    /// Does nothing when the packing ended before the answer.
+    fn answer_closing(&mut self, closes: bool, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(packing) = &mut self.packing else {
+            return;
+        };
+        let Closing::Asking(dialog) = packing.closing else {
+            return;
+        };
+        window.close_dialog_by_id(dialog, cx);
+        if closes {
+            packing.closing = Closing::Decided;
+            self.cancel_packing(cx);
+        } else {
+            packing.closing = Closing::No;
+        }
     }
 
     /// The button is only there while a folder is open that does not hold deleted
@@ -291,6 +343,28 @@ fn progress_text(step: &Step) -> String {
         Step::Packing(None) => texts::PACKING.to_string(),
         &Step::Packing(Some((done, total))) => texts::packing(done, total),
     }
+}
+
+fn ask_to_close(window: &mut Window, cx: &mut Context<MainView>) -> DialogId {
+    let this = cx.weak_entity();
+    let answer = |closes| -> Act {
+        let this = this.clone();
+        Rc::new(move |window, cx| {
+            this.update(cx, |this, cx| this.answer_closing(closes, window, cx))
+                .ok();
+        })
+    };
+    let buttons = Buttons {
+        cancel_id: "pack-close-continue",
+        cancel_label: texts::GO_ON_PACKING,
+        cancel: answer(false),
+        escape: answer(false),
+        confirm_id: "pack-close-cancel",
+        confirm_label: texts::CANCEL_PACKING_AND_CLOSE,
+        confirm: answer(true),
+    };
+    let (title, text) = (texts::CLOSE_PACKING, texts::CLOSE_PACKING_WARNING);
+    dialog::ask("pack-close", title, text, buttons, window, cx)
 }
 
 fn suggested_name(root: &Path) -> String {
