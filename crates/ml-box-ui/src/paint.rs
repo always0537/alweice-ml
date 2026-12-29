@@ -13,6 +13,7 @@ use crate::scene::{Line, Shape};
 use crate::shape::Rect;
 
 const DOT: Pixels = px(10.0);
+const GRAY: u32 = 0x71717a;
 const TAG_SIZE: Pixels = px(11.0);
 const TAG_LINE_HEIGHT: Pixels = px(14.0);
 
@@ -27,6 +28,21 @@ pub fn dot(color: Rgb) -> impl IntoElement {
         .size(DOT)
         .rounded_full()
         .bg(to_hsla(color))
+}
+
+/// Stands for all classes.
+pub fn gray_dot() -> impl IntoElement {
+    div().flex_none().size(DOT).rounded_full().bg(rgb(GRAY))
+}
+
+/// Stands for no class.
+pub fn hollow_dot() -> impl IntoElement {
+    div()
+        .flex_none()
+        .size(DOT)
+        .rounded_full()
+        .border_1()
+        .border_color(rgb(GRAY))
 }
 
 /// `area` is the canvas, in window coordinates.

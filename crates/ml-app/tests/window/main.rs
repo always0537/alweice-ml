@@ -166,3 +166,40 @@ fn remembers_the_mode(cx: &mut TestAppContext) {
         screen.close();
     }
 }
+
+#[gpui_kit::test]
+fn another_mode_has_no_filter(cx: &mut TestAppContext) {
+    const FILTER: &str = "labels-filter";
+    let place = Place::new();
+    let folder = place.image_folder("a", &[CHARACTERS, ("0.txt", YOLO)]);
+    let other = place.image_folder("b", &[CHARACTERS]);
+    let mut screen = Screen::start(&place, cx);
+    let filter = |screen: &mut Screen| {
+        screen.click(FILTER);
+        screen.pick("car");
+        screen.press("escape");
+        screen.assert_label(FILTER, "car");
+        screen.assert_label("thumbnails-count", "1 張 / 2 張");
+    };
+    let assert_no_filter = |screen: &mut Screen| {
+        screen.assert_label(FILTER, "全部");
+        screen.assert_label("thumbnails-count", "2 張");
+    };
+
+    screen.open_in(&folder, "mode-char");
+    filter(&mut screen);
+    screen.click("toolbar-mode");
+    screen.click("mode-confirm");
+    screen.assert_label(FILTER, "car");
+    screen.assert_label("thumbnails-count", "1 張 / 2 張");
+
+    screen.click("toolbar-mode");
+    screen.click("mode-box");
+    screen.click("mode-confirm");
+    screen.assert_label("toolbar-mode", "物件框");
+    assert_no_filter(&mut screen);
+
+    filter(&mut screen);
+    screen.open_in(&other, "mode-box");
+    assert_no_filter(&mut screen);
+}

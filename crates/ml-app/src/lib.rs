@@ -23,6 +23,7 @@ icon_assets!(
         BrushCleaning,
         Crosshair,
         Eraser,
+        Funnel,
         ImageMinus,
         Package,
         RotateCcw,

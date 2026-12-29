@@ -67,9 +67,11 @@ impl BoxWork {
         .detach();
         let board = Board::new(&desk.canvas, labels, state);
         let panel = cx.new(|cx| Panel::new(board.clone(), &desk.canvas, desk.read_only, cx));
+        let list_only = desk.list_only;
         let toolbar = (!desk.read_only).then(|| {
             let board = board.clone();
-            cx.new(|cx| Toolbar::new(board, window, cx)).into()
+            cx.new(|cx| Toolbar::new(board, list_only, window, cx))
+                .into()
         });
         Rc::new(Self {
             board,

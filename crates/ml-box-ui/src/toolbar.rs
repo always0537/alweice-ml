@@ -1,12 +1,15 @@
+use std::rc::Rc;
+
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{Disableable, Selectable, Sizable};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, Entity, Pixels, Window, div, px};
+use gpui_kit::{App, Context, Entity, Pixels, Window, div, px};
 
 use crate::board::{Board, Target};
 use crate::classes::Reading;
 use crate::colors::class_color;
+use crate::filter_menu::FilterMenu;
 use crate::gesture::{Action, CharacterKeys, Visibility};
 use crate::paint::dot;
 use crate::picker::Picker;
@@ -17,16 +20,28 @@ const MAX_NAME_WIDTH: Pixels = px(140.0);
 /// The buttons do the same as the keys, and show what the keys changed.
 pub struct Toolbar {
     board: Board,
+    filter: Entity<FilterMenu>,
     /// Here and not in the panel, because the panel can be hidden.
     picker: Entity<Picker>,
 }
 
 impl Toolbar {
-    pub fn new(board: Board, window: &mut Window, cx: &mut Context<Self>) -> Self {
+    #[allow(clippy::type_complexity)]
+    pub fn new(
+        board: Board,
+        list_only: Rc<dyn Fn(Option<Vec<usize>>, &mut App)>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Self {
         cx.observe(&board.state, |_, _, cx| cx.notify()).detach();
         cx.observe(&board.labels, |_, _, cx| cx.notify()).detach();
+        let filter = cx.new(|cx| FilterMenu::new(board.clone(), list_only, window, cx));
         let picker = cx.new(|cx| Picker::new(board.clone(), window, cx));
-        Self { board, picker }
+        Self {
+            board,
+            filter,
+            picker,
+        }
     }
 
     fn settings_button(&self, cx: &Context<Self>) -> Button {
@@ -148,6 +163,7 @@ impl Render for Toolbar {
                     is_on,
                 )
             }))
+            .child(self.filter.clone())
             .child(self.settings_button(cx))
             .child(self.class_button(cx))
             .child(self.picker.clone())

@@ -21,6 +21,7 @@ fn every_icon_is_there() {
         IconName::EyeOff,
         IconName::Crosshair,
         IconName::Eraser,
+        IconName::Funnel,
         IconName::Settings2,
         IconName::Close,
         IconName::Trash,

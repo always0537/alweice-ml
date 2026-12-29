@@ -5,6 +5,8 @@ mod board;
 mod classes;
 mod colors;
 mod edit;
+mod filter;
+mod filter_menu;
 mod gesture;
 mod keys;
 mod marks;

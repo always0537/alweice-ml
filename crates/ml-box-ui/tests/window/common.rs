@@ -208,11 +208,15 @@ impl<'a> Screen<'a> {
     }
 
     pub fn open_folder(&mut self, folder: &Path) {
+        self.open_without_waiting(folder);
+        self.cx.run_until_parked();
+    }
+
+    pub fn open_without_waiting(&mut self, folder: &Path) {
         self.click("toolbar-open");
         let folder = folder.to_path_buf();
         self.cx
             .simulate_path_prompt_response(|_| Some(vec![folder]));
-        self.cx.run_until_parked();
     }
 
     pub fn frame<T>(&mut self, act: impl FnOnce(&mut Window, &mut App) -> T) -> T {
@@ -392,6 +396,11 @@ impl<'a> Screen<'a> {
 
     pub fn shows(&mut self, id: impl Into<ElementId>) -> bool {
         self.frame(|window, _| window.try_find(id).is_some())
+    }
+
+    /// Whether a button looks pressed.
+    pub fn is_on(&mut self, id: &'static str) -> bool {
+        self.frame(|window, _| window.find(id).checked()) == Some(true)
     }
 
     pub fn is_selected(&mut self, id: impl Into<ElementId>) -> bool {
