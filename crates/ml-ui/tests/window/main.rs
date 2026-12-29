@@ -7,3 +7,4 @@ mod moving;
 mod opening;
 mod panels;
 mod reopening;
+mod thumbnails;

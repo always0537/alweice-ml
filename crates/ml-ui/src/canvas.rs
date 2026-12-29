@@ -370,7 +370,7 @@ fn read(path: &Path) -> Option<Item<Loaded>> {
     Some(Item { value, bytes })
 }
 
-fn render_image(width: u32, height: u32, bgra: Vec<u8>) -> Option<Arc<RenderImage>> {
+pub fn render_image(width: u32, height: u32, bgra: Vec<u8>) -> Option<Arc<RenderImage>> {
     let buffer = RgbaImage::from_raw(width, height, bgra)?;
     Some(Arc::new(RenderImage::new(vec![Frame::new(buffer)])))
 }

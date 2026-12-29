@@ -89,6 +89,15 @@ pub fn info(file: &ImageFile, (width, height): (u32, u32), brightness: u16) -> S
     format!("{name}\n{width} × {height} px\n{size}\n亮度 {brightness}%")
 }
 
+/// `size` is `None` while it is not known.
+pub fn image_details(file: &ImageFile, size: Option<(u32, u32)>) -> String {
+    let name = &file.name;
+    let size = size.map_or(String::new(), |(width, height)| {
+        format!("{width} × {height}\n")
+    });
+    format!("{name}\n{size}{}", file_size(file.bytes))
+}
+
 pub fn file_size(bytes: u64) -> String {
     const KB: u64 = 1024;
     const MB: u64 = 1024 * KB;

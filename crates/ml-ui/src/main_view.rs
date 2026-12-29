@@ -21,7 +21,7 @@ use ml_session::{Mode, Session};
 use crate::canvas::Canvas;
 use crate::mode_view::ModeView;
 use crate::texts;
-use crate::thumbnails::Thumbnails;
+use crate::thumbnails::{Picked, Thumbnails};
 
 use opening::Scanning;
 use toolbar::tool;
@@ -52,7 +52,7 @@ pub struct MainView {
     /// The system dialog to choose a folder is open.
     choosing_folder: bool,
     scanning: Option<Scanning>,
-    _focus_lost: Subscription,
+    _subscriptions: [Subscription; 2],
 }
 
 impl MainView {
@@ -73,6 +73,12 @@ impl MainView {
                 this.focus.focus(window, cx);
             }
         });
+        let thumbnails = cx.new(|_| Thumbnails::new());
+        let picked = cx.subscribe(&thumbnails, |this, _, &Picked(index), cx| {
+            if !this.is_busy() {
+                this.go(|session| session.go_to(index), cx);
+            }
+        });
         let data_modes = modes
             .iter()
             .map(|mode| mode.clone() as Arc<dyn Mode>)
@@ -88,13 +94,13 @@ impl MainView {
             modes,
             session: Session::new(data_modes, state_file),
             canvas: cx.new(|cx| Canvas::new(window, cx)),
-            thumbnails: cx.new(|_| Thumbnails::new()),
+            thumbnails,
             focus,
             left_open: true,
             right_open: true,
             choosing_folder: false,
             scanning: None,
-            _focus_lost: focus_lost,
+            _subscriptions: [focus_lost, picked],
         };
         if let Some(folder) = this.session.folder_to_reopen() {
             this.open_folder(folder, window, cx);
@@ -136,8 +142,9 @@ impl MainView {
         self.canvas.update(cx, |canvas, cx| {
             canvas.show(images.clone(), opened, index, cx);
         });
-        self.thumbnails
-            .update(cx, |thumbnails, cx| thumbnails.show(images, cx));
+        self.thumbnails.update(cx, |thumbnails, cx| {
+            thumbnails.show(images, opened, index, cx);
+        });
         cx.notify();
     }
 
