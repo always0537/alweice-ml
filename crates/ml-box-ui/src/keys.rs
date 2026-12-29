@@ -7,7 +7,8 @@ use ml_files::ClassSettings;
 use crate::classes::{Classes, Reading};
 use crate::gesture::{Action, CharacterKeys};
 
-/// The keys that always do something else, here or in the main window.
+/// The keys that do something else here or in the main window, so they cannot be
+/// shortcuts. A class with one of them as its name can still be typed.
 pub const TAKEN_KEYS: [char; 4] = ['g', 'h', 'i', 'u'];
 
 /// `None` leaves the key to the main window.
