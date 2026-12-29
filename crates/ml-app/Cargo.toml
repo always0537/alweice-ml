@@ -1,0 +1,19 @@
+[package]
+name = "ml-app"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+gpui-kit.workspace = true
+ml-mode-attr = { path = "../ml-mode-attr" }
+ml-mode-box = { path = "../ml-mode-box" }
+ml-mode-char = { path = "../ml-mode-char" }
+ml-ui = { path = "../ml-ui" }
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
+image.workspace = true
+serde_json.workspace = true
+tempfile.workspace = true

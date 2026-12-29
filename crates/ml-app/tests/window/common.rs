@@ -1,0 +1,142 @@
+use std::fs;
+use std::path::{Path, PathBuf};
+use std::time::Duration;
+
+use gpui_kit::base::Root;
+use gpui_kit::prelude::*;
+use gpui_kit::test::TestWindowExt;
+use gpui_kit::{AnyWindowHandle, App, TestAppContext, VisualTestContext, Window, px, size};
+use image::{Rgb, RgbImage};
+use serde_json::Value;
+use tempfile::TempDir;
+
+pub const PLATES: (&str, &str) = ("plate.names", "single text GENDER Male Female");
+pub const CHARACTERS: (&str, &str) = ("class.name", "car\nA\n");
+
+/// A temporary folder with room for a state file and folders of images.
+pub struct Place {
+    folder: TempDir,
+}
+
+impl Place {
+    pub fn new() -> Self {
+        Self {
+            folder: TempDir::new().unwrap(),
+        }
+    }
+
+    pub fn state_file(&self) -> PathBuf {
+        self.folder.path().join("state.json")
+    }
+
+    /// The mode ids in the state file.
+    pub fn saved_modes(&self) -> Vec<String> {
+        let text = fs::read_to_string(self.state_file()).unwrap();
+        let state: Value = serde_json::from_str(&text).unwrap();
+        let modes = state["modes"].as_object().unwrap();
+        modes
+            .values()
+            .map(|id| id.as_str().unwrap().to_string())
+            .collect()
+    }
+
+    /// A folder with the images `0.bmp` and `1.bmp`, and the given files.
+    pub fn image_folder(&self, name: &str, files: &[(&str, &str)]) -> PathBuf {
+        let root = self.folder.path().join(name);
+        fs::create_dir(&root).unwrap();
+        for image in ["0.bmp", "1.bmp"] {
+            RgbImage::from_pixel(40, 20, Rgb([200, 100, 50]))
+                .save(root.join(image))
+                .unwrap();
+        }
+        for (file, text) in files {
+            fs::write(root.join(file), text).unwrap();
+        }
+        root
+    }
+}
+
+pub struct Screen<'a> {
+    cx: &'a mut TestAppContext,
+    window: AnyWindowHandle,
+}
+
+impl<'a> Screen<'a> {
+    pub fn start(place: &Place, cx: &'a mut TestAppContext) -> Self {
+        cx.update(gpui_kit::init);
+        cx.update(|cx| cx.set_reduce_motion(true));
+        let state_file = place.state_file();
+        let window = cx.open_window(size(px(1200.0), px(800.0)), |window, cx| {
+            let view = ml_app::main_view(state_file, window, cx);
+            Root::new(view, window, cx)
+        });
+        cx.run_until_parked();
+        Self {
+            cx,
+            window: window.into(),
+        }
+    }
+
+    fn frame<T>(&mut self, act: impl FnOnce(&mut Window, &mut App) -> T) -> T {
+        self.cx
+            .update_window(self.window, |_, window, cx| {
+                window.render_frame(cx);
+                act(window, cx)
+            })
+            .unwrap()
+    }
+
+    pub fn press(&mut self, key: &str) {
+        self.frame(|window, cx| window.press(key, cx));
+        self.cx.run_until_parked();
+    }
+
+    pub fn click(&mut self, id: &'static str) {
+        self.frame(|window, cx| window.click(id, cx));
+        self.cx.run_until_parked();
+    }
+
+    pub fn open(&mut self, folder: &Path) {
+        self.click("toolbar-open");
+        let folder = folder.to_path_buf();
+        self.cx
+            .simulate_path_prompt_response(|_| Some(vec![folder]));
+        self.cx.run_until_parked();
+    }
+
+    /// Opens a folder that has no mode yet.
+    pub fn open_in(&mut self, folder: &Path, mode: &'static str) {
+        self.open(folder);
+        self.click(mode);
+        self.click("mode-confirm");
+    }
+
+    pub fn shows(&mut self, id: &'static str) -> bool {
+        self.frame(|window, _| window.try_find(id).is_some())
+    }
+
+    pub fn is_chosen(&mut self, id: &'static str) -> bool {
+        self.frame(|window, _| window.find(id).checked()) == Some(true)
+    }
+
+    #[track_caller]
+    pub fn assert_label(&mut self, id: &'static str, expected: &str) {
+        let label = self.frame(|window, _| Some(window.try_find(id)?.label()?.to_string()));
+        assert_eq!(label.as_deref(), Some(expected), "{id}");
+    }
+
+    /// Lets closed notices disappear.
+    pub fn let_animations_end(&mut self) {
+        for _ in 0..4 {
+            self.frame(|_, _| ());
+            self.cx.executor().advance_clock(Duration::from_secs(1));
+            self.cx.run_until_parked();
+        }
+    }
+
+    /// The way the user closes it. Everything is written after that.
+    pub fn close(self) {
+        let mut window = VisualTestContext::from_window(self.window, self.cx);
+        assert!(window.simulate_close(), "the window refused to close");
+    }
+}
