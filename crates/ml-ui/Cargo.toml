@@ -1,0 +1,16 @@
+[package]
+name = "ml-ui"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+gpui-kit.workspace = true
+image.workspace = true
+ml-files = { path = "../ml-files" }
+ml-image = { path = "../ml-image" }
+
+[dev-dependencies]
+gpui-kit = { workspace = true, features = ["test-support"] }
+tempfile.workspace = true
