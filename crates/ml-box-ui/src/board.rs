@@ -4,6 +4,7 @@ use std::path::Path;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, WeakEntity};
+use ml_files::ClassSettings;
 use ml_label::{BoxLabels, LabelBox, parse_class_names};
 use ml_session::{Label, LabelSet, Saver};
 use ml_ui::{Canvas, Labels, Place};
@@ -30,27 +31,37 @@ pub struct State {
     pub gesture: Gesture,
     /// The names of the classes. Empty until they are read.
     names: Vec<String>,
+    /// Empty until they are read.
+    pub class_settings: ClassSettings,
 }
 
 impl State {
     pub fn new(root: &Path, saver: Saver, cx: &mut Context<Self>) -> Self {
         let file = root.join(CLASSES_FILE);
-        let reading = cx.background_spawn(async move { saver.read(&file) });
+        let root = root.to_path_buf();
+        let reading = cx.background_spawn(async move {
+            // Both at once, so that no name is seen without its settings.
+            (saver.read(&file), saver.read_class_settings(&root))
+        });
         cx.spawn(async move |this, cx| {
-            // Without the file, or when it is unreadable, the tags show numbers.
-            if let Ok(Some(text)) = reading.await {
-                this.update(cx, |this, cx| {
+            let (names, settings) = reading.await;
+            this.update(cx, |this, cx| {
+                // Without the file, or when it is unreadable, the tags show
+                // numbers.
+                if let Ok(Some(text)) = names {
                     this.names = parse_class_names(&text);
-                    cx.notify();
-                })
-                .ok();
-            }
+                }
+                this.class_settings = settings.unwrap_or_default();
+                cx.notify();
+            })
+            .ok();
         })
         .detach();
         Self {
             index: 0,
             gesture: Gesture::default(),
             names: Vec::new(),
+            class_settings: ClassSettings::default(),
         }
     }
 }

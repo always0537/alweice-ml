@@ -10,10 +10,11 @@ pub enum Edit {
     Add(LabelBox),
     /// Gives a box another position and size. It keeps its class.
     Reshape(usize, LabelBox),
+    SetClass(usize, u32),
     Remove(Vec<usize>),
 }
 
-/// `None` when no box ends up on other pixels than before. The numbers of a file
+/// `None` when every box keeps its class and its pixels. The numbers of a file
 /// can change by the alignment alone, and that must not count: a click on a box
 /// would write the file.
 pub fn apply(edit: &Edit, labels: &BoxLabels, image: (u32, u32)) -> Option<BoxLabels> {
@@ -27,6 +28,11 @@ pub fn apply(edit: &Edit, labels: &BoxLabels, image: (u32, u32)) -> Option<BoxLa
                 extra: None,
                 ..shape.clone()
             };
+        }
+        Edit::SetClass(index, class) => {
+            let label = new.boxes.get_mut(*index)?;
+            label.class = *class;
+            label.extra = None;
         }
         Edit::Remove(indices) => {
             let mut index = 0;

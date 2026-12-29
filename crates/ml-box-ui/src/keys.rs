@@ -2,11 +2,15 @@
 mod tests;
 
 use gpui_kit::Keystroke;
+use ml_files::ClassSettings;
 
 use crate::gesture::Action;
 
+/// The keys that always do something else, here or in the main window.
+pub const TAKEN_KEYS: [char; 4] = ['g', 'h', 'i', 'u'];
+
 /// `None` leaves the key to the main window.
-pub fn action(key: &Keystroke) -> Option<Action> {
+pub fn action(key: &Keystroke, classes: &ClassSettings) -> Option<Action> {
     let modifiers = key.modifiers;
     if modifiers.alt || modifiers.platform {
         return None;
@@ -27,7 +31,23 @@ pub fn action(key: &Keystroke) -> Option<Action> {
         "delete" | "backspace" => Some(Action::Delete),
         "up" => Some(Action::SelectPrevious),
         "down" => Some(Action::SelectNext),
-        "e" => Some(Action::ToggleErasing),
-        _ => None,
+        // Before the other letters, because the user chose these keys.
+        name => match shortcut_class(name, classes) {
+            Some(class) => Some(Action::SetClass(class)),
+            None => (name == "e").then_some(Action::ToggleErasing),
+        },
     }
+}
+
+/// The lowest class when several have the key.
+fn shortcut_class(name: &str, classes: &ClassSettings) -> Option<u32> {
+    let mut chars = name.chars();
+    let key = chars.next().filter(|key| !TAKEN_KEYS.contains(key))?;
+    if chars.next().is_some() {
+        return None;
+    }
+    let mut shortcuts = classes.shortcuts.iter();
+    shortcuts
+        .find(|(_, set)| **set == key)
+        .map(|(class, _)| *class)
 }

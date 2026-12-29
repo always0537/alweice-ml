@@ -80,6 +80,7 @@ pub enum Action {
     SelectPrevious,
     SelectNext,
     ToggleErasing,
+    SetClass(u32),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -405,7 +406,18 @@ impl Gesture {
                 self.toggle_erasing();
                 None
             }
+            Action::SetClass(class) => self.set_class(class),
         }
+    }
+
+    /// Of the selected box, or else of the boxes to come. A box that is being
+    /// drawn gets it too.
+    pub fn set_class(&mut self, class: u32) -> Option<Wish> {
+        if let Some(index) = self.selected {
+            return Some(Wish::Edit(Edit::SetClass(index, class)));
+        }
+        self.drawing_class = class;
+        None
     }
 
     /// The edit was made, and there are `count` boxes now.
@@ -413,7 +425,7 @@ impl Gesture {
         self.hovered = None;
         match edit {
             Edit::Add(_) => self.selected = count.checked_sub(1),
-            Edit::Reshape(..) => {}
+            Edit::Reshape(..) | Edit::SetClass(..) => {}
             Edit::Remove(_) => self.selected = None,
         }
     }

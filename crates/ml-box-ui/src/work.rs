@@ -110,6 +110,7 @@ impl Work for BoxWork {
         if self.read_only || !self.board.has_picture(cx) {
             return false;
         }
-        action(key).is_some_and(|action| self.board.act(action, cx))
+        let action = action(key, &self.board.state.read(cx).class_settings);
+        action.is_some_and(|action| self.board.act(action, cx))
     }
 }
