@@ -110,7 +110,7 @@ fn image_file(entry: DirEntry) -> Option<ImageFile> {
     })
 }
 
-fn has_image_extension(path: &Path) -> bool {
+pub fn has_image_extension(path: &Path) -> bool {
     path.extension().is_some_and(|extension| {
         IMAGE_EXTENSIONS
             .iter()

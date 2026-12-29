@@ -14,3 +14,5 @@ image = { version = "0.25.10", default-features = false, features = ["jpeg", "pn
 serde_json = "1"
 tempfile = "3"
 walkdir = "3"
+# `deflate` would also bring in `zopfli`, and the default features encryption.
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }

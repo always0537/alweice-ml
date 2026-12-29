@@ -10,6 +10,7 @@ publish = false
 # their numbers.
 serde_json = { workspace = true, features = ["float_roundtrip", "preserve_order"] }
 walkdir.workspace = true
+zip.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

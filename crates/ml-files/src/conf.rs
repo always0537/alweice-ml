@@ -8,7 +8,7 @@ use crate::text::{read_text, write_atomic};
 
 /// Other labeling tools that read the same folder keep their settings in this
 /// file too.
-const FILE_NAME: &str = ".labeler.conf";
+pub const FILE_NAME: &str = ".labeler.conf";
 
 /// Empty when the file is missing or is not a JSON object.
 pub fn read_conf(root: &Path) -> io::Result<Map<String, Value>> {

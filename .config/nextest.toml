@@ -3,3 +3,10 @@ nextest-version = { required = "0.9.154" }
 [profile.default]
 fail-fast = false
 slow-timeout = { period = "60s", terminate-after = 5 }
+
+# This test ends early where the account may not create links to files. Its
+# message is the only sign of that, and nextest hides the output of tests that
+# pass.
+[[profile.default.overrides]]
+filter = 'package(ml-files) and test(=links_to_files_are_packed)'
+success-output = "immediate"
