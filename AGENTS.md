@@ -11,11 +11,20 @@ Alweice-ML is a Windows desktop app for labeling images, written in Rust with GP
 | `crates/ml-label/` | Reads and writes the text formats of label files, and calculates where boxes go; does not touch files itself |
 | `crates/ml-session/` | Keeps the open folder, its mode and the current image, and decides when to save them; keeps the label of every image and undoes edits, saves label files in the background and keeps what fails; does not depend on GPUI |
 | `crates/ml-ui/` | Draws the user interface with GPUI; the zoom and pan math in `src/view.rs` does not use it |
+| `crates/ml-mode-attr/` | The mode that picks attributes for a whole image |
+| `crates/ml-mode-char/` | The mode that draws a box around each character of a license plate |
+| `crates/ml-mode-box/` | The mode that draws boxes around objects and gives each a class |
 | `xtask/` | The checks behind `cargo xtask` |
 | `.github/workflows/ci.yml` | Runs the same checks on pull requests and `main` |
 | `REVIEW_RULE.md` | What a review checks in this repo |
 
 Add a row when you add a crate.
+
+## Adding a mode
+
+1. Add a `crates/ml-mode-<id>/` crate that implements `Mode` and `ModeView`. The app state stores the id, so it can never change.
+2. In `xtask/src/layers.rs`, add a row for the crate and allow `ml-app` to depend on it. In `xtask/src/modes.rs`, add the id to `MODE_IDS`.
+3. Add the mode to the list in `crates/ml-app/src/lib.rs`. The app suggests the first mode in the list that fits the folder.
 
 ## Checks
 

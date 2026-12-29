@@ -4394,6 +4394,36 @@ name = "ml-label"
 version = "0.1.0"
 
 [[package]]
+name = "ml-mode-attr"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "ml-label",
+ "ml-session",
+ "ml-ui",
+]
+
+[[package]]
+name = "ml-mode-box"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "ml-label",
+ "ml-session",
+ "ml-ui",
+]
+
+[[package]]
+name = "ml-mode-char"
+version = "0.1.0"
+dependencies = [
+ "gpui-kit",
+ "ml-label",
+ "ml-session",
+ "ml-ui",
+]
+
+[[package]]
 name = "ml-session"
 version = "0.1.0"
 dependencies = [
