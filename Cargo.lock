@@ -4399,6 +4399,7 @@ dependencies = [
 name = "ml-box-ui"
 version = "0.1.0"
 dependencies = [
+ "gpui-kit",
  "ml-label",
  "ml-ui",
 ]

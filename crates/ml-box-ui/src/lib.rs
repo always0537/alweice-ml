@@ -2,4 +2,7 @@
 //! labels are boxes uses it, so it does not know which mode it works for.
 
 pub mod colors;
+pub mod edit;
+pub mod gesture;
 pub mod shape;
+pub mod tag;

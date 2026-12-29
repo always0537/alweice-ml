@@ -6,5 +6,6 @@ license.workspace = true
 publish = false
 
 [dependencies]
+gpui-kit.workspace = true
 ml-label = { path = "../ml-label" }
 ml-ui = { path = "../ml-ui" }
