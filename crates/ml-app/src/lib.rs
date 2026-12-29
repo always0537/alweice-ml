@@ -1,4 +1,7 @@
-//! Puts the modes into the main window.
+//! Puts the modes into the main window, and knows where the app keeps its state.
+
+#[cfg(test)]
+mod tests;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -14,6 +17,11 @@ use ml_ui::{MainView, ModeView};
 /// every folder goes last.
 pub fn modes() -> Vec<Arc<dyn ModeView>> {
     vec![Arc::new(AttrMode), Arc::new(CharMode), Arc::new(BoxMode)]
+}
+
+/// `app_data` is the value of the environment variable `APPDATA`.
+pub fn state_file(app_data: impl Into<PathBuf>) -> PathBuf {
+    app_data.into().join("Alweice-ML").join("state.json")
 }
 
 pub fn main_view(state_file: PathBuf, window: &mut Window, cx: &mut App) -> Entity<MainView> {

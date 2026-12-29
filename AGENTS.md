@@ -14,6 +14,7 @@ Alweice-ML is a Windows desktop app for labeling images, written in Rust with GP
 | `crates/ml-mode-attr/` | The mode that picks attributes for a whole image |
 | `crates/ml-mode-char/` | The mode that draws a box around each character of a license plate |
 | `crates/ml-mode-box/` | The mode that draws boxes around objects and gives each a class |
+| `crates/ml-app/` | The program: lists the modes, decides where the state file is and opens the window |
 | `xtask/` | The checks behind `cargo xtask` |
 | `.github/workflows/ci.yml` | Runs the same checks on pull requests and `main` |
 | `REVIEW_RULE.md` | What a review checks in this repo |

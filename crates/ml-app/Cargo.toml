@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[[bin]]
+name = "alweice-ml"
+path = "src/main.rs"
+
 [dependencies]
 gpui-kit.workspace = true
 ml-mode-attr = { path = "../ml-mode-attr" }
