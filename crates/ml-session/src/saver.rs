@@ -1,10 +1,11 @@
+use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ml_files::{ClassSettings, folder_key, read_class_settings, read_text};
 
-use crate::writer::{Shared, Write};
+use crate::writer::{Shared, Write, check_folder};
 
 /// Saves files in the background, on the writing thread of the session it comes
 /// from, and keeps what could not be written. Every way to write the path of a
@@ -32,7 +33,8 @@ impl Saver {
 
     /// What was saved last, even when it is not on the disk yet or could not be
     /// written. Otherwise it reads the file, so do not call it on the thread
-    /// that draws the screen.
+    /// that draws the screen. `Ok(None)` means that the folder is there but the
+    /// file is not.
     pub fn read(&self, file: &Path) -> io::Result<Option<String>> {
         let key = folder_key(file);
         // A statement of its own, so that the lock is gone before the file is
@@ -40,7 +42,10 @@ impl Saver {
         let unwritten = self.shared.lock().unwritten_text(&key).cloned();
         match unwritten {
             Some(text) => Ok(text),
-            None => read_text(file),
+            None => match read_text(file)? {
+                None => check_folder(file).map(|()| None),
+                text => Ok(text),
+            },
         }
     }
 
@@ -60,7 +65,15 @@ impl Saver {
         let unwritten = self.shared.lock().unwritten_class_settings(&key).cloned();
         match unwritten {
             Some(settings) => Ok(settings),
-            None => read_class_settings(root),
+            None => {
+                let settings = read_class_settings(root)?;
+                // A missing file gives empty settings, and so does a missing
+                // folder. See `check_folder`.
+                if settings == ClassSettings::default() {
+                    fs::metadata(root)?;
+                }
+                Ok(settings)
+            }
         }
     }
 

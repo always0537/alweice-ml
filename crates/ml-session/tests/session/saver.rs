@@ -2,7 +2,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
-use ml_files::{ClassSettings, read_class_settings, read_last_index};
+use ml_files::{ClassSettings, read_class_settings, read_last_index, write_class_settings};
 
 use crate::common::{Place, keep_others_from_reading, keep_others_from_writing, open};
 use crate::common::{set_read_only, text};
@@ -368,5 +368,50 @@ fn class_settings_are_saved_like_labels() {
     saver.retry();
     session.finish();
     assert_eq!(read_class_settings(&root).unwrap(), class_settings("bus"));
+    assert!(saver.failures().is_empty());
+}
+
+#[test]
+fn nothing_can_be_read_while_the_folder_is_gone() {
+    let place = Place::new();
+    let session = place.session();
+    let saver = session.saver();
+    let root = place.image_folder("a");
+    let file = root.join("0.txt");
+    fs::write(&file, "old").unwrap();
+    write_class_settings(&root, &class_settings("car")).unwrap();
+
+    let away = root.with_file_name("away");
+    fs::rename(&root, &away).unwrap();
+    assert!(saver.read(&file).is_err());
+    assert!(saver.read_class_settings(&root).is_err());
+
+    fs::rename(&away, &root).unwrap();
+    assert_eq!(saver.read(&file).unwrap(), text("old"));
+    assert_eq!(
+        saver.read_class_settings(&root).unwrap(),
+        class_settings("car")
+    );
+}
+
+#[test]
+fn deleting_fails_while_the_folder_is_gone() {
+    let place = Place::new();
+    let mut session = place.session();
+    let saver = session.saver();
+    let root = place.image_folder("a");
+    let file = root.join("0.txt");
+    fs::write(&file, "old").unwrap();
+
+    let away = root.with_file_name("away");
+    fs::rename(&root, &away).unwrap();
+    saver.save(&file, None);
+    session.finish();
+    assert_eq!(saver.failures(), [file.as_path()]);
+
+    fs::rename(&away, &root).unwrap();
+    saver.retry();
+    session.finish();
+    assert!(!file.exists());
     assert!(saver.failures().is_empty());
 }

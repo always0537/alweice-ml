@@ -161,7 +161,7 @@ fn write_state(file: &Path, change: AppState) -> io::Result<()> {
     save_state(file, &state)
 }
 
-/// A file that is not there counts as deleted.
+/// A file that is not there counts as deleted, unless its folder is gone too.
 fn delete(file: &Path) -> io::Result<()> {
     let result = fs::metadata(file).and_then(|metadata| {
         // `remove_file` deletes read-only files too, but writing one fails, and
@@ -173,8 +173,18 @@ fn delete(file: &Path) -> io::Result<()> {
         }
     });
     match result {
-        Err(error) if error.kind() == io::ErrorKind::NotFound => Ok(()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => check_folder(file),
         result => result,
+    }
+}
+
+/// Fails when the folder of a missing file is missing too. Windows also says "not
+/// found" when a drive or share dropped out. Taking its files for missing ones
+/// would lose what is in them once it is back.
+pub fn check_folder(file: &Path) -> io::Result<()> {
+    match file.parent() {
+        Some(folder) => fs::metadata(folder).map(drop),
+        None => Ok(()),
     }
 }
 

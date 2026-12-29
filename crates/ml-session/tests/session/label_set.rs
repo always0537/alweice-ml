@@ -395,3 +395,21 @@ fn images_with_the_same_label_file_keep_their_own_label() {
     assert_eq!(set.get(1), Label::Ready(&lines("second")));
     assert_eq!(fs::read_to_string(root.join("a.txt")).unwrap(), "second");
 }
+
+#[test]
+fn a_label_read_while_the_folder_is_gone_cannot_be_edited() {
+    let place = Place::new();
+    let root = place.image_folder("a");
+    fs::write(label_file(&root, 0), "old").unwrap();
+    let mut session = place.session();
+    let mut set = new_set(&root, 1, session.saver(), false);
+
+    let away = root.with_file_name("away");
+    fs::rename(&root, &away).unwrap();
+    read_all(&mut set, 1);
+    fs::rename(&away, &root).unwrap();
+    assert_eq!(set.get(0), Label::Unreadable(ReadProblem::Other));
+    assert!(!set.edit(0, lines("new")));
+    session.finish();
+    assert_eq!(on_disk(&root, 0).as_deref(), Some("old"));
+}
