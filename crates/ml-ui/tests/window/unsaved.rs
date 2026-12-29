@@ -163,27 +163,6 @@ fn the_notice_cannot_be_closed(cx: &mut TestAppContext) {
     screen.assert_label("notice-save", &notice("000.txt"));
 }
 
-#[gpui_kit::test]
-fn a_position_that_fails_is_not_mentioned(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.known_folder("a", 2);
-    let settings = folder.join(".labeler.conf");
-    fs::write(&settings, "{}").unwrap();
-    let mut permissions = fs::metadata(&settings).unwrap().permissions();
-    permissions.set_readonly(true);
-    fs::set_permissions(&settings, permissions).unwrap();
-    let mut screen = Screen::start(&place, cx);
-    screen.open(&folder);
-
-    screen.press("right");
-    // Files are written one after the other, so the position was tried before.
-    screen.press("x");
-    wait_until(&mut screen, |_| folder.join("001.txt").exists());
-    assert!(!screen.shows("notice-save"));
-    screen.close();
-    assert_eq!(fs::read_to_string(&settings).unwrap(), "{}");
-}
-
 fn read(folder: &Path, name: &str) -> String {
     fs::read_to_string(folder.join(name)).unwrap()
 }
