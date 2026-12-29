@@ -6,6 +6,7 @@ license.workspace = true
 publish = false
 
 [dependencies]
+base64.workspace = true
 ed25519-dalek = { workspace = true, features = ["pem"] }
 getrandom.workspace = true
 image.workspace = true

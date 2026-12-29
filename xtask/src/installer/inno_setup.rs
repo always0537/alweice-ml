@@ -9,7 +9,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use sha2::{Digest, Sha256};
+use crate::hex_sha256;
 
 /// The official files, packed into a zip by someone else. The hash makes sure
 /// that nobody can change them later.
@@ -69,10 +69,7 @@ fn checked_archive(
 fn check_hash(file: &Path, sha256: &str) -> Result<(), String> {
     let data =
         fs::read(file).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
-    let found: String = Sha256::digest(&data)
-        .iter()
-        .map(|byte| format!("{byte:02x}"))
-        .collect();
+    let found = hex_sha256(&data);
     if found == sha256 {
         return Ok(());
     }

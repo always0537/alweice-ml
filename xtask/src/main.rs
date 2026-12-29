@@ -10,6 +10,8 @@ use std::ffi::OsString;
 use std::path::PathBuf;
 use std::process::{Command, ExitCode};
 
+use sha2::{Digest, Sha256};
+
 const USAGE: &str = "\
 Usage: cargo xtask <command>
 
@@ -25,7 +27,12 @@ Commands:
                 Check that the commit can be released as this version tag
   release key <file>
                 Create a key to sign releases with. The private key goes into
-                the file; the public key is printed";
+                the file; the public key is printed
+  release sums <folder> <version> <hash>
+                Write the files that describe the installer in the folder, if
+                it has the SHA-256 of the one that was tested
+  release sign <folder> <version>
+                Sign SHA256SUMS with the private key in UPDATE_SIGNING_KEY";
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -39,6 +46,8 @@ fn main() -> ExitCode {
         ["installer", exe, version, "--fail", kind] => installer::run(exe, version, Some(kind)),
         ["release", "check", tag] => release::check(tag),
         ["release", "key", file] => release::key(file),
+        ["release", "sums", folder, version, hash] => release::sums(folder, version, hash),
+        ["release", "sign", folder, version] => release::sign(folder, version),
         _ => Err(USAGE.to_string()),
     };
     match result {
@@ -66,4 +75,11 @@ fn workspace_root() -> Result<PathBuf, String> {
     let mut root = PathBuf::from(manifest_dir);
     root.pop();
     Ok(root)
+}
+
+fn hex_sha256(data: &[u8]) -> String {
+    Sha256::digest(data)
+        .iter()
+        .map(|byte| format!("{byte:02x}"))
+        .collect()
 }
