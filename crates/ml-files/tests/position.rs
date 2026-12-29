@@ -94,3 +94,18 @@ fn write_last_index_leaves_an_unreadable_file_alone() {
     );
     assert_eq!(fs::read_dir(root).unwrap().count(), 1);
 }
+
+#[test]
+fn a_byte_order_mark_does_not_make_the_file_broken() {
+    let folder = tempdir().unwrap();
+    let root = folder.path();
+    let text = "\u{feff}{\"lastIndex\": 7, \"classShortcuts\": {\"a\": \"car\"}}";
+    fs::write(conf(root), text).unwrap();
+    assert_eq!(read_last_index(root), 7);
+
+    write_last_index(root, 12).unwrap();
+    assert_eq!(
+        read_json(&conf(root)),
+        json!({"lastIndex": 12, "classShortcuts": {"a": "car"}})
+    );
+}
