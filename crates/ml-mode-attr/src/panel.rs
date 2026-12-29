@@ -81,7 +81,8 @@ impl Panel {
             Stage::Reading => Some(message("attributes-message", texts::READING.into())),
             Stage::Failed(reason) => Some(message("attributes-message", reason.into())),
             Stage::Ready(sheet) => match sheet.labels.read(cx).set().get(state.index) {
-                Label::Ready(_) => None,
+                // There is nothing to see of an image that was deleted.
+                Label::Ready(_) | Label::Removed => None,
                 Label::Foreign(attributes) => {
                     Some(self.foreign(attributes, state.index).into_any_element())
                 }
@@ -92,7 +93,7 @@ impl Panel {
                     };
                     Some(LockedPanel::new(reason.into()).into_any_element())
                 }
-                _ => Some(message("attributes-message", texts::READING.into())),
+                Label::Unread => Some(message("attributes-message", texts::READING.into())),
             },
         };
         let read_only = self
