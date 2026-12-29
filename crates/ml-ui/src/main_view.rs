@@ -1,5 +1,6 @@
 mod mode_picker;
 mod moving;
+mod moving_files;
 mod notice;
 mod opening;
 mod toolbar;
@@ -28,6 +29,7 @@ use crate::thumbnails::{Picked, Thumbnails};
 
 pub use notice::show as show_notice;
 
+use moving_files::Moving;
 use opening::Scanning;
 use toolbar::tool;
 use working::Working;
@@ -60,6 +62,12 @@ pub struct MainView {
     /// Whether the dialog about files that could not be saved is open.
     asking_to_close: bool,
     scanning: Option<Scanning>,
+    moving: Option<Moving>,
+    /// Images of the open folder whose label went to `.deleted` without them and
+    /// could not be moved back. Reading it again would find none, and the next edit
+    /// would make a second one. So nobody can edit these until the folder is opened
+    /// again.
+    lost_labels: Vec<usize>,
     _subscriptions: [Subscription; 4],
 }
 
@@ -120,6 +128,8 @@ impl MainView {
             system_dialog_open: false,
             asking_to_close: false,
             scanning: None,
+            moving: None,
+            lost_labels: Vec::new(),
             _subscriptions: [focus_lost, picked, keys, quit],
         };
         this.watch_failed_saves(window, cx);
@@ -129,15 +139,15 @@ impl MainView {
         this
     }
 
-    /// Whether a folder is on its way. Nothing else may happen meanwhile: the
-    /// position of the new folder is read before it opens, so moving in the
-    /// same folder now would be undone.
+    /// Whether a folder is on its way or files are being moved. Nothing else may
+    /// happen meanwhile: the position of the new folder is read before it opens, so
+    /// moving in the same folder now would be undone.
     fn is_busy(&self) -> bool {
-        self.system_dialog_open || self.scanning.is_some()
+        self.system_dialog_open || self.scanning.is_some() || self.moving.is_some()
     }
 
-    /// A listener for a button or a key that does nothing while a folder is on
-    /// its way. The scan screen stops the mouse, but not a focused button.
+    /// A listener for a button or a key that does nothing while the window is busy.
+    /// What covers it then stops the mouse, but not a focused button.
     fn on_free<E: 'static>(
         cx: &Context<Self>,
         act: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
@@ -331,6 +341,7 @@ impl Render for MainView {
                 this.change_brightness(-1, cx)
             }))
             .on_action(Self::on_free::<ToggleInfo>(cx, Self::toggle_info))
+            .on_key_down(cx.listener(Self::delete_by_key))
             .relative()
             .size_full()
             .flex()
@@ -340,5 +351,6 @@ impl Render for MainView {
             .child(self.toolbar(cx))
             .child(div().flex_1().min_h_0().child(self.panels(cx)))
             .children(self.scan_screen(cx))
+            .children(self.move_screen())
     }
 }

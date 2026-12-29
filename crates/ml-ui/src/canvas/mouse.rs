@@ -48,8 +48,9 @@ impl Canvas {
         Some((self.tool.clone()?, self.place()?))
     }
 
-    /// For another image or tool. The tool hears of it once this update is over.
-    pub(super) fn drop_buttons(&mut self, cx: &mut Context<Self>) {
+    /// For another image or tool, or when the main window lets nobody edit. The tool
+    /// hears of it once this update is over.
+    pub(crate) fn drop_buttons(&mut self, cx: &mut Context<Self>) {
         self.press = None;
         self.drag = None;
         if let Some((tool, _)) = self.tool() {

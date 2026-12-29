@@ -3,7 +3,7 @@
 use std::rc::Rc;
 use std::time::Duration;
 
-use gpui_kit::{AnyView, App, Context, Subscription, Window};
+use gpui_kit::{AnyView, App, Context, KeyContext, Subscription, Window};
 use ml_session::is_deleted_folder;
 
 use super::{KEY_CONTEXT, MainView};
@@ -12,7 +12,7 @@ use crate::mode_view::{Desk, Work};
 /// The views are kept, because the work must not be asked while this window is
 /// being updated, and drawing it is an update.
 pub struct Working {
-    work: Rc<dyn Work>,
+    pub work: Rc<dyn Work>,
     pub right_panel: AnyView,
     pub toolbar: Option<AnyView>,
 }
@@ -33,7 +33,7 @@ impl MainView {
             root: folder.root.clone(),
             images: folder.images.clone(),
             removed: (0..folder.images.len())
-                .filter(|index| self.session.is_removed(*index))
+                .filter(|index| self.session.is_removed(*index) || self.lost_labels.contains(index))
                 .collect(),
             read_only: is_deleted_folder(&folder.root),
             saver: self.session.saver(),
@@ -97,13 +97,17 @@ impl MainView {
         })
     }
 
-    fn list_only(
+    pub(super) fn list_only(
         &mut self,
         opened: u64,
         matches: Option<Vec<usize>>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
+        if let Some(moving) = &mut self.moving {
+            moving.list_later(opened, matches);
+            return;
+        }
         self.change_session(|session| session.list_only(opened, matches), window, cx);
     }
 
@@ -117,20 +121,21 @@ impl MainView {
         }
     }
 
-    /// Lets the work have each key before the key bindings. Only when the focus is
-    /// in no context further in than this window: a text field, a dialog or a
-    /// menu has its own, so none of them has to be listed here.
+    /// Lets the work have each key before the key bindings.
     pub(super) fn offer_keys(window: &Window, cx: &mut Context<Self>) -> Subscription {
         let this = cx.weak_entity();
         let own_window = window.window_handle();
         // This hears the keys of all windows.
         cx.intercept_keystrokes(move |event, window, cx| {
-            let is_here = window.window_handle() == own_window
-                && event
-                    .context_stack
-                    .last()
-                    .is_some_and(|context| context.contains(KEY_CONTEXT));
-            if !is_here {
+            if window.window_handle() != own_window {
+                return;
+            }
+            let is_moving = this.read_with(cx, |this, _| this.moving.is_some());
+            if is_moving.unwrap_or(false) {
+                cx.stop_propagation();
+                return;
+            }
+            if !has_focus(&event.context_stack) {
                 return;
             }
             let work = this.read_with(cx, |this, _| {
@@ -144,4 +149,12 @@ impl MainView {
             }
         })
     }
+}
+
+/// Whether the focus is in no context further in than the main window: a text field,
+/// a dialog or a menu has its own, so none of them has to be listed here.
+pub fn has_focus(contexts: &[KeyContext]) -> bool {
+    contexts
+        .last()
+        .is_some_and(|context| context.contains(KEY_CONTEXT))
 }

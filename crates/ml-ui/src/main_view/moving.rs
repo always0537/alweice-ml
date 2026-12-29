@@ -9,6 +9,7 @@ use gpui_kit::component::WindowExt;
 use gpui_kit::component::input::{Input, InputState};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Focusable, TestSupportExt, Window, div};
+use ml_files::ImageFile;
 use ml_session::Session;
 
 use super::MainView;
@@ -45,6 +46,11 @@ impl MainView {
         if self.current() != before {
             self.show_in_work(window, cx);
         }
+    }
+
+    pub(super) fn current_file(&self) -> Option<&ImageFile> {
+        let folder = self.session.folder()?;
+        folder.images.get(folder.index?)
     }
 
     /// Which time the folder was opened, and the index of the current image.

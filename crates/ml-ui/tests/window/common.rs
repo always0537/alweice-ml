@@ -1,5 +1,6 @@
-use std::fs;
+use std::fs::{self, File, OpenOptions};
 use std::io::Cursor;
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -7,8 +8,8 @@ use gpui_kit::base::Root;
 use gpui_kit::prelude::*;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    AnyWindowHandle, App, Bounds, ElementId, Pixels, TestAppContext, VisualTestContext, Window, px,
-    size,
+    AnyWindowHandle, App, Bounds, ElementId, InputEvent, KeyDownEvent, Keystroke, Pixels,
+    TestAppContext, VisualTestContext, Window, px, size,
 };
 use image::{ImageFormat, Rgb, RgbImage};
 use ml_files::{AppState, folder_key, load_state, save_state};
@@ -17,7 +18,22 @@ use ml_ui::MainView;
 use tempfile::TempDir;
 
 pub use crate::fake_mode::{ALWAYS, MODE_FILE, NEEDS_FILE};
-use crate::fake_mode::{Log, modes};
+use crate::fake_mode::{Lines, Log, modes};
+
+/// Other programs can only read the file as long as the result exists.
+pub fn hold(file: &Path) -> File {
+    const FILE_SHARE_READ: u32 = 1;
+    OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(file)
+        .unwrap()
+}
+
+/// The text of a file. `None` when there is none.
+pub fn text(file: impl AsRef<Path>) -> Option<String> {
+    fs::read_to_string(file).ok()
+}
 
 /// A temporary folder with room for a state file and folders of images.
 pub struct Place {
@@ -64,11 +80,25 @@ impl Place {
         root
     }
 
+    /// Like `known_folder`, and each image has a label that tells its index.
+    pub fn labeled_folder(&self, name: &str, count: usize) -> PathBuf {
+        let root = self.known_folder(name, count);
+        for index in 0..count {
+            fs::write(root.join(format!("{index:03}.txt")), own_label(index)).unwrap();
+        }
+        root
+    }
+
     pub fn remember_mode(&self, root: &Path, mode: ModeId) {
         let mut state = self.state();
         state.modes.insert(folder_key(root), mode.to_string());
         save_state(&self.state_file(), &state).unwrap();
     }
+}
+
+/// What `Place::labeled_folder` writes for an image.
+pub fn own_label(index: usize) -> String {
+    format!("always {index}")
 }
 
 pub struct Screen<'a> {
@@ -148,9 +178,31 @@ impl<'a> Screen<'a> {
 
     /// What a filter in the current mode does.
     pub fn list_only(&mut self, matches: Option<&[usize]>) {
+        self.list_only_without_waiting(matches);
+        self.cx.run_until_parked();
+    }
+
+    pub fn list_only_without_waiting(&mut self, matches: Option<&[usize]>) {
         let matches = matches.map(<[usize]>::to_vec);
         let seat = self.log.seat();
         seat.update(self.cx, |seat, cx| seat.list_only(matches, cx));
+    }
+
+    /// The label of each image, as far as they were read.
+    pub fn labels(&mut self) -> Vec<Option<Lines>> {
+        let log = self.log.clone();
+        self.cx.read(|cx| log.labels(cx))
+    }
+
+    /// Like a key that is held down: the system repeats it.
+    pub fn repeat(&mut self, key: &'static str) {
+        let event = KeyDownEvent {
+            keystroke: Keystroke::parse(key).unwrap(),
+            is_held: true,
+            prefer_character_input: false,
+        }
+        .to_platform_input();
+        self.frame(|window, cx| window.dispatch_event(event, cx));
         self.cx.run_until_parked();
     }
 

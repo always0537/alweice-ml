@@ -9,8 +9,42 @@ use std::collections::{HashMap, HashSet};
 const MAX_READING: usize = 3;
 const MAX_BYTES: u64 = 1024 * 1024 * 1024;
 
-/// Which time a folder was opened, and the index of the image in it.
-pub type Key = (u64, usize);
+/// One reading of an image.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub struct Key {
+    /// Which time a folder was opened.
+    pub opened: u64,
+    /// The index of the image in that folder.
+    pub index: usize,
+    /// How often the image had been forgotten when the reading started.
+    forgotten: u64,
+}
+
+/// Counts how often each image was forgotten. A read that has started cannot be
+/// stopped, so this tells whether its result still counts. Never starts over: the
+/// user can come back to a folder that was open all the time, and a read from
+/// before can still be on its way.
+#[derive(Default)]
+pub struct Forgotten(HashMap<(u64, usize), u64>);
+
+impl Forgotten {
+    pub fn add(&mut self, opened: u64, index: usize) {
+        *self.0.entry((opened, index)).or_default() += 1;
+    }
+
+    /// For a reading that starts now.
+    pub fn key(&self, opened: u64, index: usize) -> Key {
+        Key {
+            opened,
+            index,
+            forgotten: self.0.get(&(opened, index)).copied().unwrap_or(0),
+        }
+    }
+
+    pub fn is_outdated(&self, key: Key) -> bool {
+        self.key(key.opened, key.index) != key
+    }
+}
 
 pub struct Item<T> {
     pub value: T,
@@ -26,6 +60,7 @@ pub struct Preload<T> {
     /// Includes images that are no longer wanted: a read that has started
     /// cannot be stopped.
     reading: HashSet<Key>,
+    forgotten: Forgotten,
     /// The images took too much memory. Only the current one is kept until
     /// another one becomes current; otherwise the same images would be read
     /// and dropped over and over.
@@ -39,6 +74,7 @@ impl<T> Preload<T> {
             wanted: Vec::new(),
             finished: HashMap::new(),
             reading: HashSet::new(),
+            forgotten: Forgotten::default(),
             full: false,
         }
     }
@@ -55,6 +91,17 @@ impl<T> Preload<T> {
         })
     }
 
+    /// Reads the image again when it is wanted: its file is another one now, or was
+    /// away. Also drops the result of a read that is on its way. Returns what is no
+    /// longer needed.
+    pub fn forget(&mut self, opened: u64, index: usize) -> Option<T> {
+        self.forgotten.add(opened, index);
+        if opened != self.opened {
+            return None;
+        }
+        Some(self.finished.remove(&index)??.value)
+    }
+
     /// The images to start reading now. Each one must be passed to `finish`.
     pub fn start(&mut self) -> Vec<Key> {
         let candidates = if self.full { 1 } else { self.wanted.len() };
@@ -64,7 +111,7 @@ impl<T> Preload<T> {
             .iter()
             .take(candidates)
             .filter(|index| !self.finished.contains_key(index))
-            .map(|index| (self.opened, *index))
+            .map(|index| self.forgotten.key(self.opened, *index))
             .filter(|key| !self.reading.contains(key))
             .take(free)
             .collect();
@@ -76,9 +123,10 @@ impl<T> Preload<T> {
     /// needed, which may include `item` itself.
     pub fn finish(&mut self, key: Key, item: Option<Item<T>>) -> Vec<T> {
         self.reading.remove(&key);
-        let (opened, index) = key;
+        let index = key.index;
         let current = self.wanted.first().copied();
-        let needed = opened == self.opened
+        let needed = key.opened == self.opened
+            && !self.forgotten.is_outdated(key)
             && self.wanted.contains(&index)
             && (!self.full || current == Some(index));
         if !needed {

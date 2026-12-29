@@ -22,7 +22,7 @@ impl Loaded {
     }
 }
 
-pub fn drop_pictures(pictures: Vec<Loaded>, cx: &mut App) {
+pub fn drop_pictures(pictures: impl IntoIterator<Item = Loaded>, cx: &mut App) {
     for picture in pictures {
         cx.drop_image(picture.image, None);
     }

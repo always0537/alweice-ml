@@ -2,6 +2,7 @@
 //! folder for the images and the state file.
 
 mod common;
+mod deleting;
 mod fake_mode;
 mod listing;
 mod modes;

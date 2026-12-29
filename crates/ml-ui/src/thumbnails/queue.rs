@@ -6,7 +6,7 @@ mod tests;
 
 use std::collections::HashMap;
 
-use crate::preload::Key;
+use crate::preload::{Forgotten, Key};
 
 const MAX_READING: usize = 3;
 const MAX_KEPT: usize = 500;
@@ -19,6 +19,7 @@ pub struct Queue<T> {
     /// When each was last visible. Includes images of earlier folders: a read
     /// that has started cannot be stopped.
     reading: HashMap<Key, u64>,
+    forgotten: Forgotten,
     /// `None` for an image that cannot be read, so that it is not read again.
     finished: HashMap<usize, Option<Kept<T>>>,
     /// Counts the calls of `show`.
@@ -37,6 +38,7 @@ impl<T> Queue<T> {
             visible: Vec::new(),
             waiting: Vec::new(),
             reading: HashMap::new(),
+            forgotten: Forgotten::default(),
             finished: HashMap::new(),
             now: 0,
         }
@@ -60,11 +62,12 @@ impl<T> Queue<T> {
         self.waiting.retain(|index| visible.contains(index));
         // Backwards, so that of those asked for together the top one is first.
         for index in visible.iter().rev().copied() {
+            let key = self.forgotten.key(self.opened, index);
             if let Some(kept) = self.finished.get_mut(&index) {
                 if let Some(kept) = kept {
                     kept.last_visible = self.now;
                 }
-            } else if let Some(last_visible) = self.reading.get_mut(&(self.opened, index)) {
+            } else if let Some(last_visible) = self.reading.get_mut(&key) {
                 *last_visible = self.now;
             } else if !self.waiting.contains(&index) {
                 self.waiting.push(index);
@@ -73,12 +76,26 @@ impl<T> Queue<T> {
         self.visible = visible;
     }
 
+    /// Reads the image again, at once when it is visible: its file is another one
+    /// now, or was away. Also drops the result of a read that is on its way. Returns
+    /// what is no longer needed.
+    pub fn forget(&mut self, opened: u64, index: usize) -> Option<T> {
+        self.forgotten.add(opened, index);
+        if opened != self.opened {
+            return None;
+        }
+        if self.visible.contains(&index) && !self.waiting.contains(&index) {
+            self.waiting.push(index);
+        }
+        Some(self.finished.remove(&index)??.value)
+    }
+
     /// The images to start reading now. Each one must be passed to `finish`.
     pub fn start(&mut self) -> Vec<Key> {
         let free = MAX_READING.saturating_sub(self.reading.len());
         let keys: Vec<Key> = std::iter::from_fn(|| self.waiting.pop())
             .take(free)
-            .map(|index| (self.opened, index))
+            .map(|index| self.forgotten.key(self.opened, index))
             .collect();
         self.reading.extend(keys.iter().map(|key| (*key, self.now)));
         keys
@@ -88,8 +105,8 @@ impl<T> Queue<T> {
     /// needed, which may include `value` itself.
     pub fn finish(&mut self, key: Key, value: Option<T>) -> Vec<T> {
         let last_visible = self.reading.remove(&key).unwrap_or(0);
-        let (opened, index) = key;
-        if opened != self.opened {
+        let index = key.index;
+        if key.opened != self.opened || self.forgotten.is_outdated(key) {
             return value.into_iter().collect();
         }
         let kept = value.map(|value| Kept {

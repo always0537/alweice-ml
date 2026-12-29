@@ -41,6 +41,10 @@ pub const CLOSE_UNSAVED_WARNING: &str = "現在關閉會失去這些檔案最後
 pub const RETRY: &str = "重試";
 pub const DISCARD_AND_CLOSE: &str = "放棄並關閉";
 
+pub const DELETE_IMAGE_BUTTON: &str = "刪除目前圖片 (Delete)";
+pub const DELETE_IMAGE: &str = "刪除目前圖片";
+pub const DELETE: &str = "刪除";
+
 pub const START_OVER: &str = "改用這個格式";
 pub const START_OVER_WARNING: &str =
     "標註檔原本的內容會被換掉，而且不能用復原救回。還沒編輯之前，檔案不會變。";
@@ -93,6 +97,21 @@ pub fn labels_look_wrong(mode: &str) -> String {
 
 pub fn more_files(count: usize) -> String {
     format!("還有 {count} 個")
+}
+
+pub fn delete_image(name: &str) -> String {
+    format!("確定要刪除「{name}」嗎？圖片會移到 .deleted 資料夾，可以用「還原上一次刪除」復原。")
+}
+
+pub fn not_deleted_unsaved(label: &Path) -> String {
+    format!("標註存不進去，所以沒有刪除圖片：{}", label.display())
+}
+
+pub fn not_deleted(file: &Path) -> String {
+    format!(
+        "沒有刪除，因為這個檔案搬不動，可能正被其他程式使用：{}",
+        file.display()
+    )
 }
 
 pub fn unreadable(name: &str) -> String {

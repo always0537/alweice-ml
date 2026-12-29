@@ -43,6 +43,7 @@ impl MainView {
                     .on_click(Self::on_free(cx, Self::choose_folder)),
             )
             .children(self.image_tools(cx))
+            .children(self.file_tools(cx))
             .children(
                 self.working
                     .as_ref()
@@ -131,6 +132,21 @@ impl MainView {
                     .icon(IconName::Info)
                     .on_click(Self::on_free(cx, Self::toggle_info)),
             );
+        Some(tools)
+    }
+
+    /// What moves the files of images. Only there while a folder is open that does
+    /// not hold deleted images itself.
+    fn file_tools(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        if self.session.folder().is_none() || self.session.is_trash() {
+            return None;
+        }
+        let tools = div().flex().items_center().gap_1().child(
+            tool("toolbar-delete", texts::DELETE_IMAGE_BUTTON)
+                .icon(IconName::ImageMinus)
+                .disabled(self.current().is_none())
+                .on_click(Self::on_free(cx, Self::ask_to_delete)),
+        );
         Some(tools)
     }
 }

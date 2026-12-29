@@ -197,18 +197,7 @@ fn keys_of_later_features_do_nothing(cx: &mut TestAppContext) {
     };
     let before = look(&mut screen);
 
-    for key in [
-        "delete",
-        "backspace",
-        "u",
-        "e",
-        "g",
-        "h",
-        "f",
-        "ctrl-z",
-        "ctrl-y",
-        "ctrl-t",
-    ] {
+    for key in ["u", "e", "g", "h", "f", "ctrl-z", "ctrl-y", "ctrl-t"] {
         screen.press(key);
         assert_eq!(look(&mut screen), before, "{key}");
         assert_at(&mut screen, 1, 3);

@@ -154,6 +154,7 @@ impl MainView {
         cx: &mut Context<Self>,
     ) {
         self.session.open(prepared, mode);
+        self.lost_labels.clear();
         notice::clear(window, cx);
         self.update_save_notice(window, cx);
         self.start_work(window, cx);

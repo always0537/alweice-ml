@@ -124,8 +124,7 @@ impl Canvas {
 
     fn read_wanted(&mut self, cx: &mut Context<Self>) {
         for key in self.preload.start() {
-            let (opened, index) = key;
-            let path = self.images[index].path.clone();
+            let path = self.images[key.index].path.clone();
             let reading = cx.background_spawn(async move { read(&path) });
             cx.spawn(async move |this, cx| {
                 let item = reading.await;
@@ -133,7 +132,9 @@ impl Canvas {
                     let dropped = this.preload.finish(key, item);
                     drop_pictures(dropped, cx);
                     this.read_wanted(cx);
-                    if (this.opened, this.index) == (opened, Some(index)) {
+                    if (this.opened, this.index) == (key.opened, Some(key.index)) {
+                        // The user chose a brightness before it was forgotten.
+                        this.brighten(cx);
                         cx.notify();
                     }
                 })
@@ -141,6 +142,17 @@ impl Canvas {
             })
             .detach();
         }
+    }
+
+    /// Reads the picture of this image again.
+    pub(crate) fn forget(&mut self, opened: u64, index: usize, cx: &mut Context<Self>) {
+        let dropped = self.preload.forget(opened, index);
+        drop_pictures(dropped, cx);
+        if (self.opened, self.index) == (opened, Some(index)) {
+            self.drop_brightened(cx);
+        }
+        self.read_wanted(cx);
+        cx.notify();
     }
 
     pub fn fit(&mut self, cx: &mut Context<Self>) {
@@ -181,7 +193,7 @@ impl Canvas {
             return;
         };
         let (image, original) = (loaded.image.clone(), loaded.original);
-        let wanted = (self.opened, self.index, self.brightness);
+        let source = image.clone();
         let percent = self.brightness;
         self.brightening = true;
         let brightening = cx.background_spawn(async move { brighten(&image, original, percent) });
@@ -189,7 +201,10 @@ impl Canvas {
             let image = brightening.await;
             this.update(cx, |this, cx| {
                 this.brightening = false;
-                if wanted != (this.opened, this.index, this.brightness) {
+                let is_same_picture = this
+                    .ready()
+                    .is_some_and(|loaded| Arc::ptr_eq(&loaded.image, &source));
+                if !is_same_picture || this.brightness != percent {
                     this.brighten(cx);
                 } else if let Some(image) = image {
                     this.drop_brightened(cx);

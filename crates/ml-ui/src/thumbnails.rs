@@ -113,6 +113,14 @@ impl Thumbnails {
             .collect()
     }
 
+    /// Reads the picture of this image again.
+    pub fn forget(&mut self, opened: u64, index: usize, cx: &mut Context<Self>) {
+        let dropped = self.queue.forget(opened, index);
+        drop_pictures(dropped, cx);
+        self.read_next(cx);
+        cx.notify();
+    }
+
     /// The one that knows the marks.
     pub fn set_work(&mut self, work: Option<Rc<dyn Work>>, cx: &mut Context<Self>) {
         self.work = work;
@@ -140,7 +148,7 @@ impl Thumbnails {
             return;
         };
         for key in self.queue.start() {
-            let path = images[key.1].path.clone();
+            let path = images[key.index].path.clone();
             let reading = cx.background_spawn(async move {
                 Loaded::new(ml_image::thumbnail(&path, MAX_SIZE).ok()?)
             });
