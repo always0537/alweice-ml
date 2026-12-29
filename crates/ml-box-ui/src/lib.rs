@@ -6,6 +6,7 @@ mod colors;
 mod edit;
 mod gesture;
 mod keys;
+mod marks;
 mod paint;
 mod panel;
 mod scene;

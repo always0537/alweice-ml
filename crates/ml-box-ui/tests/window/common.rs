@@ -34,10 +34,14 @@ impl Place {
         }
     }
 
+    pub fn path(&self, name: &str) -> PathBuf {
+        self.folder.path().join(name)
+    }
+
     /// A folder with images of 100 × 80, named `0.bmp`, `1.bmp` and so on, and
     /// the given files.
     pub fn image_folder(&self, name: &str, count: usize, files: &[(&str, &str)]) -> PathBuf {
-        let root = self.folder.path().join(name);
+        let root = self.path(name);
         fs::create_dir(&root).unwrap();
         for index in 0..count {
             RgbImage::from_pixel(IMAGE.0, IMAGE.1, Rgb([200, 100, 50]))
@@ -129,7 +133,7 @@ impl<'a> Screen<'a> {
         cx.executor().allow_parking();
         cx.update(gpui_kit::init);
         cx.update(|cx| cx.set_reduce_motion(true));
-        let state_file = place.folder.path().join("state.json");
+        let state_file = place.path("state.json");
         let saver = Arc::new(Mutex::new(None));
         let mode = Arc::new(TestMode {
             saver: saver.clone(),

@@ -3,4 +3,5 @@
 
 mod common;
 mod editing;
+mod thumbnails;
 mod toolbar;
