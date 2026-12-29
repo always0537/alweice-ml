@@ -12,12 +12,14 @@ use crate::board::{Board, State};
 use crate::keys::action;
 use crate::panel::Panel;
 use crate::tool::BoxTool;
+use crate::toolbar::Toolbar;
 
 /// The labeling of one folder with boxes.
 pub struct BoxWork {
     board: Board,
     read_only: bool,
     panel: AnyView,
+    toolbar: Option<AnyView>,
 }
 
 impl BoxWork {
@@ -33,10 +35,16 @@ impl BoxWork {
             marks_changed(cx);
         })
         .detach();
+        let board = Board::new(&desk.canvas, labels, state);
+        let toolbar = (!desk.read_only).then(|| {
+            let board = board.clone();
+            cx.new(|cx| Toolbar::new(board, cx)).into()
+        });
         Rc::new(Self {
-            board: Board::new(&desk.canvas, labels, state),
+            board,
             read_only: desk.read_only,
             panel: cx.new(|_| Panel).into(),
+            toolbar,
         })
     }
 }
@@ -73,7 +81,7 @@ impl Work for BoxWork {
     }
 
     fn toolbar(&self) -> Option<AnyView> {
-        None
+        self.toolbar.clone()
     }
 
     fn tool(&self) -> Option<Rc<dyn Tool>> {

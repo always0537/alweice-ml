@@ -39,6 +39,14 @@ impl<D: PartialEq> History<D> {
         true
     }
 
+    pub fn can_undo(&self) -> bool {
+        !self.before.is_empty()
+    }
+
+    pub fn can_redo(&self) -> bool {
+        !self.undone.is_empty()
+    }
+
     pub fn undo(&mut self) -> bool {
         let Some(content) = self.before.pop_back() else {
             return false;

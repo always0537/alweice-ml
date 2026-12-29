@@ -13,6 +13,7 @@ mod shape;
 mod tag;
 mod texts;
 mod tool;
+mod toolbar;
 mod work;
 
 pub use work::BoxWork;

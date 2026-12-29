@@ -1,3 +1,5 @@
+use gpui_kit::assets::IconName;
+
 use super::*;
 
 #[test]
@@ -6,4 +8,24 @@ fn the_state_file_is_in_the_app_data_folder() {
         state_file(r"D:\Data\Roaming"),
         PathBuf::from(r"D:\Data\Roaming\Alweice-ML\state.json")
     );
+}
+
+/// An icon that is missing leaves an empty button.
+#[test]
+fn every_icon_of_the_box_tools_is_there() {
+    let all = Icons.list("").unwrap();
+    for icon in [
+        IconName::Undo2,
+        IconName::Redo2,
+        IconName::Eye,
+        IconName::EyeOff,
+        IconName::Crosshair,
+        IconName::Eraser,
+        // One that the main window uses.
+        IconName::FolderOpen,
+    ] {
+        let path = icon.path();
+        assert!(Icons.load(&path).unwrap().is_some(), "{path}");
+        assert!(all.contains(&path), "{path}");
+    }
 }

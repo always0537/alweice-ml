@@ -296,6 +296,10 @@ impl<'a> Screen<'a> {
         self.cx.run_until_parked();
     }
 
+    pub fn shows(&mut self, id: impl Into<ElementId>) -> bool {
+        self.frame(|window, _| window.try_find(id).is_some())
+    }
+
     #[track_caller]
     pub fn assert_label(&mut self, id: impl Into<ElementId>, expected: &str) {
         let label = self.frame(|window, _| Some(window.try_find(id)?.label()?.to_string()));

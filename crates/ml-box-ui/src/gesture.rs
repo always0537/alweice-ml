@@ -178,7 +178,6 @@ impl Gesture {
         self.visibility
     }
 
-    #[cfg(test)]
     pub fn is_erasing(&self) -> bool {
         self.erasing
     }

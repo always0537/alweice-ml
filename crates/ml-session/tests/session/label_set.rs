@@ -413,3 +413,24 @@ fn a_label_read_while_the_folder_is_gone_cannot_be_edited() {
     session.finish();
     assert_eq!(on_disk(&root, 0).as_deref(), Some("old"));
 }
+
+#[test]
+fn tells_whether_there_are_steps_to_undo_and_redo() {
+    let mut opened = opened(&[Some("0"), Some("0")], false);
+    let set = &mut opened.set;
+    let steps = |set: &LabelSet<Lines>| (set.can_undo(0), set.can_redo(0));
+    assert_eq!(steps(set), (false, false));
+    set.edit(0, lines("1"));
+    assert_eq!(steps(set), (true, false));
+    set.edit(0, lines("2"));
+    set.undo(0);
+    assert_eq!(steps(set), (true, true));
+    set.undo(0);
+    assert_eq!(steps(set), (false, true));
+    set.edit(0, lines("3"));
+    assert_eq!(steps(set), (true, false));
+    // The other image, and one that does not exist.
+    for index in [1, 2] {
+        assert!(!set.can_undo(index) && !set.can_redo(index), "{index}");
+    }
+}
