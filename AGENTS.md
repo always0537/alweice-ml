@@ -1,0 +1,41 @@
+# Working in this repo
+
+Alweice-ML is a Windows desktop app for labeling images, written in Rust with GPUI.
+
+## Layout
+
+| Path | What it is |
+| :--- | :--- |
+| `crates/ml-label/` | Reads the text formats of label files; does not touch files itself |
+| `xtask/` | The checks behind `cargo xtask` |
+| `.github/workflows/ci.yml` | Runs the same checks on pull requests and `main` |
+| `REVIEW_RULE.md` | What a review checks in this repo |
+
+Add a row when you add a crate.
+
+## Checks
+
+Install the test runner once; `rust-toolchain.toml` takes care of the rest:
+
+```
+cargo install cargo-nextest --version 0.9.154 --locked
+```
+
+Run every check before you open a pull request. CI runs the same command:
+
+```
+cargo xtask ci
+```
+
+It stops at the first step that fails. To run the tests of one crate, use `cargo nextest run -p <crate>`.
+
+## Rules
+
+1. Crates may only depend on each other as the table in `xtask/src/layers.rs` allows. `cargo xtask check-layers` checks this.
+2. Depend on `gpui-kit` only, never on `gpui` directly. `gpui-kit` pins the `gpui` version it works with.
+3. Put a test at the lowest level that can see the behavior: `tests.rs` next to the module for unit tests, `crates/<crate>/tests/` for tests that need a temporary folder or a UI without a window. Do not write speed tests.
+4. Tests generate the images they need; do not commit image files. Tests never touch the real `%APPDATA%\Alweice-ML`.
+5. This repo is public. Keep out any company's name, logo, data, e-mail addresses or internal paths.
+6. Write docs, comments and commit messages in English, and on-screen text in Traditional Chinese. Commit titles are imperative and at most 72 characters.
+7. Do not set `panic = "abort"` in any profile. Image decoding relies on catching panics.
+8. The mode ids `box`, `char` and `attr` may only appear as strings in `ml-mode-*`, `ml-app` and tests. `cargo xtask check-modes` checks this.
