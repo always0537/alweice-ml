@@ -26,7 +26,7 @@ pub fn list_all(session: &mut Session) {
 }
 
 /// A session with a folder of images open at the image with this index.
-fn open_at(place: &Place, root: &Path, count: usize, index: usize) -> Session {
+pub fn open_at(place: &Place, root: &Path, count: usize, index: usize) -> Session {
     write_last_index(root, index).unwrap();
     let mut session = place.session();
     open(&mut session, root, count);

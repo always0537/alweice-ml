@@ -57,6 +57,8 @@ pub struct Choice {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Folder {
     pub root: PathBuf,
+    /// An index into these always means the same image: removed images stay
+    /// here.
     pub images: Arc<[ImageFile]>,
     /// `None` when there are no images.
     pub mode: Option<ModeId>,
@@ -82,9 +84,13 @@ impl Open {
     fn change(&mut self, change: impl FnOnce(&mut Listing)) -> bool {
         let before = self.folder.index;
         change(&mut self.listing);
+        self.update_folder();
+        self.folder.index != before
+    }
+
+    fn update_folder(&mut self) {
         self.folder.shown = self.listing.shown().clone();
         self.folder.index = self.listing.index();
-        self.folder.index != before
     }
 }
 
@@ -244,6 +250,25 @@ impl Session {
         }
     }
 
+    pub fn is_removed(&self, index: usize) -> bool {
+        self.open
+            .as_ref()
+            .is_some_and(|open| open.listing.is_removed(index))
+    }
+
+    /// Stops listing an image that was deleted. Does not touch its files. When it
+    /// is the current image, the next listed one becomes the current one, or the
+    /// one before when there is none.
+    pub fn remove(&mut self, index: usize) {
+        self.change_removed(|listing| listing.remove(index));
+    }
+
+    /// Lists an image again that `remove` took off, also when it does not match
+    /// the filter, and goes to it. Does not touch its files.
+    pub fn put_back(&mut self, index: usize) {
+        self.change_removed(|listing| listing.put_back(index));
+    }
+
     /// Takes an index into `images`, and stays when that image is not listed. Like
     /// the other functions that move, returns whether the current image is now
     /// another one.
@@ -301,6 +326,17 @@ impl Session {
         moved
     }
 
+    /// Saves the position even when the current image stays: it counts the images
+    /// before that one. `change` returns whether it did anything.
+    fn change_removed(&mut self, change: impl FnOnce(&mut Listing) -> bool) {
+        if let Some(open) = &mut self.open
+            && change(&mut open.listing)
+        {
+            open.update_folder();
+            save_position(&self.writer, open);
+        }
+    }
+
     /// `None` also for a mode that is not registered any more.
     fn last_mode(&self, root: &Path) -> Option<Arc<dyn Mode>> {
         self.mode(self.state.modes.get(&folder_key(root))?)
@@ -316,11 +352,12 @@ impl Session {
     }
 }
 
+/// Does nothing when there is no current image.
 fn save_position(writer: &Writer, open: &Open) {
-    if let Some(index) = open.folder.index
+    if let Some(position) = open.listing.position()
         && !is_deleted_folder(&open.folder.root)
     {
-        writer.save_position(&open.folder.root, index);
+        writer.save_position(&open.folder.root, position);
     }
 }
 

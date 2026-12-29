@@ -1,0 +1,121 @@
+use super::*;
+
+#[derive(Debug, Clone, Copy)]
+enum Step {
+    Remove(usize),
+    PutBack(usize),
+    GoTo(usize),
+    GoToPlace(usize),
+    ListOnly(&'static [usize]),
+    ListAll,
+}
+
+const STEPS: &[Step] = &[
+    Step::Remove(0),
+    Step::Remove(1),
+    Step::Remove(2),
+    Step::PutBack(0),
+    Step::PutBack(1),
+    Step::PutBack(2),
+    Step::GoTo(0),
+    Step::GoTo(2),
+    Step::GoToPlace(2),
+    Step::ListOnly(&[]),
+    Step::ListOnly(&[1]),
+    Step::ListOnly(&[0, 2]),
+    Step::ListAll,
+];
+
+/// A listing and the paths of its images.
+#[derive(Clone)]
+struct Folder {
+    listing: Listing,
+    paths: Vec<&'static str>,
+}
+
+impl Folder {
+    fn new() -> Self {
+        Self {
+            listing: Listing::new(3, 0),
+            paths: vec!["b", "d", "f"],
+        }
+    }
+
+    fn take(&mut self, step: Step) {
+        match step {
+            Step::Remove(index) => drop(self.listing.remove(index)),
+            Step::PutBack(index) => drop(self.listing.put_back(index)),
+            Step::GoTo(index) => self.listing.go_to(index),
+            Step::GoToPlace(place) => self.listing.go_to_place(place),
+            Step::ListOnly(matches) => self.listing.list_only(Some(matches)),
+            Step::ListAll => self.listing.list_only(None),
+        }
+    }
+
+    fn check(&self, steps: &[Step]) {
+        let Self { listing, paths } = self;
+        let shown: Vec<_> = listing.shown().iter().map(|index| paths[*index]).collect();
+        assert!(shown.is_sorted_by(|a, b| a < b), "{steps:?}: {shown:?}");
+        assert!(
+            listing.shown().iter().all(|i| !listing.is_removed(*i)),
+            "{steps:?}: {shown:?}"
+        );
+
+        let Some(index) = listing.index() else {
+            assert!(shown.is_empty(), "{steps:?}: {shown:?}");
+            assert_eq!(listing.place(), None, "{steps:?}");
+            assert_eq!(listing.position(), None, "{steps:?}");
+            return;
+        };
+        let place = listing.place().unwrap();
+        assert_eq!(listing.shown()[place - 1], index, "{steps:?}");
+
+        let mut scanned: Vec<_> = (0..paths.len())
+            .filter(|index| !listing.is_removed(*index))
+            .map(|index| paths[index])
+            .collect();
+        scanned.sort_unstable();
+        let position = listing.position().unwrap();
+        assert_eq!(scanned[position], paths[index], "{steps:?}");
+    }
+}
+
+fn try_all(folder: &Folder, steps: &mut Vec<Step>, more: usize) {
+    if more == 0 {
+        return;
+    }
+    for step in STEPS {
+        let mut folder = folder.clone();
+        steps.push(*step);
+        folder.take(*step);
+        folder.check(steps);
+        try_all(&folder, steps, more - 1);
+        steps.pop();
+    }
+}
+
+#[test]
+fn every_order_of_four_steps_is_consistent() {
+    let folder = Folder::new();
+    folder.check(&[]);
+    try_all(&folder, &mut Vec::new(), 4);
+}
+
+#[test]
+fn a_remembered_image_that_is_removed_hands_over_to_its_neighbor() {
+    let remembered = |removed: &[usize]| {
+        let mut listing = Listing::new(4, 2);
+        listing.list_only(Some(&[]));
+        for index in removed {
+            listing.remove(*index);
+        }
+        assert_eq!(listing.index(), None);
+        listing.list_only(None);
+        listing.index()
+    };
+    assert_eq!(remembered(&[0]), Some(2), "another image");
+    assert_eq!(remembered(&[2]), Some(3));
+    assert_eq!(remembered(&[3, 2]), Some(1), "the last image");
+    assert_eq!(remembered(&[2, 3]), Some(1), "one after the other");
+    assert_eq!(remembered(&[2, 3, 1, 0]), None);
+}
