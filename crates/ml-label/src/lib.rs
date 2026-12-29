@@ -33,6 +33,20 @@ pub fn parse_class_names(text: &str) -> Vec<String> {
         .collect()
 }
 
+/// Labels refer to classes by their position, so the new class goes last and the
+/// text before it stays as it is. The caller checks that the name is one trimmed,
+/// non-empty line that is not in the list yet.
+pub fn append_class_name(text: &str, name: &str) -> String {
+    let line_break = if without_bom(text).is_empty() || text.ends_with('\n') {
+        ""
+    } else if text.contains("\r\n") {
+        "\r\n"
+    } else {
+        "\n"
+    };
+    format!("{text}{line_break}{name}")
+}
+
 pub fn has_single_character_class(names: &[String]) -> bool {
     names
         .iter()
