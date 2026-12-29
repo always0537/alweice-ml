@@ -3,9 +3,81 @@
 #[cfg(test)]
 mod tests;
 
+use std::path::Path;
+
 use ml_files::ImageFile;
 
 pub const LOADING: &str = "正在載入圖片…";
+
+pub const SHOW_LEFT_PANEL: &str = "顯示縮圖面板";
+pub const HIDE_LEFT_PANEL: &str = "隱藏縮圖面板";
+pub const SHOW_RIGHT_PANEL: &str = "顯示標註面板";
+pub const HIDE_RIGHT_PANEL: &str = "隱藏標註面板";
+pub const OPEN_FOLDER: &str = "開啟資料夾 (Ctrl+O)";
+pub const FIRST: &str = "第一張 (Home)";
+pub const PREVIOUS: &str = "上一張 (←)";
+pub const NEXT: &str = "下一張 (→)";
+pub const LAST: &str = "最後一張 (End)";
+pub const GO_TO_BUTTON: &str = "跳轉 (Ctrl+F)";
+pub const INFO: &str = "圖片資訊 (I)";
+pub const SWITCH_MODE: &str = "切換工作模式";
+pub const FIT: &str = "符合視窗大小";
+
+pub const IMAGE_LIST: &str = "圖片列表";
+pub const NO_FOLDER_IN_LIST: &str = "尚未開啟資料夾";
+pub const NO_FOLDER: &str = "請先開啟圖片資料夾";
+pub const NO_IMAGES: &str = "資料夾內沒有圖片";
+
+pub const SCANNING: &str = "正在掃描資料夾...";
+pub const CANCEL: &str = "取消";
+pub const CONFIRM: &str = "確定";
+pub const CHOOSE_MODE: &str = "選擇工作模式";
+pub const GO_TO: &str = "跳轉";
+
+pub fn image_count(count: usize) -> String {
+    format!("{count} 張")
+}
+
+pub fn position(index: Option<usize>, total: usize) -> String {
+    let number = index.map_or(0, |index| index + 1);
+    format!("{number} / {total}")
+}
+
+pub fn image_numbers(total: usize) -> String {
+    format!("1 – {total}")
+}
+
+pub fn out_of(total: usize) -> String {
+    format!("/ {total}")
+}
+
+pub fn images_found(count: usize) -> String {
+    format!("已找到 {count} 張圖片")
+}
+
+pub fn folder_not_found(folder: &Path) -> String {
+    format!("找不到資料夾：{}", folder.display())
+}
+
+pub fn folder_unreadable(folder: &Path) -> String {
+    format!("無法讀取資料夾：{}", folder.display())
+}
+
+pub fn suggested(reason: &str) -> String {
+    format!("建議：{reason}")
+}
+
+pub fn not_usable(missing: &str) -> String {
+    format!("不能使用：{missing}")
+}
+
+pub fn lost_mode(reason: &str) -> String {
+    format!("上次的工作模式不能用了：{reason}")
+}
+
+pub fn labels_look_wrong(mode: &str) -> String {
+    format!("標註檔的格式跟「{mode}」不同，可能選錯工作模式")
+}
 
 pub fn unreadable(name: &str) -> String {
     format!("{name}\n無法顯示這張圖片")
@@ -15,6 +87,15 @@ pub fn info(file: &ImageFile, (width, height): (u32, u32), brightness: u16) -> S
     let name = &file.name;
     let size = file_size(file.bytes);
     format!("{name}\n{width} × {height} px\n{size}\n亮度 {brightness}%")
+}
+
+/// `size` is `None` while it is not known.
+pub fn image_details(file: &ImageFile, size: Option<(u32, u32)>) -> String {
+    let name = &file.name;
+    let size = size.map_or(String::new(), |(width, height)| {
+        format!("{width} × {height}\n")
+    });
+    format!("{name}\n{size}{}", file_size(file.bytes))
 }
 
 pub fn file_size(bytes: u64) -> String {

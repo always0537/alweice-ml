@@ -1,0 +1,10 @@
+//! Drives the main window without showing it. Each test has its own temporary
+//! folder for the images and the state file.
+
+mod common;
+mod modes;
+mod moving;
+mod opening;
+mod panels;
+mod reopening;
+mod thumbnails;

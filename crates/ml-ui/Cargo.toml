@@ -6,10 +6,12 @@ license.workspace = true
 publish = false
 
 [dependencies]
+async-channel.workspace = true
 gpui-kit.workspace = true
 image.workspace = true
 ml-files = { path = "../ml-files" }
 ml-image = { path = "../ml-image" }
+ml-session = { path = "../ml-session" }
 
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }

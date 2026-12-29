@@ -1,0 +1,132 @@
+use gpui_kit::assets::IconName;
+use gpui_kit::component::button::{Button, ButtonVariants};
+use gpui_kit::component::{ActiveTheme, Disableable, Sizable};
+use gpui_kit::prelude::*;
+use gpui_kit::{Context, SharedString, TestSupportExt, div};
+use ml_session::Session;
+
+use super::MainView;
+use crate::texts;
+
+impl MainView {
+    pub(super) fn toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let (left_icon, left_text) = if self.left_open {
+            (IconName::PanelLeftClose, texts::HIDE_LEFT_PANEL)
+        } else {
+            (IconName::PanelLeftOpen, texts::SHOW_LEFT_PANEL)
+        };
+        let (right_icon, right_text) = if self.right_open {
+            (IconName::PanelRightClose, texts::HIDE_RIGHT_PANEL)
+        } else {
+            (IconName::PanelRightOpen, texts::SHOW_RIGHT_PANEL)
+        };
+        div()
+            .flex()
+            .flex_none()
+            .items_center()
+            .gap_1()
+            .px_2()
+            .py_1()
+            .border_b_1()
+            .border_color(cx.theme().border)
+            .child(
+                tool("toolbar-left-panel", left_text)
+                    .icon(left_icon)
+                    .on_click(Self::on_free(cx, |this, _, cx| {
+                        this.left_open = !this.left_open;
+                        cx.notify();
+                    })),
+            )
+            .child(
+                tool("toolbar-open", texts::OPEN_FOLDER)
+                    .icon(IconName::FolderOpen)
+                    .on_click(Self::on_free(cx, Self::choose_folder)),
+            )
+            .children(self.image_tools(cx))
+            .child(div().flex_1())
+            .children(self.mode().map(|mode| {
+                Button::new("toolbar-mode")
+                    .small()
+                    .ghost()
+                    .label(mode.name().to_string())
+                    .tooltip(texts::SWITCH_MODE)
+                    .on_click(Self::on_free(cx, Self::choose_mode))
+            }))
+            .child(
+                tool("toolbar-right-panel", right_text)
+                    .icon(right_icon)
+                    .on_click(Self::on_free(cx, |this, _, cx| {
+                        this.right_open = !this.right_open;
+                        cx.notify();
+                    })),
+            )
+    }
+
+    /// Only there while a folder is open.
+    fn image_tools(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        let folder = self.session.folder()?;
+        let total = folder.images.len();
+        let position: SharedString = texts::position(folder.index, total).into();
+        let at_start = folder.index.is_none_or(|index| index == 0);
+        let at_end = folder.index.is_none_or(|index| index + 1 == total);
+        let tools = div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(
+                tool("toolbar-first", texts::FIRST)
+                    .label("«")
+                    .disabled(at_start)
+                    .on_click(Self::on_free(cx, |this, _, cx| this.go(Session::first, cx))),
+            )
+            .child(
+                tool("toolbar-previous", texts::PREVIOUS)
+                    .label("‹")
+                    .disabled(at_start)
+                    .on_click(Self::on_free(cx, |this, _, cx| {
+                        this.go(Session::previous, cx)
+                    })),
+            )
+            .child(
+                div()
+                    .id("toolbar-position")
+                    .aria_label(position.clone())
+                    .px_1()
+                    .text_sm()
+                    .child(position)
+                    .test_support(),
+            )
+            .child(
+                tool("toolbar-next", texts::NEXT)
+                    .label("›")
+                    .disabled(at_end)
+                    .on_click(Self::on_free(cx, |this, _, cx| this.go(Session::next, cx))),
+            )
+            .child(
+                tool("toolbar-last", texts::LAST)
+                    .label("»")
+                    .disabled(at_end)
+                    .on_click(Self::on_free(cx, |this, _, cx| this.go(Session::last, cx))),
+            )
+            .child(
+                tool("toolbar-goto", texts::GO_TO_BUTTON)
+                    .label("#")
+                    .disabled(total == 0)
+                    .on_click(Self::on_free(cx, Self::ask_for_image)),
+            )
+            .child(
+                tool("toolbar-info", texts::INFO)
+                    .icon(IconName::Info)
+                    .on_click(Self::on_free(cx, Self::toggle_info)),
+            );
+        Some(tools)
+    }
+}
+
+pub fn tool(id: &'static str, text: &'static str) -> Button {
+    Button::new(id)
+        .small()
+        .ghost()
+        .tooltip(text)
+        .accessibility_label(text)
+}
