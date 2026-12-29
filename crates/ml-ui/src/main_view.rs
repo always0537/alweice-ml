@@ -40,7 +40,6 @@ const RIGHT_WIDTH: Pixels = px(200.0);
 const MIN_PANEL_WIDTH: Pixels = px(150.0);
 const MAX_PANEL_WIDTH: Pixels = px(600.0);
 
-/// Everything in the window.
 pub struct MainView {
     modes: Vec<Arc<dyn ModeView>>,
     session: Session,
@@ -49,8 +48,7 @@ pub struct MainView {
     focus: FocusHandle,
     left_open: bool,
     right_open: bool,
-    /// The system dialog to choose a folder is open.
-    choosing_folder: bool,
+    system_dialog_open: bool,
     scanning: Option<Scanning>,
     _subscriptions: [Subscription; 2],
 }
@@ -98,7 +96,7 @@ impl MainView {
             focus,
             left_open: true,
             right_open: true,
-            choosing_folder: false,
+            system_dialog_open: false,
             scanning: None,
             _subscriptions: [focus_lost, picked],
         };
@@ -112,7 +110,7 @@ impl MainView {
     /// position of the new folder is read before it opens, so moving in the
     /// same folder now would be undone.
     fn is_busy(&self) -> bool {
-        self.choosing_folder || self.scanning.is_some()
+        self.system_dialog_open || self.scanning.is_some()
     }
 
     /// A listener for a button or a key that does nothing while a folder is on
@@ -263,7 +261,7 @@ impl Render for MainView {
             .id("main")
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus)
-            .on_action(cx.listener(|this, _: &CancelScan, _, _| this.cancel_scan()))
+            .on_action(cx.listener(|this, _: &CancelScan, _, cx| this.cancel_scan(cx)))
             .on_action(Self::on_free::<OpenFolder>(cx, Self::choose_folder))
             .on_action(Self::on_free::<First>(cx, |this, _, cx| {
                 this.go(Session::first, cx)

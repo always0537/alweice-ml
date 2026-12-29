@@ -26,7 +26,6 @@ const PICTURE_HEIGHT: Pixels = px(56.0);
 /// Twice the largest size on the screen, for displays with a high resolution.
 const MAX_SIZE: (u32, u32) = (1200, 112);
 
-/// The list of images in the open folder.
 pub struct Thumbnails {
     /// `None` until a folder is opened.
     images: Option<Arc<[ImageFile]>>,

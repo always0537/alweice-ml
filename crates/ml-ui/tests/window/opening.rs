@@ -133,10 +133,13 @@ fn cancelling_a_scan_keeps_the_folder(cx: &mut TestAppContext) {
                 break;
             }
             if by_key {
-                screen.press("escape");
+                screen.press_without_waiting("escape");
             } else {
-                screen.click("scan-cancel");
+                screen.click_without_waiting("scan-cancel");
             }
+            // At once, however long the scan still takes to stop.
+            assert!(!screen.shows("scan"));
+            screen.cx.run_until_parked();
             assert!(!screen.shows("scan"));
             screen.assert_label("canvas-picture", "001.bmp");
             screen.assert_label("toolbar-position", "2 / 3");

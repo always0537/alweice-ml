@@ -9,7 +9,7 @@ use gpui_kit::component::button::Button;
 use gpui_kit::component::notification::NotificationType;
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AsyncWindowContext, Context, PathPromptOptions, SharedString, TestSupportExt, WeakEntity,
+    AsyncWindowContext, Context, PathPromptOptions, SharedString, Task, TestSupportExt, WeakEntity,
     Window, div,
 };
 use ml_files::ScanEnd;
@@ -25,6 +25,8 @@ use crate::texts;
 pub struct Scanning {
     cancel: Arc<AtomicBool>,
     found: usize,
+    /// Dropping it is what discards the result.
+    _opening: Task<()>,
 }
 
 enum Outcome {
@@ -42,7 +44,7 @@ impl MainView {
             multiple: false,
             prompt: None,
         });
-        self.choosing_folder = true;
+        self.system_dialog_open = true;
         cx.spawn_in(window, async move |this, cx| {
             // A dialog that cannot be shown counts as cancelled.
             let chosen = match choice.await {
@@ -50,7 +52,7 @@ impl MainView {
                 _ => None,
             };
             this.update_in(cx, |this, window, cx| {
-                this.choosing_folder = false;
+                this.system_dialog_open = false;
                 if let Some(folder) = chosen {
                     this.open_folder(folder, window, cx);
                 }
@@ -67,29 +69,30 @@ impl MainView {
         cx: &mut Context<Self>,
     ) {
         let cancel = Arc::new(AtomicBool::new(false));
-        self.scanning = Some(Scanning {
-            cancel: cancel.clone(),
-            found: 0,
-        });
-        cx.notify();
-        cx.spawn_in(window, async move |this, cx| {
-            let outcome = look_into(&root, &cancel, &this, cx).await;
+        let stop = cancel.clone();
+        let opening = cx.spawn_in(window, async move |this, cx| {
+            let outcome = look_into(&root, &stop, &this, cx).await;
             this.update_in(cx, |this, window, cx| {
                 this.scanning = None;
                 cx.notify();
-                // A cancel that came too late to stop the work still counts.
-                if !cancel.load(Ordering::Relaxed) {
-                    this.end_opening(&root, outcome, window, cx);
-                }
+                this.end_opening(&root, outcome, window, cx);
             })
             .ok();
-        })
-        .detach();
+        });
+        self.scanning = Some(Scanning {
+            cancel,
+            found: 0,
+            _opening: opening,
+        });
+        cx.notify();
     }
 
-    pub(super) fn cancel_scan(&mut self) {
-        if let Some(scanning) = &self.scanning {
+    /// Does not wait for the scan to stop: a folder on a network that is down
+    /// can take long to answer.
+    pub(super) fn cancel_scan(&mut self, cx: &mut Context<Self>) {
+        if let Some(scanning) = self.scanning.take() {
             scanning.cancel.store(true, Ordering::Relaxed);
+            cx.notify();
         }
     }
 
@@ -182,7 +185,7 @@ impl MainView {
             .child(
                 Button::new("scan-cancel")
                     .label(texts::CANCEL)
-                    .on_click(cx.listener(|this, _, _, _| this.cancel_scan())),
+                    .on_click(cx.listener(|this, _, _, cx| this.cancel_scan(cx))),
             )
             .test_support();
         Some(screen)
