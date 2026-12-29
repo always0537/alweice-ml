@@ -18,6 +18,14 @@ fn state(last_folder: Option<&str>, modes: &[(&str, &str)]) -> Write {
     })
 }
 
+fn text(key: &str, text: Option<&str>) -> Write {
+    Write::Text {
+        key: key.to_string(),
+        file: PathBuf::from(key),
+        text: text.map(str::to_string),
+    }
+}
+
 #[test]
 fn only_the_newest_position_of_a_folder_waits() {
     let mut queue = Queue::default();
@@ -58,10 +66,10 @@ fn a_write_counts_until_it_has_ended() {
 
     // The write being done is not changed any more.
     queue.push(position("a", 2));
-    queue.end_current();
+    queue.end_current(true);
     assert!(queue.has_position("a"));
     assert_eq!(queue.start_next(), Some(position("a", 2)));
-    queue.end_current();
+    queue.end_current(true);
     assert!(!queue.has_position("a"));
     assert!(queue.is_done());
 }
@@ -73,7 +81,127 @@ fn a_closed_queue_still_gives_out_what_waits() {
     queue.push(position("a", 1));
     queue.close();
     assert_eq!(queue.start_next(), Some(position("a", 1)));
-    queue.end_current();
+    queue.end_current(true);
     assert!(!queue.should_wait());
     assert_eq!(queue.start_next(), None);
+}
+
+#[test]
+fn only_the_newest_text_of_a_file_waits() {
+    let mut queue = Queue::default();
+    for write in [
+        text("a", Some("1")),
+        position("a", 1),
+        text("b", Some("1")),
+        state(None, &[("a", "first")]),
+        text("a", Some("2")),
+        text("b", None),
+    ] {
+        queue.push(write);
+    }
+    assert_eq!(
+        queue.waiting,
+        [
+            text("a", Some("2")),
+            position("a", 1),
+            text("b", None),
+            state(None, &[("a", "first")]),
+        ]
+    );
+}
+
+#[test]
+fn text_can_be_read_until_it_is_written() {
+    let mut queue = Queue::default();
+    let newest = |queue: &Queue| queue.unwritten_text("a").cloned();
+    queue.push(text("a", Some("1")));
+    assert_eq!(newest(&queue), Some(Some("1".to_string())));
+    queue.start_next();
+    assert_eq!(newest(&queue), Some(Some("1".to_string())));
+    queue.push(text("a", None));
+    assert_eq!(newest(&queue), Some(None));
+    queue.end_current(true);
+    queue.start_next();
+    queue.end_current(false);
+    assert_eq!(newest(&queue), Some(None));
+    queue.push(text("a", Some("3")));
+    assert_eq!(newest(&queue), Some(Some("3".to_string())));
+    queue.start_next();
+    queue.end_current(true);
+    assert_eq!(newest(&queue), None);
+}
+
+#[test]
+fn a_newer_text_decides_whether_a_file_failed() {
+    let mut queue = Queue::default();
+    let a = [PathBuf::from("a")];
+    queue.push(text("a", Some("1")));
+    queue.start_next();
+    queue.push(text("a", Some("2")));
+    queue.end_current(false);
+    assert!(queue.failures().is_empty());
+
+    queue.start_next();
+    queue.end_current(false);
+    assert_eq!(queue.failures(), a);
+
+    // It stays until the new text is written.
+    queue.push(text("a", Some("3")));
+    assert_eq!(queue.failures(), a);
+    queue.start_next();
+    assert_eq!(queue.failures(), a);
+    queue.end_current(true);
+    assert!(queue.failures().is_empty());
+}
+
+#[test]
+fn positions_and_states_never_fail() {
+    let mut queue = Queue::default();
+    queue.push(position("a", 1));
+    queue.push(state(Some("a"), &[]));
+    while queue.start_next().is_some() {
+        queue.end_current(false);
+    }
+    assert!(queue.failures().is_empty());
+}
+
+#[test]
+fn class_settings_and_position_wait_side_by_side() {
+    let class_settings = |name: &str| Write::ClassSettings {
+        key: "a".to_string(),
+        root: PathBuf::from("a"),
+        settings: ClassSettings {
+            disabled: vec![name.to_string()],
+            ..Default::default()
+        },
+    };
+    let mut queue = Queue::default();
+    for write in [
+        position("a", 1),
+        class_settings("car"),
+        position("a", 2),
+        class_settings("bus"),
+    ] {
+        queue.push(write);
+    }
+    assert_eq!(queue.waiting, [position("a", 2), class_settings("bus")]);
+}
+
+#[test]
+fn retry_uses_the_newest_text() {
+    let mut queue = Queue::default();
+    for write in [text("a", Some("1")), text("b", Some("1"))] {
+        queue.push(write);
+    }
+    while queue.start_next().is_some() {
+        queue.end_current(false);
+    }
+    queue.push(text("b", Some("2")));
+    queue.retry();
+    assert_eq!(queue.waiting, [text("b", Some("2")), text("a", Some("1"))]);
+
+    // One that is being written may be about to fail, so it is tried again.
+    queue.start_next();
+    queue.retry();
+    assert_eq!(queue.waiting, [text("a", Some("1")), text("b", Some("2"))]);
 }

@@ -1,14 +1,23 @@
 mod queue;
 
+use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 
-use ml_files::{AppState, folder_key, load_state, save_state, write_last_index};
+use ml_files::{
+    AppState, folder_key, load_state, save_state, write_atomic, write_class_settings,
+    write_last_index,
+};
 
-use queue::{Queue, Write};
+use queue::Queue;
+pub use queue::Write;
 
-/// Writes the position and the app state on a thread of its own.
+use crate::saver::Saver;
+
+/// Writes label files, class names, class settings, the position and the app
+/// state on one thread of its own, so that no two writes of a file overlap.
 pub struct Writer {
     shared: Arc<Shared>,
     thread: Option<JoinHandle<()>>,
@@ -40,6 +49,10 @@ impl Writer {
         self.shared.push(Write::State(change));
     }
 
+    pub fn saver(&self) -> Saver {
+        Saver::new(self.shared.clone())
+    }
+
     /// Returns a function that waits, on any thread, until no position of this
     /// folder is left to write.
     pub fn position_barrier(&self, root: &Path) -> impl FnOnce() + Send + use<> {
@@ -66,19 +79,30 @@ impl Drop for Writer {
 }
 
 #[derive(Default)]
-struct Shared {
+pub struct Shared {
     queue: Mutex<Queue>,
     changed: Condvar,
+    /// Apart from the queue, because they look at the queue when they are called.
+    listeners: Mutex<Vec<Box<dyn Fn() + Send>>>,
 }
 
 impl Shared {
-    fn lock(&self) -> MutexGuard<'_, Queue> {
+    pub fn lock(&self) -> MutexGuard<'_, Queue> {
         self.queue.lock().unwrap()
     }
 
-    fn push(&self, write: Write) {
+    pub fn push(&self, write: Write) {
         self.lock().push(write);
         self.changed.notify_all();
+    }
+
+    pub fn retry(&self) {
+        self.lock().retry();
+        self.changed.notify_all();
+    }
+
+    pub fn listen(&self, listener: Box<dyn Fn() + Send>) {
+        self.listeners.lock().unwrap().push(listener);
     }
 
     fn wait_while(&self, condition: impl Fn(&Queue) -> bool) {
@@ -90,16 +114,32 @@ impl Shared {
 
     fn write_until_closed(&self, state_file: &Path) {
         while let Some(write) = self.start_next() {
-            // Failures are ignored on purpose, without a message or a log: all
-            // that is lost is the last position or mode, and that is not worth
-            // disturbing the user for.
-            let _ = match write {
+            let result = match write {
+                // The queue does not report failures of these two, on purpose:
+                // all that is lost is the last position or mode, and that is not
+                // worth disturbing the user for.
                 Write::Position { root, index, .. } => write_last_index(&root, index),
                 Write::State(change) => write_state(state_file, change),
+                Write::Text { file, text, .. } => match text {
+                    Some(text) => write_atomic(&file, &text),
+                    None => delete(&file),
+                },
+                Write::ClassSettings { root, settings, .. } => {
+                    write_class_settings(&root, &settings)
+                }
             };
-            self.lock().end_current();
+            // In one lock, so that whoever waits for the end of a write sees
+            // whether it failed.
+            let failures_changed = self.lock().end_current(result.is_ok());
             self.changed.notify_all();
+            if failures_changed {
+                for listener in self.listeners.lock().unwrap().iter() {
+                    listener();
+                }
+            }
         }
+        // A listener may hold a `Saver`, and the two would keep each other alive.
+        self.listeners.lock().unwrap().clear();
     }
 
     /// Waits for something to write. `None` when the writer was closed and
@@ -115,10 +155,37 @@ impl Shared {
 /// Reads the file again, because another running app may have saved the mode of
 /// another folder since. A file that cannot be read is not written, or those
 /// modes would be lost.
-fn write_state(file: &Path, change: AppState) -> std::io::Result<()> {
+fn write_state(file: &Path, change: AppState) -> io::Result<()> {
     let mut state = load_state(file)?;
     apply(&mut state, change);
     save_state(file, &state)
+}
+
+/// A file that is not there counts as deleted, unless its folder is gone too.
+fn delete(file: &Path) -> io::Result<()> {
+    let result = fs::metadata(file).and_then(|metadata| {
+        // `remove_file` deletes read-only files too, but writing one fails, and
+        // someone protected it.
+        if metadata.permissions().readonly() {
+            Err(io::ErrorKind::PermissionDenied.into())
+        } else {
+            fs::remove_file(file)
+        }
+    });
+    match result {
+        Err(error) if error.kind() == io::ErrorKind::NotFound => check_folder(file),
+        result => result,
+    }
+}
+
+/// Fails when the folder of a missing file is missing too. Windows also says "not
+/// found" when a drive or share dropped out. Taking its files for missing ones
+/// would lose what is in them once it is back.
+pub fn check_folder(file: &Path) -> io::Result<()> {
+    match file.parent() {
+        Some(folder) => fs::metadata(folder).map(drop),
+        None => Ok(()),
+    }
 }
 
 pub fn apply(state: &mut AppState, change: AppState) {
