@@ -5,5 +5,6 @@ mod mode;
 mod moving;
 mod open;
 mod position;
+mod removed_labels;
 mod saver;
 mod state;

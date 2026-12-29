@@ -40,6 +40,8 @@ pub enum ReadProblem {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Label<'a, D> {
     Unread,
+    /// The image was deleted. Its label is not read and cannot be edited.
+    Removed,
     /// Stays like this until the folder is opened again.
     Unreadable(ReadProblem),
     /// Not in the format of the mode.
@@ -50,7 +52,14 @@ pub enum Label<'a, D> {
 /// Labels on their way from the job of `LabelSet::read` to `finish_read` of the
 /// same set.
 pub struct ReadLabels<D> {
-    labels: Vec<(usize, State<D>)>,
+    labels: Vec<ReadLabel<D>>,
+}
+
+struct ReadLabel<D> {
+    index: usize,
+    /// The `LabelSet::moves` of the image when the read was asked for.
+    moves: u64,
+    state: State<D>,
 }
 
 /// The labels of all images of a folder in one mode. Make a new one for another
@@ -64,10 +73,16 @@ pub struct LabelSet<D> {
     /// One for each image. Two images with the same label file do not share
     /// their label; the file gets the one edited last.
     states: Vec<State<D>>,
+    /// How often each image was removed or put back. A read that began before
+    /// the last of these may have looked while the file was away, and "no file"
+    /// would pass for an empty label. Being `Unread` does not tell: an image that
+    /// was put back is `Unread` again.
+    moves: Vec<u64>,
 }
 
 enum State<D> {
     Unread,
+    Removed,
     Unreadable(ReadProblem),
     Foreign(D),
     Ready(History<D>),
@@ -77,6 +92,7 @@ impl<D: Clone + PartialEq + Default + Send + 'static> LabelSet<D> {
     pub fn new(images: Arc<[ImageFile]>, saver: Saver, format: Format<D>, read_only: bool) -> Self {
         Self {
             states: images.iter().map(|_| State::Unread).collect(),
+            moves: vec![0; images.len()],
             images,
             saver,
             format,
@@ -84,7 +100,7 @@ impl<D: Clone + PartialEq + Default + Send + 'static> LabelSet<D> {
         }
     }
 
-    /// How many images there are.
+    /// How many images there are, with the removed ones.
     pub fn count(&self) -> usize {
         self.states.len()
     }
@@ -93,34 +109,86 @@ impl<D: Clone + PartialEq + Default + Send + 'static> LabelSet<D> {
     pub fn get(&self, index: usize) -> Label<'_, D> {
         match self.states.get(index) {
             None | Some(State::Unread) => Label::Unread,
+            Some(State::Removed) => Label::Removed,
             Some(State::Unreadable(problem)) => Label::Unreadable(*problem),
             Some(State::Foreign(content)) => Label::Foreign(content),
             Some(State::Ready(history)) => Label::Ready(history.content()),
         }
     }
 
-    /// Nothing changes until the result is given to `finish_read`.
+    /// Forgets the label of an image that is deleted, with its undo steps.
+    ///
+    /// Its edits must be on the disk before, see `Saver::settle`. Call this
+    /// before the files are moved when the label is still `Unread`, and
+    /// `put_back` when moving them fails. Otherwise a read in the background can
+    /// find no file half way, the label counts as empty, and the next edit
+    /// replaces the real one.
+    pub fn remove(&mut self, index: usize) {
+        if let Some(state) = self.states.get_mut(index)
+            && !matches!(state, State::Removed)
+        {
+            *state = State::Removed;
+            self.moves[index] += 1;
+        }
+    }
+
+    /// Makes the label of a removed image `Unread`, so that it is read again.
+    /// Call it after the files are back.
+    pub fn put_back(&mut self, index: usize) {
+        if let Some(state @ State::Removed) = self.states.get_mut(index) {
+            *state = State::Unread;
+            self.moves[index] += 1;
+        }
+    }
+
+    /// `images` has to begin with the images that are here already. Does nothing
+    /// when it is shorter.
+    pub fn add(&mut self, images: Arc<[ImageFile]>) {
+        if images.len() < self.images.len() {
+            return;
+        }
+        self.states.resize_with(images.len(), || State::Unread);
+        self.moves.resize(images.len(), 0);
+        self.images = images;
+    }
+
+    /// Leaves out removed images. Nothing changes until the result is given to
+    /// `finish_read`.
     pub fn read(&self, indices: Vec<usize>) -> Job<ReadLabels<D>> {
+        // Not in the job: by the time it runs, the image may have been moved.
+        let wanted: Vec<_> = indices
+            .into_iter()
+            .filter(|index| !matches!(self.states.get(*index), None | Some(State::Removed)))
+            .map(|index| (index, self.moves[index]))
+            .collect();
         let images = self.images.clone();
         let saver = self.saver.clone();
         let parse = self.format.parse.clone();
         Box::new(move || ReadLabels {
-            labels: indices
+            labels: wanted
                 .into_iter()
-                .filter_map(|index| {
-                    let text = saver.read(&label_path(&images.get(index)?.path));
-                    Some((index, state(text, parse.as_ref())))
+                .map(|(index, moves)| {
+                    let text = saver.read(&label_path(&images[index].path));
+                    ReadLabel {
+                        index,
+                        moves,
+                        state: state(text, parse.as_ref()),
+                    }
                 })
                 .collect(),
         })
     }
 
     /// Leaves labels alone that were read before, because they may have been
-    /// edited since.
+    /// edited since, and those of images that were removed or put back since the
+    /// read was asked for.
     pub fn finish_read(&mut self, read: ReadLabels<D>) {
-        for (index, label) in read.labels {
-            if let Some(state @ State::Unread) = self.states.get_mut(index) {
-                *state = label;
+        for label in read.labels {
+            if self.moves.get(label.index) != Some(&label.moves) {
+                continue;
+            }
+            if let Some(state @ State::Unread) = self.states.get_mut(label.index) {
+                *state = label.state;
             }
         }
     }
@@ -154,13 +222,16 @@ impl<D: Clone + PartialEq + Default + Send + 'static> LabelSet<D> {
 
     /// Makes a `Foreign` label empty, so that it can be edited. The file stays
     /// as it is until the first edit; after that, its text is gone for good.
-    pub fn start_over(&mut self, index: usize) {
+    /// Returns whether the label changed.
+    pub fn start_over(&mut self, index: usize) -> bool {
         if self.read_only {
-            return;
+            return false;
         }
-        if let Some(state @ State::Foreign(_)) = self.states.get_mut(index) {
-            *state = State::Ready(History::new(D::default()));
-        }
+        let Some(state @ State::Foreign(_)) = self.states.get_mut(index) else {
+            return false;
+        };
+        *state = State::Ready(History::new(D::default()));
+        true
     }
 
     fn editable(&self, index: usize) -> Option<&History<D>> {

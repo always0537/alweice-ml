@@ -148,6 +148,8 @@ impl Panel {
         let mut messages = Vec::new();
         match self.board.labels.read(cx).set().get(index) {
             Label::Unread => messages.push(message("labels-message", texts::READING.into())),
+            // There is nothing to see of an image that was deleted.
+            Label::Removed => {}
             Label::Unreadable(problem) => {
                 let reason = match problem {
                     ReadProblem::NotText => texts::NOT_TEXT,
