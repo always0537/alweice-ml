@@ -1,8 +1,12 @@
-//! The text formats of label files. This crate only works on strings; reading
-//! the files is up to the caller.
+//! The text formats of label files, and the math of their boxes. This crate only
+//! works on strings and numbers; reading and writing the files is up to the
+//! caller.
 
+mod boxes;
 #[cfg(test)]
 mod tests;
+
+pub use boxes::{BoxLabels, LabelBox, REDACT};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plate {
