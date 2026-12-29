@@ -58,7 +58,7 @@ fn a_failed_restore_does_not_block_the_others(cx: &mut TestAppContext) {
     screen.click("toolbar-restore");
     screen.assert_label(
         "notice-move",
-        "沒有還原，因為這個檔案搬不動，可能不見了或正被其他程式使用：.deleted\\003.bmp\n可以到垃圾桶處理。",
+        "沒有還原，因為這個檔案搬不動，可能不見了或正被其他程式使用：.deleted\\003.bmp\n可以按「瀏覽 .deleted 資料夾」處理。",
     );
     screen.assert_label("toolbar-position", "2 / 2");
     screen.click("toolbar-restore");
@@ -100,7 +100,7 @@ fn restoring_never_replaces_files(cx: &mut TestAppContext) {
     screen.click("toolbar-restore");
     screen.assert_label(
         "notice-move",
-        "沒有還原，因為原本的位置已經有檔案：000.bmp\n可以到垃圾桶處理。",
+        "沒有還原，因為原本的位置已經有檔案：000.bmp\n可以按「瀏覽 .deleted 資料夾」處理。",
     );
     assert_eq!(
         text(folder.join("000.bmp")).as_deref(),

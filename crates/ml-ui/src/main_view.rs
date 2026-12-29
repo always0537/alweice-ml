@@ -74,10 +74,9 @@ pub struct MainView {
     /// What was deleted since the folder was opened and can be restored, the last one
     /// at the end.
     deleted: Vec<Deleted>,
-    /// Images whose label went to `.deleted` without them and
-    /// could not be moved back. Reading it again would find none, and the next edit
-    /// would make a second one. So nobody can edit these until the folder is opened
-    /// again.
+    /// Images whose label went to `.deleted` without them and could not be moved
+    /// back. Reading it again would find none, and the next edit would make a second
+    /// one. So nobody can edit these until the folder is opened again.
     lost_labels: Vec<(u64, usize)>,
     time: WorkTime,
     window_opened: Instant,

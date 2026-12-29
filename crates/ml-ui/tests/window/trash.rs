@@ -210,7 +210,7 @@ fn an_older_image_with_the_same_name(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = place.labeled_folder("a", 2);
     place.fill_trash(&folder, &["000"]);
-    fs::write(folder.join(".deleted/000.bmp"), bmp(20, 40)).unwrap();
+    fs::write(folder.join(".deleted/000.bmp"), bmp(20, 60)).unwrap();
     let mut screen = Screen::start(&place, cx);
     screen.open(&folder);
     // This one gets another name there.
@@ -223,12 +223,14 @@ fn an_older_image_with_the_same_name(cx: &mut TestAppContext) {
     screen.press("home");
     screen.press("i");
     let info = screen.label("canvas-info").unwrap();
-    assert!(info.starts_with("000.bmp\n20 × 40 px"), "{info}");
+    // 60 rows of 20 pixels of 3 bytes and a header of 54 bytes. The other image has
+    // 2.4 KB.
+    assert!(info.starts_with("000.bmp\n20 × 60 px\n3.6 KB"), "{info}");
     let details = screen.frame(|window, _| {
         let item = window.find(("thumbnail", 0_usize));
         item.description().unwrap().to_string()
     });
-    assert!(details.starts_with("000.bmp\n20 × 40"), "{details}");
+    assert_eq!(details, "000.bmp\n20 × 60\n3.6 KB");
     assert_eq!(screen.labels()[0], lines("always 000"));
 
     // The other one cannot go back now, and that must not lock this one.

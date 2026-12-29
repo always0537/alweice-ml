@@ -230,12 +230,17 @@ impl Session {
             .collect();
         let mut seen = HashSet::new();
         let mut added = Vec::new();
+        let mut images = open.folder.images.to_vec();
         for image in restored {
             let key = folder_key(&image.path);
             match known.get(&key) {
                 _ if seen.contains(&key) => {}
                 None => added.push(image),
-                Some(index) if open.listing.is_removed(*index) => back.returned.push(*index),
+                Some(index) if open.listing.is_removed(*index) => {
+                    back.returned.push(*index);
+                    // It can be another image that had the same name.
+                    images[*index] = image;
+                }
                 Some(_) => {}
             }
             seen.insert(key);
@@ -244,10 +249,8 @@ impl Session {
             return back;
         }
         back.added.end += added.len();
-        if !added.is_empty() {
-            let images = open.folder.images.iter().cloned();
-            open.folder.images = images.chain(added).collect();
-        }
+        images.extend(added);
+        open.folder.images = images.into();
         open.listing.bring_back(&back.returned, &open.folder.images);
         open.update_folder();
         save_position(&self.writer, open);

@@ -298,8 +298,8 @@ fn details_tooltip(
 }
 
 /// Reads the pictures of the items on the screen and tells the work which ones
-/// those are. The function that builds the items cannot do that: the list also calls it for the first item at every
-/// layout, to measure it.
+/// those are. The function that builds the items cannot do that: the list also calls
+/// it for the first item at every layout, to measure it.
 struct VisibleRange(Entity<Thumbnails>);
 
 impl UniformListDecoration for VisibleRange {
