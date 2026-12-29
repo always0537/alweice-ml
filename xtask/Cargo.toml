@@ -6,10 +6,15 @@ license.workspace = true
 publish = false
 
 [dependencies]
+base64.workspace = true
+ed25519-dalek = { workspace = true, features = ["pem"] }
+getrandom.workspace = true
 image.workspace = true
+ml-update = { path = "../crates/ml-update" }
 object.workspace = true
 serde_json.workspace = true
 sha2.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true
+yaml-rust2.workspace = true

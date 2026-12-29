@@ -13,6 +13,11 @@ on:
       - 'crates/ml-update/**'
       - 'xtask/**'
       - '.github/workflows/installer.yml'
+  workflow_call:
+    outputs:
+      sha256:
+        description: The SHA-256 of the installer of the app, from before the test
+        value: ${{ jobs.installer.outputs.sha256 }}
 
 permissions:
   contents: read
@@ -29,8 +34,10 @@ jobs:
   installer:
     runs-on: windows-latest
     timeout-minutes: 90
+    outputs:
+      sha256: ${{ steps.hash.outputs.sha256 }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
       - run: rustup show
@@ -60,10 +67,26 @@ jobs:
           cargo xtask installer $testApp2 0.0.2
           cargo xtask installer $testApp2 0.0.2 --fail hash
           cargo xtask installer $testApp2 0.0.2 --fail late
+      # Before the test, so that a change during the test does not go unnoticed.
+      - name: Record the hash of the installer
+        id: hash
+        run: |
+          $hash = (Get-FileHash "target/installer/alweice-ml-${env:APP_VERSION}-setup.exe" -Algorithm SHA256).Hash
+          "sha256=$hash" >> $env:GITHUB_OUTPUT
       - name: Test the installers
         run: installer/test.ps1 -AppVersion $env:APP_VERSION
+      # Not on pull requests: anyone can open one, and the file would look like
+      # an installer of ours.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: github.ref_type == 'tag'
+        with:
+          name: installer
+          path: target/installer/alweice-ml-${{ env.APP_VERSION }}-setup.exe
+          if-no-files-found: error
+          overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         if: always()
         with:
           name: installer-logs
           path: target/installer-logs
+          overwrite: true

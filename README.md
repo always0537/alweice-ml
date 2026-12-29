@@ -2,7 +2,16 @@
 
 A Windows desktop app for labeling images, written in Rust with GPUI. Work in progress, but every mode can already label images.
 
-## Run it
+## Install
+
+1. Download the file that ends in `-setup.exe` from [Releases](https://github.com/always0537/alweice-ml/releases) and open it.
+2. If Windows says **Windows protected your PC**, select **More info**, then **Run anyway**. It says so because the app has no code signing certificate.
+
+If **Smart App Control** blocks the app, it cannot be installed on that computer: Windows has no way to allow a single app.
+
+The download page also explains this in Chinese.
+
+## Run it from the source code
 
 Install [Rust](https://rustup.rs), then run this in the folder of the repo:
 
