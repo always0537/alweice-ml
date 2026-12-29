@@ -8,12 +8,13 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Bounds, ContentMask, Context, Corners, DispatchPhase, Entity, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, RenderImage, ScrollDelta, ScrollEvent,
-    SharedString, Task, TestSupportExt, Window, canvas, div, point, px, rgba, size, white,
+    SharedString, TestSupportExt, Window, canvas, div, point, px, rgba, size, white,
 };
 use image::{Frame, RgbaImage};
 use ml_files::ImageFile;
 use ml_image::Picture;
 
+use crate::preload::{Item, Preload};
 use crate::texts;
 use crate::view::{Point, View};
 
@@ -23,7 +24,7 @@ pub struct Canvas {
     images: Arc<[ImageFile]>,
     opened: u64,
     index: Option<usize>,
-    content: Content,
+    preload: Preload<Loaded>,
     /// Where the canvas was in the window at the last layout.
     area: Bounds<Pixels>,
     /// `None` while the picture is fitted.
@@ -51,16 +52,6 @@ struct Drag {
     last: Point,
 }
 
-enum Content {
-    Empty,
-    /// Dropping the task cancels it, so an old result never arrives.
-    Reading {
-        _task: Task<()>,
-    },
-    Ready(Loaded),
-    Unreadable,
-}
-
 struct Loaded {
     image: Arc<RenderImage>,
     /// The size in the file. The image itself may have been scaled down.
@@ -73,7 +64,7 @@ impl Canvas {
             images: Arc::new([]),
             opened: 0,
             index: None,
-            content: Content::Empty,
+            preload: Preload::new(),
             area: Bounds::default(),
             view: None,
             drag: None,
@@ -103,25 +94,34 @@ impl Canvas {
         self.drag = None;
         self.brightness = NORMAL_BRIGHTNESS;
         self.drop_brightened(cx);
-        let previous = match self.file().map(|file| file.path.clone()) {
-            Some(path) => {
-                let reading = cx.background_spawn(async move { read(&path) });
-                let task = cx.spawn(async move |this, cx| {
-                    let loaded = reading.await;
-                    this.update(cx, |this, cx| {
-                        this.content = loaded.map_or(Content::Unreadable, Content::Ready);
-                        cx.notify();
-                    })
-                    .ok();
-                });
-                std::mem::replace(&mut self.content, Content::Reading { _task: task })
-            }
-            None => std::mem::replace(&mut self.content, Content::Empty),
-        };
-        if let Content::Ready(loaded) = previous {
-            cx.drop_image(loaded.image, None);
-        }
+        let wanted = index.map_or(Vec::new(), |index| {
+            ml_image::wanted(index, self.images.len())
+        });
+        let dropped = self.preload.want(opened, wanted);
+        drop_pictures(dropped, cx);
+        self.read_wanted(cx);
         cx.notify();
+    }
+
+    fn read_wanted(&mut self, cx: &mut Context<Self>) {
+        for key in self.preload.start() {
+            let (opened, index) = key;
+            let path = self.images[index].path.clone();
+            let reading = cx.background_spawn(async move { read(&path) });
+            cx.spawn(async move |this, cx| {
+                let item = reading.await;
+                this.update(cx, |this, cx| {
+                    let dropped = this.preload.finish(key, item);
+                    drop_pictures(dropped, cx);
+                    this.read_wanted(cx);
+                    if (this.opened, this.index) == (opened, Some(index)) {
+                        cx.notify();
+                    }
+                })
+                .ok();
+            })
+            .detach();
+        }
     }
 
     pub fn fit(&mut self, cx: &mut Context<Self>) {
@@ -200,18 +200,16 @@ impl Canvas {
     }
 
     fn message(&self) -> Option<SharedString> {
-        match &self.content {
-            Content::Empty | Content::Ready(_) => None,
-            Content::Reading { .. } => Some(texts::LOADING.into()),
-            Content::Unreadable => Some(texts::unreadable(&self.file()?.name).into()),
+        let file = self.file()?;
+        match self.preload.get(self.index?) {
+            None => Some(texts::LOADING.into()),
+            Some(None) => Some(texts::unreadable(&file.name).into()),
+            Some(Some(_)) => None,
         }
     }
 
     fn ready(&self) -> Option<&Loaded> {
-        match &self.content {
-            Content::Ready(loaded) => Some(loaded),
-            _ => None,
-        }
+        self.preload.get(self.index?)?
     }
 
     /// `None` when there is no picture to zoom or pan.
@@ -355,13 +353,21 @@ impl Loaded {
     }
 }
 
-fn read(path: &Path) -> Option<Loaded> {
+fn drop_pictures(pictures: Vec<Loaded>, cx: &mut App) {
+    for picture in pictures {
+        cx.drop_image(picture.image, None);
+    }
+}
+
+fn read(path: &Path) -> Option<Item<Loaded>> {
     let picture = ml_image::load(path).ok()?;
-    Some(Loaded {
+    let bytes = picture.bgra.len() as u64;
+    let value = Loaded {
         // `RenderImage` holds BGRA in a type named after RGBA.
         image: render_image(picture.width, picture.height, picture.bgra)?,
         original: picture.original,
-    })
+    };
+    Some(Item { value, bytes })
 }
 
 fn render_image(width: u32, height: u32, bgra: Vec<u8>) -> Option<Arc<RenderImage>> {

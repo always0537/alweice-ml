@@ -536,3 +536,34 @@ fn sizes_are_the_upright_ones_from_the_file(cx: &mut TestAppContext) {
         screen.assert_picture_at(expected_place);
     }
 }
+
+#[gpui_kit::test]
+fn the_next_images_show_at_once(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 10);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+
+    for index in 1..=4 {
+        // No background work runs in this loop.
+        screen.show(&images, 1, Some(index));
+        assert_eq!(screen.message(), None);
+        assert_eq!(screen.picture(), Some(format!("{index}.bmp")));
+        screen.assert_picture_at(FITTED);
+    }
+}
+
+#[gpui_kit::test]
+fn a_late_image_of_the_previous_folder_is_dropped(cx: &mut TestAppContext) {
+    let (old, new) = (TempDir::new().unwrap(), TempDir::new().unwrap());
+    let old = save_many(&old, 5);
+    let new: Arc<[ImageFile]> = Arc::new([save(&new, "new.bmp", 500, 500)]);
+    let mut screen = Screen::open(cx);
+
+    screen.show(&old, 1, Some(0));
+    screen.show(&new, 2, Some(0));
+    assert_eq!(screen.message().as_deref(), Some(LOADING));
+    screen.cx.run_until_parked();
+    assert_eq!(screen.picture().as_deref(), Some("new.bmp"));
+    screen.assert_picture_at([112.0, 12.0, 576.0, 576.0]);
+}
