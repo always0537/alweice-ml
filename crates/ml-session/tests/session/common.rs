@@ -104,7 +104,11 @@ pub fn images(root: &Path, count: usize) -> Vec<ImageFile> {
 
 /// Opens the folder in the mode that `prepare` came up with.
 pub fn open(session: &mut Session, root: &Path, count: usize) {
-    let prepared = session.prepare(root.to_path_buf(), images(root, count))();
+    open_images(session, root, images(root, count));
+}
+
+pub fn open_images(session: &mut Session, root: &Path, images: Vec<ImageFile>) {
+    let prepared = session.prepare(root.to_path_buf(), images)();
     let mode = match prepared.next {
         Next::Empty => None,
         Next::Ready(mode) => Some(mode),

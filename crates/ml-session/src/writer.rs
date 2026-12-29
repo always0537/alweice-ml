@@ -1,4 +1,6 @@
 mod queue;
+#[cfg(test)]
+mod tests;
 
 use std::fs;
 use std::io;
@@ -7,7 +9,7 @@ use std::sync::{Arc, Condvar, Mutex, MutexGuard};
 use std::thread::{self, JoinHandle};
 
 use ml_files::{
-    AppState, folder_key, load_state, save_state, write_atomic, write_class_settings,
+    AppState, add_elapsed, folder_key, load_state, save_state, write_atomic, write_class_settings,
     write_last_index,
 };
 
@@ -16,8 +18,9 @@ pub use queue::Write;
 
 use crate::saver::Saver;
 
-/// Writes label files, class names, class settings, the position and the app
-/// state on one thread of its own, so that no two writes of a file overlap.
+/// Writes label files, class names, class settings, the position, the time spent
+/// and the app state on one thread of its own, so that no two writes of a file
+/// overlap.
 pub struct Writer {
     shared: Arc<Shared>,
     thread: Option<JoinHandle<()>>,
@@ -101,6 +104,59 @@ impl Shared {
         self.changed.notify_all();
     }
 
+    /// See `Saver::settle`.
+    pub fn settle_text(&self, file_key: &str) -> bool {
+        self.retry_and_wait(
+            |queue| queue.retry_text(file_key),
+            |queue| queue.has_text(file_key),
+        )
+        .unwritten_text(file_key)
+        .is_none()
+    }
+
+    /// See `Saver::settle_all`.
+    pub fn settle_all(&self) {
+        drop(self.retry_and_wait(Queue::retry, |queue| !queue.is_done()));
+    }
+
+    /// Keeps the lock from the retry until it waits. Otherwise a write that ends
+    /// in between would be done again.
+    fn retry_and_wait(
+        &self,
+        retry: impl FnOnce(&mut Queue),
+        is_busy: impl Fn(&Queue) -> bool,
+    ) -> MutexGuard<'_, Queue> {
+        let mut queue = self.lock();
+        retry(&mut queue);
+        self.changed.notify_all();
+        self.changed
+            .wait_while(queue, |queue| is_busy(queue) && !queue.has_ended())
+            .unwrap()
+    }
+
+    /// The time in the file, which `read` gets, and what is not in there yet. The
+    /// file is read without the lock, or a slow disk would hold up everyone who
+    /// saves. So time could move from the queue to the file meanwhile and count
+    /// twice or not at all. When any did, this starts over.
+    pub fn read_elapsed(
+        &self,
+        folder_key: &str,
+        read: impl Fn() -> io::Result<u64>,
+    ) -> io::Result<u64> {
+        loop {
+            let started = self
+                .changed
+                .wait_while(self.lock(), |queue| queue.is_writing_elapsed(folder_key))
+                .unwrap()
+                .elapsed_started();
+            let in_file = read();
+            let queue = self.lock();
+            if queue.elapsed_started() == started {
+                return Ok(in_file?.saturating_add(queue.unwritten_elapsed(folder_key)));
+            }
+        }
+    }
+
     pub fn listen(&self, listener: Box<dyn Fn() + Send>) {
         self.listeners.lock().unwrap().push(listener);
     }
@@ -115,11 +171,14 @@ impl Shared {
     fn write_until_closed(&self, state_file: &Path) {
         while let Some(write) = self.start_next() {
             let result = match write {
-                // The queue does not report failures of these two, on purpose:
-                // all that is lost is the last position or mode, and that is not
-                // worth disturbing the user for.
+                // The queue does not report failures of these three, on purpose:
+                // all that is lost is the last position or mode or some of the
+                // time, and that is not worth disturbing the user for.
                 Write::Position { root, index, .. } => write_last_index(&root, index),
                 Write::State(change) => write_state(state_file, change),
+                Write::Elapsed {
+                    root, milliseconds, ..
+                } => add_elapsed(&root, milliseconds),
                 Write::Text { file, text, .. } => match text {
                     Some(text) => write_atomic(&file, &text),
                     None => delete(&file),
@@ -138,6 +197,8 @@ impl Shared {
                 }
             }
         }
+        self.lock().end();
+        self.changed.notify_all();
         // A listener may hold a `Saver`, and the two would keep each other alive.
         self.listeners.lock().unwrap().clear();
     }

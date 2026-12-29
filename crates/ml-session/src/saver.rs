@@ -3,7 +3,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use ml_files::{ClassSettings, folder_key, read_class_settings, read_text};
+use ml_files::{ClassSettings, folder_key, read_class_settings, read_elapsed, read_text};
 
 use crate::writer::{Shared, Write, check_folder};
 
@@ -77,9 +77,38 @@ impl Saver {
         }
     }
 
+    /// Adds to the time spent on a folder. What cannot be written is added the
+    /// next time, and lost when there is none before the session is dropped. It is
+    /// never in `failures`.
+    pub fn add_elapsed(&self, root: &Path, milliseconds: u64) {
+        if milliseconds == 0 {
+            return;
+        }
+        self.shared.push(Write::Elapsed {
+            key: folder_key(root),
+            root: root.to_path_buf(),
+            milliseconds,
+        });
+    }
+
+    /// The milliseconds spent on a folder, with those that are not on the disk yet
+    /// or could not be written. Do not call it on the thread that draws the
+    /// screen.
+    pub fn read_elapsed(&self, root: &Path) -> io::Result<u64> {
+        self.shared.read_elapsed(&folder_key(root), || {
+            let milliseconds = read_elapsed(root)?;
+            // A missing file gives 0, and so does a missing folder. See
+            // `check_folder`.
+            if milliseconds == 0 {
+                fs::metadata(root)?;
+            }
+            Ok(milliseconds)
+        })
+    }
+
     /// The files that could not be written, in the order they first failed. A
-    /// file stays here until it is written. The position and the app state are
-    /// never here.
+    /// file stays here until it is written. The position, the time spent and the
+    /// app state are never here.
     pub fn failures(&self) -> Vec<PathBuf> {
         self.shared.lock().failures()
     }
@@ -87,6 +116,21 @@ impl Saver {
     /// Tries to write all failed files again, with what was saved last.
     pub fn retry(&self) {
         self.shared.retry();
+    }
+
+    /// Waits until this text file does not wait to be written any more, and tries
+    /// it once more first when it failed before. Returns whether the disk has what
+    /// was saved last, which is also so when nothing was saved. Do not call it on
+    /// the thread that draws the screen. Returns at once when the session was
+    /// dropped.
+    pub fn settle(&self, file: &Path) -> bool {
+        self.shared.settle_text(&folder_key(file))
+    }
+
+    /// Like `settle`, for everything that is saved. What fails again is in
+    /// `failures` then.
+    pub fn settle_all(&self) {
+        self.shared.settle_all();
     }
 
     /// Calls `changed` when a file is added to or removed from the failures. It

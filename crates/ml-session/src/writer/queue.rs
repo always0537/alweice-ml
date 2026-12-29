@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use std::collections::VecDeque;
+use std::collections::{HashMap, VecDeque};
 use std::path::PathBuf;
 
 use ml_files::{AppState, ClassSettings};
@@ -34,6 +34,13 @@ pub enum Write {
         root: PathBuf,
         settings: ClassSettings,
     },
+    /// Time to add to what is in the file.
+    Elapsed {
+        /// The `folder_key` of `root`.
+        key: String,
+        root: PathBuf,
+        milliseconds: u64,
+    },
 }
 
 impl Write {
@@ -41,10 +48,15 @@ impl Write {
         match (self, other) {
             (Self::Position { key: a, .. }, Self::Position { key: b, .. })
             | (Self::Text { key: a, .. }, Self::Text { key: b, .. })
-            | (Self::ClassSettings { key: a, .. }, Self::ClassSettings { key: b, .. }) => a == b,
+            | (Self::ClassSettings { key: a, .. }, Self::ClassSettings { key: b, .. })
+            | (Self::Elapsed { key: a, .. }, Self::Elapsed { key: b, .. }) => a == b,
             (Self::State(_), Self::State(_)) => true,
             _ => false,
         }
+    }
+
+    fn is_text_of(&self, file_key: &str) -> bool {
+        matches!(self, Self::Text { key, .. } if key == file_key)
     }
 
     /// The file to name when it cannot be written. `None` when nobody is told.
@@ -52,14 +64,14 @@ impl Write {
         match self {
             Self::Text { file, .. } => Some(file.clone()),
             Self::ClassSettings { root, .. } => Some(root.join(CLASS_SETTINGS_FILE)),
-            Self::Position { .. } | Self::State(_) => None,
+            Self::Position { .. } | Self::State(_) | Self::Elapsed { .. } => None,
         }
     }
 }
 
 /// The writes that wait, at most one of each kind per file, the one being done
-/// now, and the ones that failed. The position and the class settings are in the
-/// same file but do not replace each other.
+/// now, and the ones that failed. The position, the class settings and the time
+/// are in the same file but do not replace each other.
 #[derive(Default)]
 pub struct Queue {
     waiting: VecDeque<Write>,
@@ -67,12 +79,21 @@ pub struct Queue {
     /// In the order of the first failure. Each holds what was saved last for
     /// its file, even when that still waits.
     failed: Vec<Write>,
+    /// The milliseconds that could not be added to the file of a folder, by its
+    /// `folder_key`. Not in `failed`: nobody is told, and trying again right away
+    /// would keep the writing thread busy for good. The next time for the same
+    /// folder takes them along.
+    failed_elapsed: HashMap<String, u64>,
+    /// How many writes of time were started, for all folders.
+    elapsed_started: u64,
     closed: bool,
+    ended: bool,
 }
 
 impl Queue {
     /// A newer write replaces one that still waits. State changes are put
-    /// together, so that the modes of folders opened in a row all stay.
+    /// together, so that the modes of folders opened in a row all stay, and time
+    /// is added up.
     pub fn push(&mut self, write: Write) {
         if let Some(failed) = self
             .failed
@@ -87,6 +108,12 @@ impl Queue {
             .find(|waiting| waiting.same_target(&write));
         match (waiting, write) {
             (Some(Write::State(state)), Write::State(change)) => apply(state, change),
+            (
+                Some(Write::Elapsed { milliseconds, .. }),
+                Write::Elapsed {
+                    milliseconds: more, ..
+                },
+            ) => *milliseconds = milliseconds.saturating_add(more),
             (Some(waiting), write) => *waiting = write,
             (None, write) => self.waiting.push_back(write),
         }
@@ -94,6 +121,14 @@ impl Queue {
 
     pub fn start_next(&mut self) -> Option<Write> {
         self.current = self.waiting.pop_front();
+        if let Some(Write::Elapsed {
+            key, milliseconds, ..
+        }) = &mut self.current
+        {
+            self.elapsed_started += 1;
+            let failed = self.failed_elapsed.remove(key).unwrap_or(0);
+            *milliseconds = milliseconds.saturating_add(failed);
+        }
         self.current.clone()
     }
 
@@ -102,6 +137,15 @@ impl Queue {
         let Some(write) = self.current.take() else {
             return false;
         };
+        if let Write::Elapsed {
+            key, milliseconds, ..
+        } = write
+        {
+            if !written {
+                self.failed_elapsed.insert(key, milliseconds);
+            }
+            return false;
+        }
         let failed_before = self
             .failed
             .iter()
@@ -129,8 +173,30 @@ impl Queue {
         }
     }
 
+    /// Like `retry`, for the text of one file.
+    pub fn retry_text(&mut self, file_key: &str) {
+        let failed = self
+            .failed
+            .iter()
+            .find(|failed| failed.is_text_of(file_key));
+        if let Some(failed) = failed
+            && !self.is_waiting(failed)
+        {
+            self.waiting.push_back(failed.clone());
+        }
+    }
+
     pub fn close(&mut self) {
         self.closed = true;
+    }
+
+    /// The writing thread is gone: what is pushed from now on stays unwritten.
+    pub fn end(&mut self) {
+        self.ended = true;
+    }
+
+    pub fn has_ended(&self) -> bool {
+        self.ended
     }
 
     /// Whether the writing thread has nothing to do for now.
@@ -150,6 +216,14 @@ impl Queue {
             .any(|write| matches!(write, Write::Position { key, .. } if key == folder_key))
     }
 
+    /// Like `has_position`.
+    pub fn has_text(&self, file_key: &str) -> bool {
+        self.waiting
+            .iter()
+            .chain(&self.current)
+            .any(|write| write.is_text_of(file_key))
+    }
+
     /// What was saved last for a file, or `None` when the disk has it. The inner
     /// `None` is a file to delete.
     pub fn unwritten_text(&self, file_key: &str) -> Option<&Option<String>> {
@@ -165,6 +239,26 @@ impl Queue {
             Write::ClassSettings { key, settings, .. } if key == folder_key => Some(settings),
             _ => None,
         })
+    }
+
+    /// The time that is not being written and not in the file either.
+    pub fn unwritten_elapsed(&self, folder_key: &str) -> u64 {
+        let waiting = self.waiting.iter().find_map(|write| match write {
+            Write::Elapsed {
+                key, milliseconds, ..
+            } if key == folder_key => Some(*milliseconds),
+            _ => None,
+        });
+        let failed = self.failed_elapsed.get(folder_key).copied();
+        waiting.unwrap_or(0).saturating_add(failed.unwrap_or(0))
+    }
+
+    pub fn is_writing_elapsed(&self, folder_key: &str) -> bool {
+        matches!(&self.current, Some(Write::Elapsed { key, .. }) if key == folder_key)
+    }
+
+    pub fn elapsed_started(&self) -> u64 {
+        self.elapsed_started
     }
 
     pub fn failures(&self) -> Vec<PathBuf> {

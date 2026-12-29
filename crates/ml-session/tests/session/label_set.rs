@@ -8,10 +8,10 @@ use ml_session::{Format, Label, LabelSet, Parsed, ReadProblem, Saver, Session};
 use crate::common::{Place, files, images, keep_others_from_reading, set_read_only};
 
 /// One text per line.
-type Lines = Vec<String>;
+pub type Lines = Vec<String>;
 
 /// Content whose first line is `foreign` does not fit.
-fn format() -> Format<Lines> {
+pub fn format() -> Format<Lines> {
     Format {
         parse: Arc::new(|text| {
             let content: Lines = text.lines().map(str::to_string).collect();
@@ -24,38 +24,38 @@ fn format() -> Format<Lines> {
     }
 }
 
-fn lines(text: &str) -> Lines {
+pub fn lines(text: &str) -> Lines {
     text.lines().map(str::to_string).collect()
 }
 
-fn label_file(root: &Path, index: usize) -> PathBuf {
+pub fn label_file(root: &Path, index: usize) -> PathBuf {
     root.join(format!("{index}.txt"))
 }
 
-fn on_disk(root: &Path, index: usize) -> Option<String> {
+pub fn on_disk(root: &Path, index: usize) -> Option<String> {
     fs::read_to_string(label_file(root, index)).ok()
 }
 
-fn new_set(root: &Path, count: usize, saver: Saver, read_only: bool) -> LabelSet<Lines> {
+pub fn new_set(root: &Path, count: usize, saver: Saver, read_only: bool) -> LabelSet<Lines> {
     LabelSet::new(images(root, count).into(), saver, format(), read_only)
 }
 
-fn read_all(set: &mut LabelSet<Lines>, count: usize) {
+pub fn read_all(set: &mut LabelSet<Lines>, count: usize) {
     let read = set.read((0..count).collect())();
     set.finish_read(read);
 }
 
 /// A folder of images whose labels were read, and the session that saves them.
-struct Opened {
-    session: Session,
-    saver: Saver,
-    root: PathBuf,
-    set: LabelSet<Lines>,
+pub struct Opened {
+    pub session: Session,
+    pub saver: Saver,
+    pub root: PathBuf,
+    pub set: LabelSet<Lines>,
     _place: Place,
 }
 
 /// An image for each of `labels`; `None` is an image without a label file.
-fn opened(labels: &[Option<&str>], read_only: bool) -> Opened {
+pub fn opened(labels: &[Option<&str>], read_only: bool) -> Opened {
     let place = Place::new();
     let root = place.image_folder("a");
     for (index, label) in labels.iter().enumerate() {

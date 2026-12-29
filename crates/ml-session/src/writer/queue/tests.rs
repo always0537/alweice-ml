@@ -205,3 +205,102 @@ fn retry_uses_the_newest_text() {
     queue.retry();
     assert_eq!(queue.waiting, [text("a", Some("1")), text("b", Some("2"))]);
 }
+
+#[test]
+fn one_text_can_be_tried_again() {
+    let mut queue = Queue::default();
+    for write in [text("a", Some("1")), text("b", Some("1"))] {
+        queue.push(write);
+    }
+    while queue.start_next().is_some() {
+        queue.end_current(false);
+    }
+    assert!(!queue.has_text("a"));
+    queue.retry_text("a");
+    queue.retry_text("c");
+    assert_eq!(queue.waiting, [text("a", Some("1"))]);
+    assert!(queue.has_text("a"));
+
+    // The newer one is a retry already.
+    queue.push(text("a", Some("2")));
+    queue.retry_text("a");
+    assert_eq!(queue.waiting, [text("a", Some("2"))]);
+    queue.start_next();
+    assert!(queue.has_text("a"));
+}
+
+fn elapsed(key: &str, milliseconds: u64) -> Write {
+    Write::Elapsed {
+        key: key.to_string(),
+        root: PathBuf::from(key),
+        milliseconds,
+    }
+}
+
+#[test]
+fn time_waits_next_to_the_rest_of_the_file_and_adds_up() {
+    let class_settings = Write::ClassSettings {
+        key: "a".to_string(),
+        root: PathBuf::from("a"),
+        settings: ClassSettings::default(),
+    };
+    let mut queue = Queue::default();
+    for write in [
+        elapsed("a", 1),
+        position("a", 1),
+        class_settings.clone(),
+        elapsed("b", 10),
+        elapsed("a", 2),
+    ] {
+        queue.push(write);
+    }
+    assert_eq!(
+        queue.waiting,
+        [
+            elapsed("a", 3),
+            position("a", 1),
+            class_settings,
+            elapsed("b", 10),
+        ]
+    );
+    assert_eq!(queue.unwritten_elapsed("a"), 3);
+
+    // The write being done is not changed any more.
+    assert_eq!(queue.start_next(), Some(elapsed("a", 3)));
+    assert!(queue.is_writing_elapsed("a"));
+    assert!(!queue.is_writing_elapsed("b"));
+    queue.push(elapsed("a", 4));
+    assert_eq!(queue.unwritten_elapsed("a"), 4);
+    queue.end_current(true);
+    assert_eq!(queue.unwritten_elapsed("a"), 4);
+    assert_eq!(queue.waiting.back(), Some(&elapsed("a", 4)));
+
+    queue.push(elapsed("a", u64::MAX));
+    assert_eq!(queue.unwritten_elapsed("a"), u64::MAX);
+}
+
+#[test]
+fn time_that_failed_goes_with_the_next() {
+    let mut queue = Queue::default();
+    queue.push(elapsed("a", 30));
+    queue.start_next();
+    queue.push(elapsed("a", 5));
+    assert!(!queue.end_current(false));
+    assert_eq!(queue.unwritten_elapsed("a"), 35);
+
+    assert_eq!(queue.start_next(), Some(elapsed("a", 35)));
+    queue.end_current(false);
+    assert_eq!(queue.unwritten_elapsed("a"), 35);
+    assert!(queue.failures().is_empty());
+    assert!(queue.is_done(), "it is not tried again by itself");
+    queue.retry();
+    assert!(queue.is_done());
+
+    queue.push(elapsed("b", 1));
+    assert_eq!(queue.start_next(), Some(elapsed("b", 1)), "another folder");
+    queue.end_current(true);
+    queue.push(elapsed("a", 7));
+    assert_eq!(queue.start_next(), Some(elapsed("a", 42)));
+    queue.end_current(true);
+    assert_eq!(queue.unwritten_elapsed("a"), 0);
+}
