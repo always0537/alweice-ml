@@ -1,5 +1,6 @@
 mod ci;
 mod icon;
+mod installer;
 mod layers;
 mod modes;
 
@@ -15,7 +16,9 @@ Commands:
   ci            Run every check, stopping at the first failure
   check-layers  Check which crates depend on which
   check-modes   Check that shared code does not name a mode
-  icon          Draw the icon of the program again";
+  icon          Draw the icon of the program again
+  installer <exe> <version>
+                Build the installer of a program";
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
@@ -25,6 +28,7 @@ fn main() -> ExitCode {
         ["check-layers"] => layers::check(),
         ["check-modes"] => modes::check(),
         ["icon"] => icon::write(),
+        ["installer", exe, version] => installer::run(exe, version),
         _ => Err(USAGE.to_string()),
     };
     match result {
