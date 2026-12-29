@@ -1,4 +1,6 @@
 mod ci;
+mod layers;
+mod modes;
 
 use std::env;
 use std::ffi::OsString;
@@ -9,13 +11,17 @@ const USAGE: &str = "\
 Usage: cargo xtask <command>
 
 Commands:
-  ci    Run every check, stopping at the first failure";
+  ci            Run every check, stopping at the first failure
+  check-layers  Check which crates depend on which
+  check-modes   Check that shared code does not name a mode";
 
 fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match args.as_slice() {
         ["ci"] => ci::run(&ci::steps()),
+        ["check-layers"] => layers::check(),
+        ["check-modes"] => modes::check(),
         _ => Err(USAGE.to_string()),
     };
     match result {

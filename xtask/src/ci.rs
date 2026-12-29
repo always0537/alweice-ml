@@ -1,7 +1,7 @@
 #[cfg(test)]
 mod tests;
 
-use crate::cargo;
+use crate::{cargo, layers, modes};
 
 pub struct Step<'a> {
     name: &'static str,
@@ -30,6 +30,8 @@ pub fn steps() -> Vec<Step<'static>> {
                 "warnings",
             ])
         }),
+        Step::new("check-layers", layers::check),
+        Step::new("check-modes", modes::check),
         Step::new("nextest", || run_cargo(&["nextest", "run", "--workspace"])),
     ]
 }

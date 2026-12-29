@@ -30,10 +30,11 @@ It stops at the first step that fails. To run the tests of one crate, use `cargo
 
 ## Rules
 
-1. Crates may only depend on each other as the table in `xtask` allows.
+1. Crates may only depend on each other as the table in `xtask/src/layers.rs` allows. `cargo xtask check-layers` checks this.
 2. Depend on `gpui-kit` only, never on `gpui` directly. `gpui-kit` pins the `gpui` version it works with.
 3. Put a test at the lowest level that can see the behavior: `tests.rs` next to the module for unit tests, `crates/<crate>/tests/` for tests that need a temporary folder or a UI without a window. Do not write speed tests.
 4. Tests generate the images they need; do not commit image files. Tests never touch the real `%APPDATA%\Alweice-ML`.
 5. This repo is public. Keep out any company's name, logo, data, e-mail addresses or internal paths.
 6. Write docs, comments and commit messages in English, and on-screen text in Traditional Chinese. Commit titles are imperative and at most 72 characters.
 7. Do not set `panic = "abort"` in any profile. Image decoding relies on catching panics.
+8. The mode ids `box`, `char` and `attr` may only appear as strings in `ml-mode-*`, `ml-app` and tests. `cargo xtask check-modes` checks this.
