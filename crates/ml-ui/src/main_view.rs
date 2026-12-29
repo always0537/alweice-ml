@@ -4,6 +4,7 @@ mod moving;
 mod notice;
 mod opening;
 mod toolbar;
+mod unsaved;
 mod working;
 
 use std::path::PathBuf;
@@ -53,8 +54,10 @@ pub struct MainView {
     left_open: bool,
     right_open: bool,
     system_dialog_open: bool,
+    /// Whether the dialog about files that could not be saved is open.
+    asking_to_close: bool,
     scanning: Option<Scanning>,
-    _subscriptions: [Subscription; 3],
+    _subscriptions: [Subscription; 4],
 }
 
 impl MainView {
@@ -92,10 +95,15 @@ impl MainView {
             .collect();
         window.on_window_should_close(cx, {
             let this = cx.weak_entity();
-            move |_, cx| {
-                this.update(cx, |this, _| this.session.finish()).ok();
-                true
+            move |window, cx| {
+                this.update(cx, |this, cx| this.may_close(window, cx))
+                    .unwrap_or(true)
             }
+        });
+        // Logging off does not close the window first, and nobody can be asked then.
+        let quit = cx.on_app_quit(|this, _| {
+            this.session.finish();
+            async {}
         });
         let mut this = Self {
             modes,
@@ -107,9 +115,11 @@ impl MainView {
             left_open: true,
             right_open: true,
             system_dialog_open: false,
+            asking_to_close: false,
             scanning: None,
-            _subscriptions: [focus_lost, picked, keys],
+            _subscriptions: [focus_lost, picked, keys, quit],
         };
+        this.watch_failed_saves(window, cx);
         if let Some(folder) = this.session.folder_to_reopen() {
             this.open_folder(folder, window, cx);
         }

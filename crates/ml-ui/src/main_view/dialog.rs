@@ -9,14 +9,16 @@ use gpui_kit::prelude::*;
 use gpui_kit::{App, ClickEvent, Context, Window};
 
 use super::MainView;
-use crate::texts;
 
 pub type Act = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// The buttons of a dialog, which Esc and Enter also press.
+/// The buttons of a dialog. Enter presses the one that confirms.
 pub struct Buttons {
     pub cancel_id: &'static str,
+    pub cancel_label: &'static str,
     pub cancel: Act,
+    /// What Esc does. Has to close the dialog.
+    pub escape: Act,
     pub confirm_id: &'static str,
     pub confirm_label: &'static str,
     /// Has to close the dialog, or do nothing when it cannot confirm.
@@ -25,7 +27,7 @@ pub struct Buttons {
 
 impl Buttons {
     pub fn add_to(&self, dialog: Dialog, can_confirm: bool) -> Dialog {
-        let (enter, escape) = (self.confirm.clone(), self.cancel.clone());
+        let (enter, escape) = (self.confirm.clone(), self.escape.clone());
         dialog
             .close_button(false)
             .overlay_closable(false)
@@ -33,7 +35,7 @@ impl Buttons {
                 DialogFooter::new()
                     .child(
                         Button::new(self.cancel_id)
-                            .label(texts::CANCEL)
+                            .label(self.cancel_label)
                             .on_click(on_click(&self.cancel)),
                     )
                     .child(
@@ -66,7 +68,10 @@ impl MainView {
     /// keys pressed then would be lost.
     pub(super) fn close_dialog(&self, window: &mut Window, cx: &mut App) {
         window.close_dialog(cx);
-        self.focus.focus(window, cx);
+        // The dialog below has the focus back already.
+        if !window.has_active_dialog(cx) {
+            self.focus.focus(window, cx);
+        }
     }
 
     pub(super) fn dialog_closer(&self, cx: &Context<Self>) -> Act {

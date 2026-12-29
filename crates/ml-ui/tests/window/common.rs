@@ -85,6 +85,8 @@ impl<'a> Screen<'a> {
     }
 
     pub fn start_without_waiting(place: &Place, cx: &'a mut TestAppContext) -> Self {
+        // The thread that writes files wakes the window, at the latest when it ends.
+        cx.executor().allow_parking();
         cx.update(gpui_kit::init);
         cx.update(|cx| cx.set_reduce_motion(true));
         let state_file = place.state_file();
@@ -171,8 +173,16 @@ impl<'a> Screen<'a> {
     }
 
     /// The way the user closes it. Everything is written after that.
-    pub fn close(self) {
-        let mut window = VisualTestContext::from_window(self.window, self.cx);
-        assert!(window.simulate_close(), "the window refused to close");
+    pub fn close(mut self) {
+        assert!(self.try_to_close(), "the window refused to close");
+    }
+
+    /// Returns whether the window closes. It stays there in any case.
+    pub fn try_to_close(&mut self) -> bool {
+        VisualTestContext::from_window(self.window, self.cx).simulate_close()
+    }
+
+    pub fn is_gone(&self) -> bool {
+        self.cx.windows().is_empty()
     }
 }

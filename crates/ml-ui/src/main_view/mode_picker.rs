@@ -79,7 +79,9 @@ impl MainView {
         });
         let buttons = Buttons {
             cancel_id: "mode-cancel",
+            cancel_label: texts::CANCEL,
             cancel: self.dialog_closer(cx),
+            escape: self.dialog_closer(cx),
             confirm_id: "mode-confirm",
             confirm_label: texts::CONFIRM,
             confirm,
