@@ -7,9 +7,10 @@ use std::sync::Arc;
 
 use gpui_kit::base::Root;
 use gpui_kit::prelude::*;
-use gpui_kit::test::TestWindowExt;
+use gpui_kit::test::{TestEventExt, TestWindowExt};
 use gpui_kit::{
-    AnyWindowHandle, App, Bounds, Context, Entity, Pixels, TestAppContext, Window, div, px, size,
+    AnyWindowHandle, App, Bounds, Context, Entity, InputEvent, MouseButton, Pixels, Point,
+    ScrollDelta, ScrollEvent, TestAppContext, Window, div, point, px, size,
 };
 use image::{Rgb, RgbImage};
 use ml_files::ImageFile;
@@ -99,6 +100,23 @@ impl<'a> Screen<'a> {
 
     fn picture_bounds(&mut self) -> Bounds<Pixels> {
         self.frame(|window, _| window.find("canvas-picture").bounds())
+    }
+
+    /// One event of a mouse wheel; up is positive.
+    fn scroll(&mut self, at: Point<Pixels>, lines: f32) {
+        self.scroll_by(at, ScrollDelta::Lines(point(0.0, lines)));
+    }
+
+    fn scroll_by(&mut self, at: Point<Pixels>, delta: ScrollDelta) {
+        self.frame(|window, cx| {
+            let event = ScrollEvent {
+                position: at,
+                delta,
+                modifiers: window.modifiers(),
+                ..Default::default()
+            };
+            window.dispatch_event(event.to_platform_input(), cx);
+        });
     }
 
     /// Left, top, width and height, inside the canvas.
@@ -210,4 +228,135 @@ fn no_index_shows_nothing(cx: &mut TestAppContext) {
         assert_eq!(screen.picture().is_some(), index.is_some());
         assert_eq!(screen.message(), None);
     }
+}
+
+/// A position inside the canvas, in window coordinates.
+fn at(x: f32, y: f32) -> Point<Pixels> {
+    point(px(LEFT + x), px(TOP + y))
+}
+
+/// Zooming around (216, 208), which is 200 and 100 away from the corner of a
+/// fitted picture.
+fn check_wheel(screen: &mut Screen) {
+    let mouse = at(216.0, 208.0);
+    screen.assert_picture_at(FITTED);
+    // How far it scrolls does not matter.
+    screen.scroll(mouse, 3.0);
+    screen.assert_picture_at([-8.0, 96.0, 860.16, 430.08]);
+    screen.scroll(mouse, -1.0);
+    screen.assert_picture_at(FITTED);
+    screen.scroll(mouse, -1.0);
+    screen.assert_picture_at([37.43, 118.71, 685.71, 342.86]);
+}
+
+#[gpui_kit::test]
+fn the_wheel_zooms_around_the_mouse(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+
+    check_wheel(&mut screen);
+
+    screen.canvas(|canvas, cx| canvas.fit(cx));
+    let mouse = at(216.0, 208.0);
+    screen.scroll_by(mouse, ScrollDelta::Lines(point(1.0, 0.0)));
+    screen.assert_picture_at(FITTED);
+    screen.scroll_by(mouse, ScrollDelta::Pixels(point(px(0.0), px(20.0))));
+    screen.assert_picture_at([-8.0, 96.0, 860.16, 430.08]);
+}
+
+#[gpui_kit::test]
+fn the_wheel_works_the_same_at_150_percent(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen
+        .cx
+        .simulate_window_scale_factor_change(screen.window, 1.5);
+    screen.show_and_wait(&images, 1, Some(0));
+
+    assert_eq!(screen.frame(|window, _| window.scale_factor()), 1.5);
+    check_wheel(&mut screen);
+}
+
+#[gpui_kit::test]
+fn the_right_and_middle_buttons_drag_the_picture(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+    let [left, top, width, height] = FITTED;
+
+    for button in [MouseButton::Right, MouseButton::Middle] {
+        screen.canvas(|canvas, cx| canvas.fit(cx));
+        screen.frame(|window, cx| {
+            window.pointer_down(at(300.0, 300.0), button, cx);
+            window.pointer_move(at(340.0, 280.0), Some(button), cx);
+        });
+        screen.assert_picture_at([left + 40.0, top - 20.0, width, height]);
+        // Outside the canvas, but inside the window.
+        screen.frame(|window, cx| window.pointer_move(at(-50.0, -30.0), Some(button), cx));
+        screen.assert_picture_at([left - 350.0, top - 330.0, width, height]);
+        screen.frame(|window, cx| {
+            window.pointer_up(at(-50.0, -30.0), button, cx);
+            window.pointer_move(at(300.0, 300.0), None, cx);
+        });
+        screen.assert_picture_at([left - 350.0, top - 330.0, width, height]);
+    }
+}
+
+#[gpui_kit::test]
+fn a_drag_ends_when_its_button_is_no_longer_held(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+
+    screen.frame(|window, cx| {
+        window.pointer_down(at(300.0, 300.0), MouseButton::Right, cx);
+        window.pointer_move(at(400.0, 300.0), None, cx);
+        window.pointer_move(at(500.0, 300.0), Some(MouseButton::Right), cx);
+    });
+    screen.assert_picture_at(FITTED);
+}
+
+#[gpui_kit::test]
+fn the_left_button_does_not_drag(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+
+    screen.frame(|window, cx| window.drag(at(300.0, 300.0), at(400.0, 350.0), cx));
+    screen.assert_picture_at(FITTED);
+}
+
+#[gpui_kit::test]
+fn a_double_click_and_fit_undo_the_zoom(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+
+    let zoomed_and_moved = [32.0, 86.0, 860.16, 430.08];
+    let zoom_and_move = |screen: &mut Screen| {
+        screen.scroll(at(216.0, 208.0), 1.0);
+        screen.frame(|window, cx| {
+            window.pointer_down(at(300.0, 300.0), MouseButton::Right, cx);
+            window.pointer_move(at(340.0, 290.0), Some(MouseButton::Right), cx);
+            window.pointer_up(at(340.0, 290.0), MouseButton::Right, cx);
+        });
+        screen.assert_picture_at(zoomed_and_moved);
+    };
+
+    zoom_and_move(&mut screen);
+    screen.frame(|window, cx| window.click("canvas", cx));
+    screen.assert_picture_at(zoomed_and_moved);
+    screen.frame(|window, cx| window.double_click("canvas", cx));
+    screen.assert_picture_at(FITTED);
+
+    zoom_and_move(&mut screen);
+    screen.canvas(|canvas, cx| canvas.fit(cx));
+    screen.assert_picture_at(FITTED);
 }
