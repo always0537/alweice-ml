@@ -4,6 +4,7 @@ mod moving;
 mod notice;
 mod opening;
 mod toolbar;
+mod working;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -13,8 +14,8 @@ use gpui_kit::component::resizable::{h_resizable, resizable_panel};
 use gpui_kit::component::{ActiveTheme, Theme, ThemeMode, WindowExt};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, FocusHandle, KeyBinding, Pixels, Subscription,
-    TestSupportExt, Window, actions, div, px,
+    App, Context, Entity, FocusHandle, KeyBinding, Pixels, Subscription, TestSupportExt, Window,
+    actions, div, px,
 };
 use ml_session::{Mode, Session};
 
@@ -25,6 +26,7 @@ use crate::thumbnails::{Picked, Thumbnails};
 
 use opening::Scanning;
 use toolbar::tool;
+use working::Working;
 
 actions!(
     main_view,
@@ -45,12 +47,14 @@ pub struct MainView {
     session: Session,
     canvas: Entity<Canvas>,
     thumbnails: Entity<Thumbnails>,
+    /// `None` without images.
+    working: Option<Working>,
     focus: FocusHandle,
     left_open: bool,
     right_open: bool,
     system_dialog_open: bool,
     scanning: Option<Scanning>,
-    _subscriptions: [Subscription; 2],
+    _subscriptions: [Subscription; 3],
 }
 
 impl MainView {
@@ -72,11 +76,16 @@ impl MainView {
             }
         });
         let thumbnails = cx.new(|_| Thumbnails::new());
-        let picked = cx.subscribe(&thumbnails, |this, _, &Picked(index), cx| {
-            if !this.is_busy() {
-                this.go(|session| session.go_to(index), cx);
-            }
-        });
+        let picked = cx.subscribe_in(
+            &thumbnails,
+            window,
+            |this, _, &Picked(index), window, cx| {
+                if !this.is_busy() {
+                    this.go(|session| session.go_to(index), window, cx);
+                }
+            },
+        );
+        let keys = Self::offer_keys(window, cx);
         let data_modes = modes
             .iter()
             .map(|mode| mode.clone() as Arc<dyn Mode>)
@@ -93,12 +102,13 @@ impl MainView {
             session: Session::new(data_modes, state_file),
             canvas: cx.new(|cx| Canvas::new(window, cx)),
             thumbnails,
+            working: None,
             focus,
             left_open: true,
             right_open: true,
             system_dialog_open: false,
             scanning: None,
-            _subscriptions: [focus_lost, picked],
+            _subscriptions: [focus_lost, picked, keys],
         };
         if let Some(folder) = this.session.folder_to_reopen() {
             this.open_folder(folder, window, cx);
@@ -174,7 +184,8 @@ impl MainView {
             .child(self.canvas.clone())
             .when(has_image, |this| {
                 this.child(
-                    div().absolute().top_2().right_2().child(
+                    // Otherwise a click on the button is also one on the canvas.
+                    div().absolute().top_2().right_2().occlude().child(
                         tool("canvas-fit", texts::FIT)
                             .icon(IconName::Maximize)
                             .on_click(Self::on_free(cx, |this, _, cx| {
@@ -202,11 +213,11 @@ impl MainView {
             })
     }
 
-    fn panels(&self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let mode_panel: Option<AnyElement> = self
-            .mode()
-            .cloned()
-            .map(|mode| mode.right_panel(window, cx));
+    fn panels(&self, cx: &mut Context<Self>) -> impl IntoElement {
+        let mode_panel = self
+            .working
+            .as_ref()
+            .map(|working| working.right_panel.clone());
         let side_panel = |width: Pixels| {
             resizable_panel()
                 .fixed()
@@ -256,24 +267,24 @@ fn bind_keys(cx: &mut App) {
 }
 
 impl Render for MainView {
-    fn render(&mut self, window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
+    fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .id("main")
             .key_context(KEY_CONTEXT)
             .track_focus(&self.focus)
             .on_action(cx.listener(|this, _: &CancelScan, _, cx| this.cancel_scan(cx)))
             .on_action(Self::on_free::<OpenFolder>(cx, Self::choose_folder))
-            .on_action(Self::on_free::<First>(cx, |this, _, cx| {
-                this.go(Session::first, cx)
+            .on_action(Self::on_free::<First>(cx, |this, window, cx| {
+                this.go(Session::first, window, cx)
             }))
-            .on_action(Self::on_free::<Previous>(cx, |this, _, cx| {
-                this.go(Session::previous, cx)
+            .on_action(Self::on_free::<Previous>(cx, |this, window, cx| {
+                this.go(Session::previous, window, cx)
             }))
-            .on_action(Self::on_free::<Next>(cx, |this, _, cx| {
-                this.go(Session::next, cx)
+            .on_action(Self::on_free::<Next>(cx, |this, window, cx| {
+                this.go(Session::next, window, cx)
             }))
-            .on_action(Self::on_free::<Last>(cx, |this, _, cx| {
-                this.go(Session::last, cx)
+            .on_action(Self::on_free::<Last>(cx, |this, window, cx| {
+                this.go(Session::last, window, cx)
             }))
             .on_action(Self::on_free::<GoTo>(cx, Self::ask_for_image))
             .on_action(Self::on_free::<Brighter>(cx, |this, _, cx| {
@@ -290,7 +301,7 @@ impl Render for MainView {
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
             .child(self.toolbar(cx))
-            .child(div().flex_1().min_h_0().child(self.panels(window, cx)))
+            .child(div().flex_1().min_h_0().child(self.panels(cx)))
             .children(self.scan_screen(cx))
     }
 }

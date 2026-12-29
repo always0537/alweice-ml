@@ -1,6 +1,8 @@
+mod marks;
 mod queue;
 
 use std::ops::Range;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::assets::IconName;
@@ -16,6 +18,7 @@ use gpui_kit::{
 use ml_files::ImageFile;
 
 use crate::loaded::{Loaded, drop_pictures};
+use crate::mode_view::Work;
 use crate::texts;
 
 use queue::Queue;
@@ -32,6 +35,9 @@ pub struct Thumbnails {
     opened: u64,
     current: Option<usize>,
     queue: Queue<Loaded>,
+    work: Option<Rc<dyn Work>>,
+    /// What the work was told last.
+    seen: Option<Range<usize>>,
     scroll: UniformListScrollHandle,
 }
 
@@ -47,6 +53,8 @@ impl Thumbnails {
             opened: 0,
             current: None,
             queue: Queue::new(),
+            work: None,
+            seen: None,
             scroll: UniformListScrollHandle::new(),
         }
     }
@@ -74,6 +82,23 @@ impl Thumbnails {
             self.scroll.scroll_to_item(current, ScrollStrategy::Nearest);
         }
         cx.notify();
+    }
+
+    /// The one that knows the marks.
+    pub fn set_work(&mut self, work: Option<Rc<dyn Work>>, cx: &mut Context<Self>) {
+        self.work = work;
+        self.seen = None;
+        cx.notify();
+    }
+
+    /// The work, when it does not know yet that these are visible.
+    fn work_to_tell(&mut self, visible: &Range<usize>) -> Option<Rc<dyn Work>> {
+        if self.seen.as_ref() == Some(visible) {
+            return None;
+        }
+        let work = self.work.clone()?;
+        self.seen = Some(visible.clone());
+        Some(work)
     }
 
     fn read_visible(&mut self, visible: Range<usize>, cx: &mut Context<Self>) {
@@ -142,6 +167,17 @@ impl Thumbnails {
     fn item(&self, index: usize, cx: &mut Context<Self>) -> Option<AnyElement> {
         let name: SharedString = self.file(index)?.name.clone().into();
         let is_current = self.current == Some(index);
+        let mark = self
+            .work
+            .as_ref()
+            .map(|work| work.mark(index, cx))
+            .unwrap_or_default();
+        let boxes = self
+            .queue
+            .get(index)
+            .flatten()
+            .filter(|_| !mark.boxes.is_empty())
+            .map(|loaded| marks::boxes(index, mark.boxes, loaded.original));
         let theme = cx.theme();
         let list = cx.entity();
         let item = div()
@@ -168,13 +204,16 @@ impl Thumbnails {
             .tooltip(move |window, cx| details_tooltip(list.clone(), index, window, cx))
             .child(
                 div()
+                    .relative()
                     .flex()
                     .flex_none()
                     .items_center()
                     .justify_center()
                     .w_full()
                     .h(PICTURE_HEIGHT)
-                    .children(self.picture(index)),
+                    .children(self.picture(index))
+                    .children(boxes)
+                    .children(marks::badge(index, mark.badge, cx)),
             )
             .child(
                 div()
@@ -220,7 +259,8 @@ fn details_tooltip(
     .build(window, cx)
 }
 
-/// Reads the pictures of the items on the screen. The function that builds the
+/// Reads the pictures of the items on the screen and tells the work which ones
+/// those are. The function that builds the
 /// items cannot do that: the list also calls it for the first item at every
 /// layout, to measure it.
 struct VisibleRange(Entity<Thumbnails>);
@@ -236,8 +276,13 @@ impl UniformListDecoration for VisibleRange {
         _: &mut Window,
         cx: &mut App,
     ) -> AnyElement {
-        self.0
-            .update(cx, |list, cx| list.read_visible(visible_range, cx));
+        let work = self.0.update(cx, |list, cx| {
+            list.read_visible(visible_range.clone(), cx);
+            list.work_to_tell(&visible_range)
+        });
+        if let Some(work) = work {
+            work.see(visible_range, cx);
+        }
         div().into_any_element()
     }
 }

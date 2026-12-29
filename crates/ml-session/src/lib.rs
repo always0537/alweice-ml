@@ -10,4 +10,4 @@ mod writer;
 pub use label_set::{Format, Label, LabelSet, Parsed, ReadLabels, ReadProblem};
 pub use mode::{Fit, Mode, ModeId};
 pub use saver::Saver;
-pub use session::{Choice, Folder, Job, Next, Prepared, Session};
+pub use session::{Choice, Folder, Job, Next, Prepared, Session, is_deleted_folder};

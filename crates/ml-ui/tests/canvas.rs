@@ -1,21 +1,25 @@
 //! Drives the canvas in a window that is never shown. Each test writes its own
 //! images into a temporary folder.
 
+use std::cell::{Cell, RefCell};
 use std::fs;
 use std::path::PathBuf;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::base::Root;
 use gpui_kit::prelude::*;
 use gpui_kit::test::{TestEventExt, TestWindowExt};
 use gpui_kit::{
-    AnyWindowHandle, App, Bounds, Context, Entity, InputEvent, Modifiers, MouseButton, Pixels,
-    Point, ScrollDelta, ScrollEvent, TestAppContext, Window, div, point, px, size,
+    AnyWindowHandle, App, Bounds, Context, CursorStyle, Entity, InputEvent, Modifiers, MouseButton,
+    MouseDownEvent, Pixels, Point, ScrollDelta, ScrollEvent, TestAppContext, Window, div, point,
+    px, size,
 };
 use image::codecs::jpeg::JpegEncoder;
 use image::{ImageEncoder, Rgb, RgbImage};
 use ml_files::ImageFile;
-use ml_ui::Canvas;
+use ml_ui::view::{self, View};
+use ml_ui::{Canvas, Place, Tool};
 use tempfile::TempDir;
 
 const LOADING: &str = "正在載入圖片…";
@@ -566,4 +570,393 @@ fn a_late_image_of_the_previous_folder_is_dropped(cx: &mut TestAppContext) {
     screen.cx.run_until_parked();
     assert_eq!(screen.picture().as_deref(), Some("new.bmp"));
     screen.assert_picture_at([112.0, 12.0, 576.0, 576.0]);
+}
+
+/// Writes down what it is asked to do. Each call also reads the canvas and asks
+/// for a new frame, which panics when the canvas is being updated.
+struct Recorder {
+    canvas: Entity<Canvas>,
+    calls: RefCell<Vec<String>>,
+    /// Of each call that gets a place.
+    views: RefCell<Vec<View>>,
+    draws: Cell<usize>,
+    keeps_right_button: Cell<bool>,
+}
+
+impl Recorder {
+    fn record(&self, call: String, cx: &mut App) {
+        // `cancel` comes when the canvas is already at the next picture.
+        let size = self.canvas.read(cx).image_size();
+        assert!(size == Some((1000, 500)) || call == "cancel");
+        cx.notify(self.canvas.entity_id());
+        self.calls.borrow_mut().push(call);
+    }
+
+    fn record_at(&self, name: &str, at: view::Point, place: &Place, cx: &mut App) {
+        assert_eq!(place.image, (1000, 500));
+        assert_eq!(place.area.origin, point(px(LEFT), px(TOP)));
+        self.views.borrow_mut().push(place.view);
+        self.record(format!("{name} {} {}", at.x, at.y), cx);
+    }
+
+    /// What was called since the last time.
+    fn calls(&self) -> Vec<String> {
+        self.calls.take()
+    }
+}
+
+impl Tool for Recorder {
+    fn draw(&self, place: &Place, _: &mut Window, cx: &mut App) {
+        assert_eq!(self.canvas.read(cx).image_size(), Some(place.image));
+        self.draws.update(|draws| draws + 1);
+    }
+
+    fn mouse_down(
+        &self,
+        at: view::Point,
+        _: Modifiers,
+        place: &Place,
+        _: &mut Window,
+        cx: &mut App,
+    ) {
+        self.record_at("mouse_down", at, place, cx);
+    }
+
+    fn mouse_move(
+        &self,
+        at: view::Point,
+        _: Modifiers,
+        place: &Place,
+        _: &mut Window,
+        cx: &mut App,
+    ) {
+        self.record_at("mouse_move", at, place, cx);
+    }
+
+    fn mouse_up(&self, at: view::Point, place: &Place, _: &mut Window, cx: &mut App) {
+        self.record_at("mouse_up", at, place, cx);
+    }
+
+    fn right_down(&self, cx: &mut App) -> bool {
+        self.record("right_down".to_string(), cx);
+        self.keeps_right_button.get()
+    }
+
+    fn right_click(&self, at: view::Point, place: &Place, _: &mut Window, cx: &mut App) {
+        self.record_at("right_click", at, place, cx);
+    }
+
+    fn cancel(&self, cx: &mut App) {
+        self.record("cancel".to_string(), cx);
+    }
+
+    fn mouse_left(&self, cx: &mut App) {
+        self.record("mouse_left".to_string(), cx);
+    }
+
+    fn cursor(&self, _: view::Point, _: Modifiers, place: &Place, cx: &App) -> CursorStyle {
+        assert_eq!(self.canvas.read(cx).image_size(), Some(place.image));
+        CursorStyle::Crosshair
+    }
+}
+
+const LEFT_BUTTON: Option<MouseButton> = Some(MouseButton::Left);
+const RIGHT_BUTTON: Option<MouseButton> = Some(MouseButton::Right);
+
+impl Screen<'_> {
+    fn use_recorder(&mut self) -> Rc<Recorder> {
+        let recorder = Rc::new(Recorder {
+            canvas: self.canvas.clone(),
+            calls: RefCell::default(),
+            views: RefCell::default(),
+            draws: Cell::new(0),
+            keeps_right_button: Cell::new(false),
+        });
+        let tool = recorder.clone();
+        self.canvas(|canvas, cx| canvas.set_tool(Some(tool), cx));
+        recorder
+    }
+
+    fn press(&mut self, at: Point<Pixels>, button: MouseButton) {
+        self.frame(|window, cx| window.pointer_down(at, button, cx));
+    }
+
+    fn move_to(&mut self, at: Point<Pixels>, pressed: Option<MouseButton>) {
+        self.frame(|window, cx| window.pointer_move(at, pressed, cx));
+    }
+
+    fn release(&mut self, at: Point<Pixels>, button: MouseButton) {
+        self.frame(|window, cx| window.pointer_up(at, button, cx));
+    }
+
+    /// The press that makes a double click of the click before it.
+    fn press_again(&mut self, at: Point<Pixels>) {
+        self.frame(|window, cx| {
+            let event = MouseDownEvent {
+                button: MouseButton::Left,
+                position: at,
+                click_count: 2,
+                ..Default::default()
+            };
+            window.dispatch_event(event.to_platform_input(), cx);
+        });
+    }
+}
+
+#[gpui_kit::test]
+fn the_left_button_belongs_to_the_tool(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+    let tool = screen.use_recorder();
+
+    screen.press(at(300.0, 300.0), MouseButton::Left);
+    screen.move_to(at(350.0, 300.0), LEFT_BUTTON);
+    screen.move_to(at(-50.0, -30.0), LEFT_BUTTON);
+    screen.release(at(-50.0, -30.0), MouseButton::Left);
+    screen.move_to(at(-60.0, -30.0), None);
+    screen.move_to(at(-70.0, -30.0), None);
+    let expected = [
+        "mouse_down 300 300",
+        "mouse_move 350 300",
+        "mouse_move -50 -30",
+        "mouse_up -50 -30",
+        "mouse_left",
+    ];
+    assert_eq!(tool.calls(), expected);
+    assert!(tool.draws.get() > 0);
+    screen.assert_picture_at(FITTED);
+}
+
+#[gpui_kit::test]
+fn the_tool_knows_when_the_mouse_leaves(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 2);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+    let tool = screen.use_recorder();
+
+    screen.move_to(at(300.0, 300.0), None);
+    assert_eq!(tool.calls(), ["mouse_move 300 300"]);
+    screen.move_to(at(-50.0, 300.0), None);
+    assert_eq!(tool.calls(), ["mouse_left"]);
+    screen.move_to(at(-60.0, 300.0), None);
+    assert!(tool.calls().is_empty());
+
+    // It leaves while the next picture is not ready.
+    screen.move_to(at(300.0, 300.0), None);
+    let other = TempDir::new().unwrap();
+    let other = save_many(&other, 1);
+    screen.show(&other, 2, Some(0));
+    assert_eq!(tool.calls(), ["mouse_move 300 300", "cancel"]);
+    screen.move_to(at(-50.0, 300.0), None);
+    assert!(tool.calls().is_empty());
+    screen.cx.run_until_parked();
+    screen.frame(|_, _| ());
+    assert_eq!(tool.calls(), ["mouse_left"]);
+}
+
+#[gpui_kit::test]
+fn a_lost_release_cancels(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+    let tool = screen.use_recorder();
+
+    screen.press(at(300.0, 300.0), MouseButton::Left);
+    screen.move_to(at(310.0, 300.0), None);
+    screen.move_to(at(320.0, 300.0), None);
+    screen.release(at(320.0, 300.0), MouseButton::Left);
+    let expected = [
+        "mouse_down 300 300",
+        "cancel",
+        "mouse_move 310 300",
+        "mouse_move 320 300",
+    ];
+    assert_eq!(tool.calls(), expected);
+}
+
+#[gpui_kit::test]
+fn a_right_click_is_not_a_pan(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+    let tool = screen.use_recorder();
+    let [left, top, width, height] = FITTED;
+
+    screen.press(at(300.0, 300.0), MouseButton::Right);
+    screen.move_to(at(302.0, 300.0), RIGHT_BUTTON);
+    screen.release(at(302.0, 300.0), MouseButton::Right);
+    screen.assert_picture_at(FITTED);
+    let calls = tool.calls();
+    assert_eq!(calls.first().unwrap(), "right_down");
+    assert_eq!(calls.last().unwrap(), "right_click 302 300");
+
+    screen.press(at(300.0, 300.0), MouseButton::Right);
+    screen.move_to(at(310.0, 300.0), RIGHT_BUTTON);
+    screen.assert_picture_at([left + 10.0, top, width, height]);
+    screen.move_to(at(300.0, 300.0), RIGHT_BUTTON);
+    screen.assert_picture_at(FITTED);
+    screen.release(at(300.0, 300.0), MouseButton::Right);
+    assert_eq!(tool.calls(), ["right_down"]);
+}
+
+#[gpui_kit::test]
+fn the_tool_can_take_the_right_button(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+    let tool = screen.use_recorder();
+    tool.keeps_right_button.set(true);
+
+    screen.press(at(300.0, 300.0), MouseButton::Right);
+    screen.move_to(at(340.0, 300.0), RIGHT_BUTTON);
+    screen.release(at(300.0, 300.0), MouseButton::Right);
+    assert_eq!(tool.calls(), ["right_down", "mouse_move 340 300"]);
+    screen.assert_picture_at(FITTED);
+}
+
+#[gpui_kit::test]
+fn the_right_button_pans_during_a_left_drag(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+    let tool = screen.use_recorder();
+    let [left, top, width, height] = FITTED;
+
+    screen.press(at(300.0, 300.0), MouseButton::Left);
+    screen.press(at(300.0, 300.0), MouseButton::Right);
+    screen.move_to(at(340.0, 300.0), LEFT_BUTTON);
+    screen.release(at(340.0, 300.0), MouseButton::Right);
+    screen.move_to(at(350.0, 300.0), LEFT_BUTTON);
+    screen.release(at(350.0, 300.0), MouseButton::Left);
+    let expected = [
+        "mouse_down 300 300",
+        "right_down",
+        "mouse_move 350 300",
+        "mouse_up 350 300",
+    ];
+    assert_eq!(tool.calls(), expected);
+    screen.assert_picture_at([left + 40.0, top, width, height]);
+}
+
+#[gpui_kit::test]
+fn the_middle_button_only_pans(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+    let tool = screen.use_recorder();
+
+    screen.press(at(300.0, 300.0), MouseButton::Middle);
+    screen.release(at(300.0, 300.0), MouseButton::Middle);
+    assert!(tool.calls().is_empty());
+}
+
+/// Zooms in and clicks twice. The second release is at `end`.
+fn click_twice(screen: &mut Screen, end: Point<Pixels>) {
+    screen.scroll(at(216.0, 208.0), 1.0);
+    let start = at(300.0, 300.0);
+    screen.press(start, MouseButton::Left);
+    screen.release(start, MouseButton::Left);
+    screen.press_again(start);
+    if end != start {
+        screen.move_to(end, LEFT_BUTTON);
+    }
+    screen.release(end, MouseButton::Left);
+}
+
+#[gpui_kit::test]
+fn a_double_click_fits_after_the_release(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+    let tool = screen.use_recorder();
+
+    click_twice(&mut screen, at(300.0, 300.0));
+    let click = ["mouse_down 300 300", "mouse_up 300 300"];
+    assert_eq!(tool.calls(), [click, click].concat());
+    let views = tool.views.take();
+    assert_eq!(views.len(), 4);
+    for view in views {
+        assert!((view.scale - 0.768 * 1.12).abs() < 1e-9, "{view:?}");
+    }
+    screen.assert_picture_at(FITTED);
+}
+
+#[gpui_kit::test]
+fn a_fast_drag_is_not_a_double_click(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+    screen.use_recorder();
+
+    click_twice(&mut screen, at(320.0, 300.0));
+    screen.assert_picture_at([-8.0, 96.0, 860.16, 430.08]);
+}
+
+#[gpui_kit::test]
+fn another_image_or_tool_cancels(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 2);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+    let tool = screen.use_recorder();
+
+    screen.press(at(300.0, 300.0), MouseButton::Left);
+    screen.show_and_wait(&images, 1, Some(1));
+    screen.release(at(300.0, 300.0), MouseButton::Left);
+    assert_eq!(tool.calls(), ["mouse_down 300 300", "cancel"]);
+
+    screen.press(at(300.0, 300.0), MouseButton::Left);
+    let new_tool = screen.use_recorder();
+    screen.release(at(300.0, 300.0), MouseButton::Left);
+    assert_eq!(tool.calls(), ["mouse_down 300 300", "cancel"]);
+    assert!(new_tool.calls().is_empty());
+}
+
+#[gpui_kit::test]
+fn the_tool_waits_for_the_picture(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let broken = folder.path().join("broken.png");
+    fs::write(&broken, b"not an image").unwrap();
+    let images: Arc<[ImageFile]> =
+        Arc::new([image_file(broken), save(&folder, "good.bmp", 1000, 500)]);
+    let mut screen = Screen::open(cx);
+    let tool = screen.use_recorder();
+    let use_mouse = |screen: &mut Screen| {
+        let size = screen
+            .canvas
+            .read_with(screen.cx, |canvas, _| canvas.image_size());
+        assert_eq!(size, None);
+        for button in [MouseButton::Left, MouseButton::Right] {
+            screen.move_to(at(300.0, 300.0), None);
+            screen.press(at(300.0, 300.0), button);
+            screen.release(at(300.0, 300.0), button);
+            screen.move_to(at(-50.0, 300.0), None);
+        }
+    };
+
+    screen.show(&images, 1, Some(0));
+    use_mouse(&mut screen);
+    screen.cx.run_until_parked();
+    use_mouse(&mut screen);
+    assert!(tool.calls().is_empty());
+    assert_eq!(tool.draws.get(), 0);
+
+    screen.show_and_wait(&images, 1, Some(1));
+    assert!(tool.calls().is_empty());
+    let size = screen
+        .canvas
+        .read_with(screen.cx, |canvas, _| canvas.image_size());
+    assert_eq!(size, Some((1000, 500)));
+    screen.frame(|_, _| ());
+    assert!(tool.draws.get() > 0);
 }

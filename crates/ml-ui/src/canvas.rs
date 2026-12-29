@@ -1,14 +1,16 @@
+mod mouse;
 #[cfg(test)]
 mod tests;
 
 use std::path::Path;
+use std::rc::Rc;
 use std::sync::Arc;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Bounds, ContentMask, Context, Corners, DispatchPhase, Entity, MouseButton,
-    MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, RenderImage, ScrollDelta, ScrollEvent,
-    SharedString, TestSupportExt, Window, canvas, div, point, px, rgba, size, white,
+    AnyElement, App, Bounds, ContentMask, Context, Corners, HitboxBehavior, MouseButton, Pixels,
+    RenderImage, ScrollDelta, ScrollEvent, SharedString, TestSupportExt, Window, canvas, div,
+    point, px, rgba, size, white,
 };
 use ml_files::ImageFile;
 use ml_image::Picture;
@@ -16,7 +18,10 @@ use ml_image::Picture;
 use crate::loaded::{Loaded, drop_pictures};
 use crate::preload::{Item, Preload};
 use crate::texts;
+use crate::tool::{Place, Tool};
 use crate::view::{Point, View};
+
+use mouse::{Drag, Hover, Press};
 
 /// Shows one image of a folder. It handles the mouse itself; whoever owns it
 /// handles the keys and decides which image to show.
@@ -29,7 +34,10 @@ pub struct Canvas {
     area: Bounds<Pixels>,
     /// `None` while the picture is fitted.
     view: Option<View>,
+    tool: Option<Rc<dyn Tool>>,
+    press: Option<Press>,
     drag: Option<Drag>,
+    hover: Hover,
     /// In percent.
     brightness: u16,
     /// Stays on the screen until the picture for a newer brightness is ready.
@@ -46,12 +54,6 @@ struct Brightened {
     percent: u16,
 }
 
-struct Drag {
-    button: MouseButton,
-    /// Where the mouse was last, in canvas coordinates.
-    last: Point,
-}
-
 impl Canvas {
     pub fn new(_window: &mut Window, _cx: &mut Context<Self>) -> Self {
         Self {
@@ -61,7 +63,10 @@ impl Canvas {
             preload: Preload::new(),
             area: Bounds::default(),
             view: None,
+            tool: None,
+            press: None,
             drag: None,
+            hover: Hover::default(),
             brightness: NORMAL_BRIGHTNESS,
             brightened: None,
             brightening: false,
@@ -81,11 +86,11 @@ impl Canvas {
         if (opened, index) == (self.opened, self.index) {
             return;
         }
+        self.drop_buttons(cx);
         self.images = images;
         self.opened = opened;
         self.index = index;
         self.view = None;
-        self.drag = None;
         self.brightness = NORMAL_BRIGHTNESS;
         self.drop_brightened(cx);
         let wanted = index.map_or(Vec::new(), |index| {
@@ -95,6 +100,19 @@ impl Canvas {
         drop_pictures(dropped, cx);
         self.read_wanted(cx);
         cx.notify();
+    }
+
+    /// The tool before this one is cancelled.
+    pub fn set_tool(&mut self, tool: Option<Rc<dyn Tool>>, cx: &mut Context<Self>) {
+        self.drop_buttons(cx);
+        self.forget_hover();
+        self.tool = tool;
+        cx.notify();
+    }
+
+    /// The size in the file. `None` until the picture is ready.
+    pub fn image_size(&self) -> Option<(u32, u32)> {
+        Some(self.ready()?.original)
     }
 
     fn read_wanted(&mut self, cx: &mut Context<Self>) {
@@ -219,8 +237,16 @@ impl Canvas {
         )
     }
 
+    fn place(&self) -> Option<Place> {
+        Some(Place {
+            view: self.current_view()?,
+            image: self.image_size()?,
+            area: self.area,
+        })
+    }
+
     /// Where the whole picture goes, in window coordinates.
-    fn place(&self) -> Option<Placed> {
+    fn placed(&self) -> Option<Placed> {
         let loaded = self.ready()?;
         let view = self.current_view()?;
         let image = loaded.size();
@@ -275,67 +301,6 @@ impl Canvas {
         });
         cx.notify();
     }
-
-    fn start_drag(&mut self, event: &MouseDownEvent, _: &mut Window, _: &mut Context<Self>) {
-        if self.ready().is_some() {
-            self.drag = Some(Drag {
-                button: event.button,
-                last: self.in_canvas(event.position),
-            });
-        }
-    }
-
-    fn continue_drag(&mut self, event: &MouseMoveEvent, cx: &mut Context<Self>) {
-        let position = self.in_canvas(event.position);
-        let view = self.current_view();
-        let (Some(drag), Some(view)) = (&mut self.drag, view) else {
-            return;
-        };
-        // The release can get lost, for example when another window takes over
-        // the mouse. With several buttons held the event names only one of
-        // them, so another button does not mean that this one was released.
-        if event.pressed_button.is_none() {
-            self.drag = None;
-            return;
-        }
-        self.view = Some(view.pan(Point {
-            x: position.x - drag.last.x,
-            y: position.y - drag.last.y,
-        }));
-        drag.last = position;
-        cx.notify();
-    }
-
-    fn end_drag(&mut self, event: &MouseUpEvent) {
-        if self
-            .drag
-            .as_ref()
-            .is_some_and(|drag| drag.button == event.button)
-        {
-            self.drag = None;
-        }
-    }
-
-    fn left_button(&mut self, event: &MouseDownEvent, _: &mut Window, cx: &mut Context<Self>) {
-        if event.click_count == 2 {
-            self.fit(cx);
-        }
-    }
-}
-
-/// A drag goes on outside the canvas, so this listens to the whole window.
-fn listen_for_drag(this: Entity<Canvas>, window: &mut Window) {
-    let canvas = this.clone();
-    window.on_mouse_event(move |event: &MouseMoveEvent, phase, _, cx| {
-        if phase == DispatchPhase::Capture {
-            canvas.update(cx, |canvas, cx| canvas.continue_drag(event, cx));
-        }
-    });
-    window.on_mouse_event(move |event: &MouseUpEvent, phase, _, cx| {
-        if phase == DispatchPhase::Capture {
-            this.update(cx, |canvas, _| canvas.end_drag(event));
-        }
-    });
 }
 
 impl Loaded {
@@ -401,18 +366,22 @@ impl Render for Canvas {
         // only known after layout.
         let picture = canvas(
             move |area, window, cx| {
+                let hitbox = window.insert_hitbox(area, HitboxBehavior::Normal);
                 let placed = this.update(cx, |this, _| {
                     if this.area.size != area.size {
                         this.view = None;
                     }
                     this.area = area;
-                    this.place()
-                })?;
-                let marker = placed.marker(window, cx);
-                Some((placed, marker))
+                    this.placed()
+                });
+                let picture = placed.map(|placed| {
+                    let marker = placed.marker(window, cx);
+                    (placed, marker)
+                });
+                (hitbox, picture)
             },
-            move |area, picture, window, cx| {
-                listen_for_drag(listening, window);
+            move |area, (hitbox, picture), window, cx| {
+                mouse::listen(&listening, hitbox, window, cx);
                 let Some((placed, mut marker)) = picture else {
                     return;
                 };
@@ -430,21 +399,31 @@ impl Render for Canvas {
                         false,
                     );
                     marker.paint(window, cx);
+                    if let Some((tool, place)) = listening.read(cx).tool() {
+                        tool.draw(&place, window, cx);
+                    }
                 });
             },
         )
         .absolute()
         .size_full();
 
+        let [left, right, middle] = [(); 3].map(|()| cx.entity());
         div()
             .id("canvas")
             .relative()
             .size_full()
             .overflow_hidden()
             .on_scroll(cx.listener(Self::scroll))
-            .on_mouse_down(MouseButton::Left, cx.listener(Self::left_button))
-            .on_mouse_down(MouseButton::Right, cx.listener(Self::start_drag))
-            .on_mouse_down(MouseButton::Middle, cx.listener(Self::start_drag))
+            .on_mouse_down(MouseButton::Left, move |event, window, cx| {
+                mouse::left_down(&left, event, window, cx);
+            })
+            .on_mouse_down(MouseButton::Right, move |event, _, cx| {
+                mouse::right_down(&right, event, cx);
+            })
+            .on_mouse_down(MouseButton::Middle, move |event, _, cx| {
+                mouse::middle_down(&middle, event, cx);
+            })
             .child(picture)
             .when_some(self.message(), |this, message| {
                 this.child(

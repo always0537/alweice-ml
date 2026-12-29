@@ -3,11 +3,14 @@
 #[cfg(test)]
 mod tests;
 
+use std::ops::Range;
+use std::rc::Rc;
+
 use gpui_kit::prelude::*;
-use gpui_kit::{AnyElement, App, TestSupportExt, Window, div};
+use gpui_kit::{AnyView, App, Context, Keystroke, TestSupportExt, Window, div};
 use ml_label::{is_bit_string, parse_plates};
 use ml_session::{Fit, Mode, ModeId};
-use ml_ui::ModeView;
+use ml_ui::{Desk, Mark, ModeView, Tool, Work};
 
 const PLATES_FILE: &str = "plate.names";
 const NOT_READY: &str = "這個模式的標記功能還沒完成";
@@ -43,7 +46,47 @@ impl Mode for AttrMode {
 }
 
 impl ModeView for AttrMode {
-    fn right_panel(&self, _: &mut Window, _: &mut App) -> AnyElement {
+    fn start(&self, _: Desk, _: &mut Window, cx: &mut App) -> Rc<dyn Work> {
+        Rc::new(AttrWork {
+            panel: cx.new(|_| Panel).into(),
+        })
+    }
+}
+
+struct AttrWork {
+    panel: AnyView,
+}
+
+impl Work for AttrWork {
+    fn show(&self, _: usize, _: &mut Window, _: &mut App) {}
+
+    fn see(&self, _: Range<usize>, _: &mut App) {}
+
+    fn right_panel(&self) -> AnyView {
+        self.panel.clone()
+    }
+
+    fn toolbar(&self) -> Option<AnyView> {
+        None
+    }
+
+    fn tool(&self) -> Option<Rc<dyn Tool>> {
+        None
+    }
+
+    fn mark(&self, _: usize, _: &App) -> Mark {
+        Mark::default()
+    }
+
+    fn key(&self, _: &Keystroke, _: &mut Window, _: &mut App) -> bool {
+        false
+    }
+}
+
+struct Panel;
+
+impl Render for Panel {
+    fn render(&mut self, _: &mut Window, _: &mut Context<Self>) -> impl IntoElement {
         div()
             .id("attr-panel")
             .aria_label(NOT_READY)
@@ -51,6 +94,5 @@ impl ModeView for AttrMode {
             .text_sm()
             .child(NOT_READY)
             .test_support()
-            .into_any_element()
     }
 }

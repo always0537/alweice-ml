@@ -138,8 +138,14 @@ impl MainView {
     }
 
     fn switch_mode(&mut self, mode: ModeId, window: &mut Window, cx: &mut Context<Self>) {
+        let before = self.opened_mode();
         self.session.switch_mode(mode);
         notice::clear(window, cx);
+        // The work holds the steps to undo. Confirming the mode it is in already
+        // must not lose them.
+        if self.opened_mode() != before {
+            self.start_work(window, cx);
+        }
         self.check_labels(window, cx);
         cx.notify();
     }
@@ -170,7 +176,7 @@ impl MainView {
     }
 
     /// Which time a folder was opened, and its mode now.
-    fn opened_mode(&self) -> Option<(u64, ModeId)> {
+    pub(super) fn opened_mode(&self) -> Option<(u64, ModeId)> {
         let folder = self.session.folder()?;
         Some((folder.opened, folder.mode?))
     }

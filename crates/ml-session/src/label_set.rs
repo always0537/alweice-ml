@@ -84,6 +84,11 @@ impl<D: Clone + PartialEq + Default + Send + 'static> LabelSet<D> {
         }
     }
 
+    /// How many images there are.
+    pub fn count(&self) -> usize {
+        self.states.len()
+    }
+
     /// `Unread` also when there is no such image.
     pub fn get(&self, index: usize) -> Label<'_, D> {
         match self.states.get(index) {

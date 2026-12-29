@@ -1,14 +1,18 @@
 //! What the app draws.
 
 mod canvas;
+mod labels;
 mod loaded;
 mod main_view;
 mod mode_view;
 mod preload;
 mod texts;
 mod thumbnails;
+mod tool;
 pub mod view;
 
 pub use canvas::Canvas;
+pub use labels::Labels;
 pub use main_view::MainView;
-pub use mode_view::ModeView;
+pub use mode_view::{Badge, Desk, Mark, MarkBox, ModeView, Work};
+pub use tool::{Place, Tool};
