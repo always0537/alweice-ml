@@ -103,3 +103,32 @@ fn fits_in_memory(decoded_bytes: u64, (width, height): (u32, u32)) -> bool {
     let bgra_bytes = (u64::from(width) * u64::from(height)).saturating_mul(4);
     decoded_bytes <= MAX_BYTES && bgra_bytes <= MAX_BYTES
 }
+
+/// Multiplies each color by `percent`; 100 changes nothing. Alpha stays.
+pub fn brighten(picture: &Picture, percent: u16) -> Picture {
+    let scaled: [u8; 256] = std::array::from_fn(|value| {
+        let rounded = (value as u32 * u32::from(percent) + 50) / 100;
+        rounded.min(255) as u8
+    });
+    let mut brightened = picture.clone();
+    for [blue, green, red, _] in brightened.bgra.as_chunks_mut::<4>().0 {
+        for color in [blue, green, red] {
+            *color = scaled[usize::from(*color)];
+        }
+    }
+    brightened
+}
+
+/// Which pictures to have in memory, most urgent first: the current one, the
+/// next 4, then the previous 2. Empty when `current` is not in the list.
+pub fn wanted(current: usize, total: usize) -> Vec<usize> {
+    if current >= total {
+        return Vec::new();
+    }
+    let next = (current + 1..total).take(4);
+    let previous = (0..current).rev().take(2);
+    std::iter::once(current)
+        .chain(next)
+        .chain(previous)
+        .collect()
+}
