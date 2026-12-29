@@ -3,11 +3,13 @@
 mod attributes;
 mod board;
 mod color;
+mod keys;
 mod option;
 mod panel;
 #[cfg(test)]
 mod tests;
 mod texts;
+mod toolbar;
 mod work;
 
 use std::rc::Rc;

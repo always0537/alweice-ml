@@ -15,6 +15,10 @@ pub const READ_ONLY: &str = "這是已刪除圖片的資料夾，只能看，不
 pub const SINGLE: &str = "SINGLE";
 pub const MULTIPLE: &str = "MULTI";
 
+pub const UNDO: &str = "復原 (Ctrl+Z)";
+pub const REDO: &str = "重做 (Ctrl+Y)";
+pub const CLEAR: &str = "清除屬性選擇 (U)";
+
 pub fn broken_plates_do_not_fit(line: usize) -> String {
     format!("plate.names 第 {line} 行的格式不對")
 }

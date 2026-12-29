@@ -1,4 +1,4 @@
-//! What the panel and the work share.
+//! What the panel, the toolbar and the keys share.
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -17,6 +17,13 @@ use crate::{PLATES_FILE, texts};
 pub struct Board {
     pub canvas: Entity<Canvas>,
     pub state: Entity<State>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Action {
+    Undo,
+    Redo,
+    Clear,
 }
 
 /// Starts anew with each folder and each mode. Observers are also notified when a
@@ -125,6 +132,35 @@ impl Board {
         self.edit(cx, |choices, plates| choices.toggled(plates, plate, item));
     }
 
+    /// Returns whether the current image can be edited, even when there was nothing
+    /// to undo or clear.
+    pub fn act(&self, action: Action, cx: &mut App) -> bool {
+        let undo_or_redo = match action {
+            Action::Clear => return self.edit(cx, |choices, _| choices.cleared()),
+            Action::Undo => LabelSet::undo,
+            Action::Redo => LabelSet::redo,
+        };
+        self.change(cx, |set, index, _| {
+            undo_or_redo(set, index);
+        })
+    }
+
+    /// Whether the action would change the current image.
+    pub fn has_effect(&self, action: Action, cx: &App) -> bool {
+        let Some((index, sheet)) = self.editable(cx) else {
+            return false;
+        };
+        let set = sheet.labels.read(cx).set();
+        match action {
+            Action::Undo => set.can_undo(index),
+            Action::Redo => set.can_redo(index),
+            Action::Clear => match set.get(index) {
+                Label::Ready(attributes) => attributes.choices.chosen.contains(&true),
+                _ => false,
+            },
+        }
+    }
+
     /// Lets the user choose for an image whose label is in another format. The
     /// file stays as it is until the first choice.
     pub fn start_over(&self, index: usize, cx: &mut App) {
@@ -148,17 +184,27 @@ impl Board {
         can_edit.then(|| (state.index, sheet.clone()))
     }
 
-    fn edit(&self, cx: &mut App, edit: impl FnOnce(&Choices, &[Plate]) -> Choices) {
+    fn edit(&self, cx: &mut App, edit: impl FnOnce(&Choices, &[Plate]) -> Choices) -> bool {
+        self.change(cx, |set, index, plates| {
+            if let Label::Ready(before) = set.get(index) {
+                let new = edit(&before.choices, plates);
+                set.edit(index, new.into());
+            }
+        })
+    }
+
+    /// Returns whether the current image can be edited.
+    fn change(
+        &self,
+        cx: &mut App,
+        change: impl FnOnce(&mut LabelSet<Attributes>, usize, &[Plate]),
+    ) -> bool {
         let Some((index, Sheet { plates, labels })) = self.editable(cx) else {
-            return;
+            return false;
         };
         labels.update(cx, |labels, cx| {
-            labels.change(cx, |set| {
-                if let Label::Ready(before) = set.get(index) {
-                    let new = edit(&before.choices, &plates);
-                    set.edit(index, new.into());
-                }
-            });
+            labels.change(cx, |set| change(set, index, &plates));
         });
+        true
     }
 }

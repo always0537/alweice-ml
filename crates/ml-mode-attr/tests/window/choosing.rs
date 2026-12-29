@@ -77,6 +77,7 @@ fn choices_need_a_picture(cx: &mut TestAppContext) {
             assert!(!screen.is_enabled(("attribute", item)), "{item}");
             screen.choose(item);
         }
+        screen.press("u");
         screen.assert_chosen("1001010");
         assert!(!screen.shows("attributes-message"));
         let read_only =

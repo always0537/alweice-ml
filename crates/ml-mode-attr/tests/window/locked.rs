@@ -19,13 +19,18 @@ fn another_format_is_replaced_only_after_a_choice(cx: &mut TestAppContext) {
     let mut screen = Screen::open(&place, &folder, cx);
     screen.assert_label("locked-reason", TOO_SHORT);
     screen.assert_chosen("0000000");
-    screen.choose(0);
+    let try_to_edit = |screen: &mut Screen| {
+        screen.choose(0);
+        screen.press("u");
+        screen.press("ctrl-z");
+        screen.assert_chosen("0000000");
+        screen.assert_saved("0.txt", Some("100"));
+    };
+    try_to_edit(&mut screen);
     screen.click("locked-start-over");
     screen.click("locked-cancel");
-    screen.assert_saved("0.txt", Some("100"));
     screen.assert_label("locked-reason", TOO_SHORT);
-    screen.choose(0);
-    screen.assert_chosen("0000000");
+    try_to_edit(&mut screen);
     screen.click("locked-start-over");
     screen.click("locked-confirm");
     assert!(!screen.shows("locked-reason"));
@@ -38,8 +43,11 @@ fn another_format_is_replaced_only_after_a_choice(cx: &mut TestAppContext) {
     screen.click("locked-confirm");
     screen.choose(3);
     screen.assert_chosen("0001000");
+    screen.assert_saved("0.txt", Some("0001000"));
+    // The text in the other format is gone for good.
+    screen.press("ctrl-z");
     screen.close();
-    assert_eq!(fs::read_to_string(folder.join("0.txt")).unwrap(), "0001000");
+    assert!(!folder.join("0.txt").exists());
 }
 
 #[gpui_kit::test]
