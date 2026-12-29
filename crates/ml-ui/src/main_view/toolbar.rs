@@ -1,6 +1,6 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme, Disableable, Sizable};
+use gpui_kit::component::{ActiveTheme, Disableable, Selectable, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, SharedString, TestSupportExt, div};
 use ml_session::Session;
@@ -43,13 +43,14 @@ impl MainView {
                     .on_click(Self::on_free(cx, Self::choose_folder)),
             )
             .children(self.image_tools(cx))
+            .children(self.file_tools(cx))
             .children(
                 self.working
                     .as_ref()
                     .and_then(|working| working.toolbar.clone()),
             )
             .child(div().flex_1())
-            .children(self.mode().map(|mode| {
+            .children(self.mode().filter(|_| self.outside.is_none()).map(|mode| {
                 Button::new("toolbar-mode")
                     .small()
                     .ghost()
@@ -70,10 +71,11 @@ impl MainView {
     /// Only there while a folder is open.
     fn image_tools(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let folder = self.session.folder()?;
-        let total = folder.images.len();
-        let position: SharedString = texts::position(folder.index, total).into();
-        let at_start = folder.index.is_none_or(|index| index == 0);
-        let at_end = folder.index.is_none_or(|index| index + 1 == total);
+        let total = folder.shown.len();
+        let place = self.session.place().map(|(place, _)| place);
+        let position: SharedString = texts::position(place, total).into();
+        let at_start = place.is_none_or(|place| place == 1);
+        let at_end = place.is_none_or(|place| place == total);
         let tools = div()
             .flex()
             .items_center()
@@ -132,6 +134,41 @@ impl MainView {
             );
         Some(tools)
     }
+
+    /// What has to do with deleted images. Only there while a folder is open that was
+    /// not opened as one of deleted images.
+    fn file_tools(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
+        self.session.folder()?;
+        if self.outside.is_some() {
+            let leave = trash_button(texts::LEAVE_TRASH, true)
+                .on_click(Self::on_free(cx, Self::close_trash));
+            return Some(div().child(leave));
+        }
+        if self.session.is_trash() {
+            return None;
+        }
+        let tools = div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(
+                tool("toolbar-delete", texts::DELETE_IMAGE_BUTTON)
+                    .icon(IconName::ImageMinus)
+                    .disabled(self.current().is_none())
+                    .on_click(Self::on_free(cx, Self::ask_to_delete)),
+            )
+            .child(
+                tool("toolbar-restore", texts::RESTORE_LAST)
+                    .icon(IconName::RotateCcw)
+                    .disabled(self.deleted.is_empty())
+                    .on_click(Self::on_free(cx, Self::restore_last)),
+            )
+            .child(
+                trash_button(texts::OPEN_TRASH, false)
+                    .on_click(Self::on_free(cx, Self::open_trash)),
+            );
+        Some(tools)
+    }
 }
 
 pub fn tool(id: &'static str, text: &'static str) -> Button {
@@ -140,4 +177,11 @@ pub fn tool(id: &'static str, text: &'static str) -> Button {
         .ghost()
         .tooltip(text)
         .accessibility_label(text)
+}
+
+fn trash_button(text: &'static str, is_on: bool) -> Button {
+    tool("toolbar-trash", text)
+        .icon(IconName::Trash)
+        .selected(is_on)
+        .toggled(is_on)
 }

@@ -12,19 +12,19 @@ use super::*;
 
 #[test]
 fn a_batch_starts_with_what_the_user_sees() {
-    let batch = next_batch(200, 150, 148..153, |_| true);
+    let batch = next_batch(200, 150, &[148, 149, 150, 151, 152], |_| true);
     assert_eq!(batch.len(), 64);
     assert_eq!(batch[..7], [150, 148, 149, 151, 152, 0, 1]);
 
     // Nothing is read twice, and nothing outside the folder.
-    let batch = next_batch(5, 4, 3..9, |index| index != 3);
+    let batch = next_batch(5, 4, &[3, 4, 5, 6, 7, 8], |index| index != 3);
     assert_eq!(batch, [4, 0, 1, 2]);
-    assert!(next_batch(5, 4, 3..9, |_| false).is_empty());
+    assert!(next_batch(5, 4, &[3, 4, 5, 6, 7, 8], |_| false).is_empty());
 }
 
-/// Labels of images that all have a label file with their index in it.
-fn labels(folder: &TempDir, count: usize, cx: &mut TestAppContext) -> Entity<Labels<String>> {
-    let images: Arc<[ImageFile]> = (0..count)
+/// Images that all have a label file with their index in it.
+fn images_in(folder: &TempDir, count: usize) -> Arc<[ImageFile]> {
+    (0..count)
         .map(|index| {
             fs::write(
                 folder.path().join(format!("{index}.txt")),
@@ -38,7 +38,11 @@ fn labels(folder: &TempDir, count: usize, cx: &mut TestAppContext) -> Entity<Lab
                 bytes: 0,
             }
         })
-        .collect();
+        .collect()
+}
+
+fn labels(folder: &TempDir, count: usize, cx: &mut TestAppContext) -> Entity<Labels<String>> {
+    let images = images_in(folder, count);
     let format = Format {
         parse: Arc::new(|text| Parsed {
             content: text.to_string(),
@@ -65,7 +69,7 @@ fn the_next_batch_follows_the_user(cx: &mut TestAppContext) {
     let labels = labels(&folder, 200, cx);
     // Starts the first batch.
     cx.executor().tick();
-    labels.update(cx, |labels, _| labels.first(190, 188..192));
+    labels.update(cx, |labels, _| labels.first(190, (188..192).collect()));
 
     let mut batches = vec![Vec::new()];
     loop {
@@ -101,4 +105,30 @@ fn observers_hear_of_every_change(cx: &mut TestAppContext) {
     assert!(changed);
     cx.run_until_parked();
     assert_eq!(heard.take(), 1);
+}
+
+#[gpui_kit::test]
+fn labels_that_become_unread_are_read(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let labels = labels(&folder, 3, cx);
+    cx.run_until_parked();
+    assert_eq!(read(&labels, cx), [0, 1, 2]);
+
+    labels.update(cx, |labels, cx| labels.change(cx, |set| set.remove(1)));
+    cx.run_until_parked();
+    assert_eq!(read(&labels, cx), [0, 2]);
+
+    let more = images_in(&folder, 5);
+    let heard = Rc::new(Cell::new(0));
+    let count = heard.clone();
+    cx.update(|cx| cx.observe(&labels, move |_, _| count.set(count.get() + 1)))
+        .detach();
+    labels.update(cx, |labels, cx| labels.change(cx, |set| set.put_back(1)));
+    // Starts the batch with that label.
+    cx.executor().tick();
+    labels.update(cx, |labels, cx| labels.change(cx, |set| set.add(more)));
+    cx.run_until_parked();
+    assert_eq!(read(&labels, cx), [0, 1, 2, 3, 4]);
+    // Two changes and two batches. Reading twice at once would make it more.
+    assert_eq!(heard.take(), 4);
 }

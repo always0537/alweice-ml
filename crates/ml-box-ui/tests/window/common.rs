@@ -9,8 +9,9 @@ use gpui_kit::base::Root;
 use gpui_kit::prelude::*;
 use gpui_kit::test::{TestEventExt, TestWindowExt};
 use gpui_kit::{
-    AnyWindowHandle, App, Bounds, ElementId, InputEvent, MouseButton, MouseDownEvent, Pixels,
-    Point, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, Window, point, px, size,
+    AnyWindowHandle, App, Bounds, ElementId, InputEvent, KeyDownEvent, Keystroke, MouseButton,
+    MouseDownEvent, Pixels, Point, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext,
+    Window, point, px, size,
 };
 use image::{Rgb, RgbImage};
 use ml_box_ui::{BoxWork, Characters};
@@ -348,7 +349,23 @@ impl<'a> Screen<'a> {
     }
 
     pub fn press(&mut self, key: &str) {
+        self.press_without_waiting(key);
+        self.cx.run_until_parked();
+    }
+
+    pub fn press_without_waiting(&mut self, key: &str) {
         self.frame(|window, cx| window.press(key, cx));
+    }
+
+    /// Like a key that is held down: the system repeats it.
+    pub fn repeat(&mut self, key: &'static str) {
+        let event = KeyDownEvent {
+            keystroke: Keystroke::parse(key).unwrap(),
+            is_held: true,
+            prefer_character_input: false,
+        }
+        .to_platform_input();
+        self.frame(|window, cx| window.dispatch_event(event, cx));
         self.cx.run_until_parked();
     }
 

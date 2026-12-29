@@ -158,9 +158,10 @@ fn an_image_removed_now_gets_its_index_back() {
         let restored = ImageFile {
             path,
             name: "1.jpg".to_string(),
-            bytes: 0,
+            // An image deleted before can have had the same name.
+            bytes: 7,
         };
-        let back = session.leave_trash(vec![restored]);
+        let back = session.leave_trash(vec![restored.clone()]);
         assert_eq!(
             back,
             Back {
@@ -171,7 +172,9 @@ fn an_image_removed_now_gets_its_index_back() {
         assert_eq!(shown(&session), [1, 2, 3], "also without a match");
         assert_eq!(index(&session), Some(3));
         assert!(!session.is_removed(1));
-        assert_eq!(session.folder().unwrap().images[..], images(&root, 4));
+        let mut expected = images(&root, 4);
+        expected[1] = restored;
+        assert_eq!(session.folder().unwrap().images[..], expected);
         assert_position_is_saved(&mut session);
         assert_eq!(read_last_index(&root), 3);
     }

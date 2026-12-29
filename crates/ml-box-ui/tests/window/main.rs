@@ -5,6 +5,7 @@ mod adding;
 mod characters;
 mod classes;
 mod common;
+mod deleting;
 mod editing;
 mod locked;
 mod panel;

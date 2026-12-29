@@ -15,6 +15,6 @@ fn only_numbers_of_images_count() {
         (" ", None),
         ("abc", None),
     ] {
-        assert_eq!(image_index(text, 3), expected, "{text:?}");
+        assert_eq!(image_row(text, 3), expected, "{text:?}");
     }
 }

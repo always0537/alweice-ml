@@ -2,12 +2,17 @@
 //! folder for the images and the state file.
 
 mod common;
+mod deleting;
 mod fake_mode;
+mod listing;
 mod modes;
 mod moving;
 mod opening;
 mod panels;
 mod reopening;
+mod restoring;
 mod thumbnails;
+mod trash;
 mod unsaved;
 mod work;
+mod work_time;

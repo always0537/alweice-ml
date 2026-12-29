@@ -16,7 +16,7 @@ use ml_files::ImageFile;
 use ml_image::Picture;
 
 use crate::loaded::{Loaded, drop_pictures};
-use crate::preload::{Item, Preload};
+use crate::preload::{Item, Preload, wanted};
 use crate::texts;
 use crate::tool::{Place, Tool};
 use crate::view::{Point, View};
@@ -27,6 +27,8 @@ use mouse::{Drag, Hover, Press};
 /// handles the keys and decides which image to show.
 pub struct Canvas {
     images: Arc<[ImageFile]>,
+    /// The listed images in their order, as indices into `images`.
+    shown: Arc<[usize]>,
     opened: u64,
     index: Option<usize>,
     preload: Preload<Loaded>,
@@ -58,6 +60,7 @@ impl Canvas {
     pub fn new(_window: &mut Window, _cx: &mut Context<Self>) -> Self {
         Self {
             images: Arc::new([]),
+            shown: Arc::new([]),
             opened: 0,
             index: None,
             preload: Preload::new(),
@@ -75,27 +78,31 @@ impl Canvas {
     }
 
     /// `opened` counts how many times a folder was opened: the same index in
-    /// another folder is another image.
+    /// another folder is another image. `shown` are the listed images in their
+    /// order.
     pub fn show(
         &mut self,
         images: Arc<[ImageFile]>,
+        shown: Arc<[usize]>,
         opened: u64,
         index: Option<usize>,
         cx: &mut Context<Self>,
     ) {
-        if (opened, index) == (self.opened, self.index) {
+        let is_same_image = (opened, index) == (self.opened, self.index);
+        if is_same_image && shown == self.shown {
             return;
         }
-        self.drop_buttons(cx);
+        if !is_same_image {
+            self.drop_buttons(cx);
+            self.view = None;
+            self.brightness = NORMAL_BRIGHTNESS;
+            self.drop_brightened(cx);
+        }
         self.images = images;
+        self.shown = shown;
         self.opened = opened;
         self.index = index;
-        self.view = None;
-        self.brightness = NORMAL_BRIGHTNESS;
-        self.drop_brightened(cx);
-        let wanted = index.map_or(Vec::new(), |index| {
-            ml_image::wanted(index, self.images.len())
-        });
+        let wanted = wanted(&self.shown, index);
         let dropped = self.preload.want(opened, wanted);
         drop_pictures(dropped, cx);
         self.read_wanted(cx);
@@ -117,8 +124,7 @@ impl Canvas {
 
     fn read_wanted(&mut self, cx: &mut Context<Self>) {
         for key in self.preload.start() {
-            let (opened, index) = key;
-            let path = self.images[index].path.clone();
+            let path = self.images[key.index].path.clone();
             let reading = cx.background_spawn(async move { read(&path) });
             cx.spawn(async move |this, cx| {
                 let item = reading.await;
@@ -126,7 +132,9 @@ impl Canvas {
                     let dropped = this.preload.finish(key, item);
                     drop_pictures(dropped, cx);
                     this.read_wanted(cx);
-                    if (this.opened, this.index) == (opened, Some(index)) {
+                    if (this.opened, this.index) == (key.opened, Some(key.index)) {
+                        // The user chose a brightness before it was forgotten.
+                        this.brighten(cx);
                         cx.notify();
                     }
                 })
@@ -134,6 +142,17 @@ impl Canvas {
             })
             .detach();
         }
+    }
+
+    /// Reads the picture of this image again.
+    pub(crate) fn forget(&mut self, opened: u64, index: usize, cx: &mut Context<Self>) {
+        let dropped = self.preload.forget(opened, index);
+        drop_pictures(dropped, cx);
+        if (self.opened, self.index) == (opened, Some(index)) {
+            self.drop_brightened(cx);
+        }
+        self.read_wanted(cx);
+        cx.notify();
     }
 
     pub fn fit(&mut self, cx: &mut Context<Self>) {
@@ -174,7 +193,7 @@ impl Canvas {
             return;
         };
         let (image, original) = (loaded.image.clone(), loaded.original);
-        let wanted = (self.opened, self.index, self.brightness);
+        let source = image.clone();
         let percent = self.brightness;
         self.brightening = true;
         let brightening = cx.background_spawn(async move { brighten(&image, original, percent) });
@@ -182,7 +201,10 @@ impl Canvas {
             let image = brightening.await;
             this.update(cx, |this, cx| {
                 this.brightening = false;
-                if wanted != (this.opened, this.index, this.brightness) {
+                let is_same_picture = this
+                    .ready()
+                    .is_some_and(|loaded| Arc::ptr_eq(&loaded.image, &source));
+                if !is_same_picture || this.brightness != percent {
                     this.brighten(cx);
                 } else if let Some(image) = image {
                     this.drop_brightened(cx);

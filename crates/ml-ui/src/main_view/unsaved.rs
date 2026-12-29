@@ -48,9 +48,16 @@ impl MainView {
         }
     }
 
-    /// Whether everything is saved, so that the window can close. If not, asks
-    /// the user.
+    /// Whether the window can close. It cannot while files are being moved; it
+    /// closes after that. When something is not saved, asks the user.
     pub(super) fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        // Before everything else: what is known about the images is not right until
+        // their files have arrived.
+        if self.close_after_move() {
+            return false;
+        }
+        self.leave_trash(window, cx);
+        self.save_all_time(cx);
         self.session.finish();
         if self.failed_saves().is_none() {
             return true;
@@ -64,6 +71,13 @@ impl MainView {
         false
     }
 
+    /// Like the user does it.
+    pub(super) fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if self.may_close(window, cx) {
+            window.remove_window();
+        }
+    }
+
     fn ask_to_close(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.asking_to_close = true;
         let this = cx.weak_entity();
@@ -72,9 +86,7 @@ impl MainView {
             move |window, cx| {
                 this.update(cx, |this, cx| {
                     this.session.saver().retry();
-                    if this.may_close(window, cx) {
-                        window.remove_window();
-                    }
+                    this.close(window, cx);
                 })
                 .ok();
             }
@@ -143,7 +155,7 @@ fn list(files: &[PathBuf], root: Option<&Path>) -> String {
 }
 
 /// Relative for a file in the open folder.
-fn shown_path<'a>(file: &'a Path, root: Option<&Path>) -> &'a Path {
+pub(super) fn shown_path<'a>(file: &'a Path, root: Option<&Path>) -> &'a Path {
     // `strip_prefix` alone takes another spelling of the folder for another one.
     root.map(folder_key)
         .and_then(|root| file.ancestors().find(|folder| folder_key(folder) == root))

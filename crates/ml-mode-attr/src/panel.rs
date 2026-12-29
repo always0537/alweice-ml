@@ -78,7 +78,7 @@ impl Panel {
         };
         let state = self.board.state.read(cx);
         let about_label = match &state.stage {
-            Stage::Reading => Some(message("attributes-message", texts::READING.into())),
+            Stage::Reading(_) => Some(message("attributes-message", texts::READING.into())),
             Stage::Failed(reason) => Some(message("attributes-message", reason.into())),
             Stage::Ready(sheet) => match sheet.labels.read(cx).set().get(state.index) {
                 // There is nothing to see of an image that was deleted.

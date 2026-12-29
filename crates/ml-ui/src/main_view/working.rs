@@ -2,39 +2,58 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{AnyView, Context, Subscription, Window};
+use gpui_kit::{AnyView, App, Context, KeyContext, Subscription, Window};
 use ml_session::is_deleted_folder;
 
 use super::{KEY_CONTEXT, MainView};
 use crate::mode_view::{Desk, Work};
+use crate::tool::Tool;
 
 /// The views are kept, because the work must not be asked while this window is
 /// being updated, and drawing it is an update.
 pub struct Working {
-    work: Rc<dyn Work>,
+    pub work: Rc<dyn Work>,
     pub right_panel: AnyView,
     pub toolbar: Option<AnyView>,
+    pub tool: Option<Rc<dyn Tool>>,
 }
 
 impl MainView {
     /// Drops the work so far and starts the one of the current folder and mode.
     pub(super) fn start_work(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        self.canvas
-            .update(cx, |canvas, cx| canvas.set_tool(None, cx));
-        self.thumbnails
-            .update(cx, |thumbnails, cx| thumbnails.set_work(None, cx));
-        self.working = None;
+        self.use_work(None, cx);
         let (Some(folder), Some(mode)) = (self.session.folder(), self.mode().cloned()) else {
             return;
         };
+        if folder.images.is_empty() {
+            return;
+        }
         let thumbnails = self.thumbnails.entity_id();
         let desk = Desk {
-            root: folder.root.clone(),
+            // Deleted images have no class names or other files of their own.
+            root: match &self.outside {
+                Some(outside) => outside.root.clone(),
+                None => folder.root.clone(),
+            },
             images: folder.images.clone(),
+            removed: (0..folder.images.len())
+                .filter(|index| {
+                    self.session.is_removed(*index)
+                        || self.lost_labels.contains(&(folder.opened, *index))
+                })
+                .collect(),
             read_only: is_deleted_folder(&folder.root),
             saver: self.session.saver(),
             canvas: self.canvas.clone(),
             marks_changed: Rc::new(move |cx| cx.notify(thumbnails)),
+            list_only: Self::lister(folder.opened, window, cx),
+            elapsed: Rc::new({
+                let this = cx.weak_entity();
+                move |cx| {
+                    this.read_with(cx, |this, _| this.time.total())
+                        .unwrap_or_default()
+                }
+            }),
         };
         let wanted = self.opened_mode();
         let this = cx.weak_entity();
@@ -49,23 +68,66 @@ impl MainView {
             let working = Working {
                 right_panel: work.right_panel(),
                 toolbar: work.toolbar(),
+                tool: work.tool(),
                 work: work.clone(),
             };
-            let tool = work.tool();
             let index = this.update(cx, |this, cx| {
-                this.thumbnails.update(cx, |thumbnails, cx| {
-                    thumbnails.set_work(Some(work.clone()), cx);
-                });
-                this.canvas
-                    .update(cx, |canvas, cx| canvas.set_tool(tool, cx));
-                this.working = Some(working);
-                cx.notify();
+                this.use_work(Some(working), cx);
                 this.session.folder()?.index
             });
             if let Some(index) = index {
                 work.show(index, window, cx);
             }
         });
+    }
+
+    /// Drops the work so far.
+    pub(super) fn use_work(&mut self, working: Option<Working>, cx: &mut Context<Self>) {
+        let work = working.as_ref().map(|working| working.work.clone());
+        let tool = working.as_ref().and_then(|working| working.tool.clone());
+        self.canvas
+            .update(cx, |canvas, cx| canvas.set_tool(tool, cx));
+        self.thumbnails
+            .update(cx, |thumbnails, cx| thumbnails.set_work(work, cx));
+        self.working = working;
+        cx.notify();
+    }
+
+    /// What `Desk::list_only` is for the folder that was opened this time.
+    #[allow(clippy::type_complexity)]
+    fn lister(
+        opened: u64,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Rc<dyn Fn(Option<Vec<usize>>, &mut App)> {
+        let this = cx.weak_entity();
+        let window = window.window_handle();
+        Rc::new(move |matches, cx| {
+            let this = this.clone();
+            // The work calls this in the middle of its own updates, and it hears of
+            // another current image.
+            cx.defer(move |cx| {
+                let listed = window.update(cx, |_, window, cx| {
+                    this.update(cx, |this, cx| this.list_only(opened, matches, window, cx))
+                });
+                // Without the window there is no list any more.
+                drop(listed);
+            });
+        })
+    }
+
+    pub(super) fn list_only(
+        &mut self,
+        opened: u64,
+        matches: Option<Vec<usize>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if let Some(moving) = &mut self.moving {
+            moving.list_later(opened, matches);
+            return;
+        }
+        self.change_session(|session| session.list_only(opened, matches), window, cx);
     }
 
     /// Tells the work which image is the current one. A work that is still to
@@ -78,20 +140,25 @@ impl MainView {
         }
     }
 
-    /// Lets the work have each key before the key bindings. Only when the focus is
-    /// in no context further in than this window: a text field, a dialog or a
-    /// menu has its own, so none of them has to be listed here.
+    /// Lets the work have each key before the key bindings. Any key in this window
+    /// also tells that the user is there.
     pub(super) fn offer_keys(window: &Window, cx: &mut Context<Self>) -> Subscription {
         let this = cx.weak_entity();
         let own_window = window.window_handle();
         // This hears the keys of all windows.
         cx.intercept_keystrokes(move |event, window, cx| {
-            let is_here = window.window_handle() == own_window
-                && event
-                    .context_stack
-                    .last()
-                    .is_some_and(|context| context.contains(KEY_CONTEXT));
-            if !is_here {
+            if window.window_handle() != own_window {
+                return;
+            }
+            let is_moving = this.update(cx, |this, cx| {
+                this.touch(cx);
+                this.moving.is_some()
+            });
+            if is_moving.unwrap_or(false) {
+                cx.stop_propagation();
+                return;
+            }
+            if !has_focus(&event.context_stack) {
                 return;
             }
             let work = this.read_with(cx, |this, _| {
@@ -105,4 +172,12 @@ impl MainView {
             }
         })
     }
+}
+
+/// Whether the focus is in no context further in than the main window: a text field,
+/// a dialog or a menu has its own, so none of them has to be listed here.
+pub fn has_focus(contexts: &[KeyContext]) -> bool {
+    contexts
+        .last()
+        .is_some_and(|context| context.contains(KEY_CONTEXT))
 }

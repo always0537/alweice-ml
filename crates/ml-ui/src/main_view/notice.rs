@@ -9,6 +9,9 @@ pub struct FolderNotice;
 /// The labels are in the format of another mode.
 pub struct LabelsNotice;
 
+/// About the image that was moved last, or was not.
+struct MoveNotice;
+
 /// Some files could not be saved.
 struct FailedSavesNotice;
 
@@ -34,7 +37,16 @@ pub fn clear_failed_saves(window: &mut Window, cx: &mut App) {
     window.remove_notification::<FailedSavesNotice>(cx);
 }
 
+pub fn show_move(type_: NotificationType, text: String, window: &mut Window, cx: &mut App) {
+    show::<MoveNotice>("notice-move", type_, text, window, cx);
+}
+
+pub fn clear_move(window: &mut Window, cx: &mut App) {
+    window.remove_notification::<MoveNotice>(cx);
+}
+
 pub fn clear(window: &mut Window, cx: &mut App) {
+    clear_move(window, cx);
     window.remove_notification::<FolderNotice>(cx);
     window.remove_notification::<LabelsNotice>(cx);
 }

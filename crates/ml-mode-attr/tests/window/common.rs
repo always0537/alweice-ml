@@ -157,11 +157,15 @@ impl<'a> Screen<'a> {
     }
 
     fn open_folder(&mut self, folder: &Path) {
+        self.open_without_waiting(folder);
+        self.cx.run_until_parked();
+    }
+
+    pub fn open_without_waiting(&mut self, folder: &Path) {
         self.click("toolbar-open");
         let folder = folder.to_path_buf();
         self.cx
             .simulate_path_prompt_response(|_| Some(vec![folder]));
-        self.cx.run_until_parked();
     }
 
     pub fn frame<T>(&mut self, act: impl FnOnce(&mut Window, &mut App) -> T) -> T {
@@ -179,8 +183,12 @@ impl<'a> Screen<'a> {
     }
 
     pub fn click(&mut self, id: impl Into<ElementId>) {
-        self.frame(|window, cx| window.click(id, cx));
+        self.click_without_waiting(id);
         self.cx.run_until_parked();
+    }
+
+    pub fn click_without_waiting(&mut self, id: impl Into<ElementId>) {
+        self.frame(|window, cx| window.click(id, cx));
     }
 
     /// Clicks an item, counted over all plates.

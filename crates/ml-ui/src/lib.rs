@@ -17,5 +17,7 @@ pub use canvas::Canvas;
 pub use labels::Labels;
 pub use locked_panel::LockedPanel;
 pub use main_view::{MainView, show_notice};
+/// Part of what a `Work` is told.
+pub use ml_files::ImageFile;
 pub use mode_view::{Badge, Desk, Mark, MarkBox, ModeView, Work};
 pub use tool::{Place, Tool};

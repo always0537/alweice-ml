@@ -1,5 +1,6 @@
-use std::fs;
+use std::fs::{self, File, OpenOptions};
 use std::io::Cursor;
+use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -7,8 +8,8 @@ use gpui_kit::base::Root;
 use gpui_kit::prelude::*;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    AnyWindowHandle, App, Bounds, ElementId, Pixels, TestAppContext, VisualTestContext, Window, px,
-    size,
+    AnyWindowHandle, App, Bounds, ElementId, InputEvent, KeyDownEvent, Keystroke, Pixels,
+    TestAppContext, VisualTestContext, Window, px, size,
 };
 use image::{ImageFormat, Rgb, RgbImage};
 use ml_files::{AppState, folder_key, load_state, save_state};
@@ -17,7 +18,44 @@ use ml_ui::MainView;
 use tempfile::TempDir;
 
 pub use crate::fake_mode::{ALWAYS, MODE_FILE, NEEDS_FILE};
-use crate::fake_mode::{Log, modes};
+use crate::fake_mode::{Lines, Log, modes};
+
+/// Other programs can only read the file as long as the result exists.
+pub fn hold(file: &Path) -> File {
+    const FILE_SHARE_READ: u32 = 1;
+    OpenOptions::new()
+        .read(true)
+        .share_mode(FILE_SHARE_READ)
+        .open(file)
+        .unwrap()
+}
+
+/// The text of a file. `None` when there is none.
+pub fn text(file: impl AsRef<Path>) -> Option<String> {
+    fs::read_to_string(file).ok()
+}
+
+/// The label that a fake mode reads from this text.
+pub fn lines(text: &str) -> Option<Lines> {
+    Some(text.lines().map(str::to_string).collect())
+}
+
+/// Whether the file is in the folder, and whether it is in `.deleted`.
+pub fn places(folder: &Path, name: &str) -> (bool, bool) {
+    let deleted = folder.join(".deleted");
+    (folder.join(name).exists(), deleted.join(name).exists())
+}
+
+pub const STAYED: (bool, bool) = (true, false);
+pub const MOVED: (bool, bool) = (false, true);
+
+pub fn bmp(width: u32, height: u32) -> Vec<u8> {
+    let mut bytes = Cursor::new(Vec::new());
+    RgbImage::from_pixel(width, height, Rgb([200, 100, 50]))
+        .write_to(&mut bytes, ImageFormat::Bmp)
+        .unwrap();
+    bytes.into_inner()
+}
 
 /// A temporary folder with room for a state file and folders of images.
 pub struct Place {
@@ -47,12 +85,9 @@ impl Place {
     pub fn image_folder(&self, name: &str, count: usize) -> PathBuf {
         let root = self.path(name);
         fs::create_dir(&root).unwrap();
-        let mut bytes = Cursor::new(Vec::new());
-        RgbImage::from_pixel(40, 20, Rgb([200, 100, 50]))
-            .write_to(&mut bytes, ImageFormat::Bmp)
-            .unwrap();
+        let bytes = bmp(40, 20);
         for index in 0..count {
-            fs::write(root.join(format!("{index:03}.bmp")), bytes.get_ref()).unwrap();
+            fs::write(root.join(format!("{index:03}.bmp")), &bytes).unwrap();
         }
         root
     }
@@ -64,11 +99,36 @@ impl Place {
         root
     }
 
+    /// Like `known_folder`, and each image has a label that tells its index.
+    pub fn labeled_folder(&self, name: &str, count: usize) -> PathBuf {
+        let root = self.known_folder(name, count);
+        for index in 0..count {
+            fs::write(root.join(format!("{index:03}.txt")), own_label(index)).unwrap();
+        }
+        root
+    }
+
+    /// Puts images into `.deleted` that were deleted some other time, each with a
+    /// label that has its name.
+    pub fn fill_trash(&self, root: &Path, names: &[&str]) {
+        let trash = root.join(".deleted");
+        fs::create_dir_all(&trash).unwrap();
+        for name in names {
+            fs::write(trash.join(format!("{name}.bmp")), bmp(40, 20)).unwrap();
+            fs::write(trash.join(format!("{name}.txt")), format!("always {name}")).unwrap();
+        }
+    }
+
     pub fn remember_mode(&self, root: &Path, mode: ModeId) {
         let mut state = self.state();
         state.modes.insert(folder_key(root), mode.to_string());
         save_state(&self.state_file(), &state).unwrap();
     }
+}
+
+/// What `Place::labeled_folder` writes for an image.
+pub fn own_label(index: usize) -> String {
+    format!("always {index}")
 }
 
 pub struct Screen<'a> {
@@ -144,6 +204,52 @@ impl<'a> Screen<'a> {
     pub fn open(&mut self, folder: &Path) {
         self.choose(folder);
         self.cx.run_until_parked();
+    }
+
+    /// What a filter in the current mode does.
+    pub fn list_only(&mut self, matches: Option<&[usize]>) {
+        self.list_only_without_waiting(matches);
+        self.cx.run_until_parked();
+    }
+
+    pub fn list_only_without_waiting(&mut self, matches: Option<&[usize]>) {
+        let matches = matches.map(<[usize]>::to_vec);
+        let seat = self.log.seat();
+        seat.update(self.cx, |seat, cx| seat.list_only(matches, cx));
+    }
+
+    /// The label of each image, as far as they were read.
+    pub fn labels(&mut self) -> Vec<Option<Lines>> {
+        let log = self.log.clone();
+        self.cx.read(|cx| log.labels(cx))
+    }
+
+    /// Like a key that is held down: the system repeats it.
+    pub fn repeat(&mut self, key: &'static str) {
+        let event = KeyDownEvent {
+            keystroke: Keystroke::parse(key).unwrap(),
+            is_held: true,
+            prefer_character_input: false,
+        }
+        .to_platform_input();
+        self.frame(|window, cx| window.dispatch_event(event, cx));
+        self.cx.run_until_parked();
+    }
+
+    /// The names in the list of thumbnails, from top to bottom.
+    pub fn listed(&mut self) -> Vec<String> {
+        self.frame(|window, _| {
+            let mut items: Vec<_> = (0..1000_usize)
+                .filter_map(|index| window.try_find(("thumbnail", index)))
+                .map(|item| (item.bounds().top(), item.label().unwrap().to_string()))
+                .collect();
+            items.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            items.into_iter().map(|(_, name)| name).collect()
+        })
+    }
+
+    pub fn is_disabled(&mut self, id: impl Into<ElementId>) -> bool {
+        self.frame(|window, _| window.find(id).disabled()) == Some(true)
     }
 
     pub fn shows(&mut self, id: impl Into<ElementId>) -> bool {

@@ -1,22 +1,27 @@
 mod mode_picker;
 mod moving;
+mod moving_files;
 mod notice;
 mod opening;
 mod toolbar;
+mod trash;
 mod unsaved;
+mod work_time;
 mod working;
 
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Instant;
 
 use gpui_kit::assets::IconName;
+use gpui_kit::component::button::Button;
 use gpui_kit::component::resizable::{h_resizable, resizable_panel};
-use gpui_kit::component::{ActiveTheme, Theme, ThemeMode, WindowExt};
+use gpui_kit::component::{ActiveTheme, Sizable, Theme, ThemeMode, WindowExt};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Context, Entity, FocusHandle, KeyBinding, Pixels, Subscription, TestSupportExt, Window,
-    actions, div, px,
+    App, Context, Entity, FocusHandle, KeyBinding, Pixels, Subscription, Task, TestSupportExt,
+    Window, actions, div, px,
 };
 use ml_session::{Mode, Session};
 
@@ -28,8 +33,11 @@ use crate::thumbnails::{Picked, Thumbnails};
 
 pub use notice::show as show_notice;
 
+use moving_files::{Deleted, Moving};
 use opening::Scanning;
 use toolbar::tool;
+use trash::Outside;
+use work_time::WorkTime;
 use working::Working;
 
 actions!(
@@ -53,6 +61,8 @@ pub struct MainView {
     thumbnails: Entity<Thumbnails>,
     /// `None` without images.
     working: Option<Working>,
+    /// The folder to go back to, while its deleted images are shown.
+    outside: Option<Outside>,
     focus: FocusHandle,
     left_open: bool,
     right_open: bool,
@@ -60,6 +70,17 @@ pub struct MainView {
     /// Whether the dialog about files that could not be saved is open.
     asking_to_close: bool,
     scanning: Option<Scanning>,
+    moving: Option<Moving>,
+    /// What was deleted since the folder was opened and can be restored, the last one
+    /// at the end.
+    deleted: Vec<Deleted>,
+    /// Images whose label went to `.deleted` without them and could not be moved
+    /// back. Reading it again would find none, and the next edit would make a second
+    /// one. So nobody can edit these until the folder is opened again.
+    lost_labels: Vec<(u64, usize)>,
+    time: WorkTime,
+    window_opened: Instant,
+    reading_time: Option<Task<()>>,
     _subscriptions: [Subscription; 4],
 }
 
@@ -104,7 +125,9 @@ impl MainView {
             }
         });
         // Logging off does not close the window first, and nobody can be asked then.
-        let quit = cx.on_app_quit(|this, _| {
+        let quit = cx.on_app_quit(|this, cx| {
+            this.save_place_outside();
+            this.save_all_time(cx);
             this.session.finish();
             async {}
         });
@@ -114,30 +137,38 @@ impl MainView {
             canvas: cx.new(|cx| Canvas::new(window, cx)),
             thumbnails,
             working: None,
+            outside: None,
             focus,
             left_open: true,
             right_open: true,
             system_dialog_open: false,
             asking_to_close: false,
             scanning: None,
+            moving: None,
+            deleted: Vec::new(),
+            lost_labels: Vec::new(),
+            time: WorkTime::default(),
+            window_opened: cx.background_executor().now(),
+            reading_time: None,
             _subscriptions: [focus_lost, picked, keys, quit],
         };
         this.watch_failed_saves(window, cx);
+        Self::count_time(cx);
         if let Some(folder) = this.session.folder_to_reopen() {
             this.open_folder(folder, window, cx);
         }
         this
     }
 
-    /// Whether a folder is on its way. Nothing else may happen meanwhile: the
-    /// position of the new folder is read before it opens, so moving in the
-    /// same folder now would be undone.
+    /// Whether a folder is on its way or files are being moved. Nothing else may
+    /// happen meanwhile: the position of the new folder is read before it opens, so
+    /// moving in the same folder now would be undone.
     fn is_busy(&self) -> bool {
-        self.system_dialog_open || self.scanning.is_some()
+        self.system_dialog_open || self.scanning.is_some() || self.moving.is_some()
     }
 
-    /// A listener for a button or a key that does nothing while a folder is on
-    /// its way. The scan screen stops the mouse, but not a focused button.
+    /// A listener for a button or a key that does nothing while the window is busy.
+    /// What covers it then stops the mouse, but not a focused button.
     fn on_free<E: 'static>(
         cx: &Context<Self>,
         act: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
@@ -172,12 +203,14 @@ impl MainView {
         let Some(folder) = self.session.folder() else {
             return;
         };
-        let (images, opened, index) = (folder.images.clone(), folder.opened, folder.index);
+        let (images, shown) = (folder.images.clone(), folder.shown.clone());
+        let (opened, index) = (folder.opened, folder.index);
         self.canvas.update(cx, |canvas, cx| {
-            canvas.show(images.clone(), opened, index, cx);
+            canvas.show(images.clone(), shown.clone(), opened, index, cx);
         });
+        let empty = self.empty_text();
         self.thumbnails.update(cx, |thumbnails, cx| {
-            thumbnails.show(images, opened, index, cx);
+            thumbnails.show(images, shown, opened, index, empty, cx);
         });
         cx.notify();
     }
@@ -185,8 +218,16 @@ impl MainView {
     fn message(&self) -> Option<&'static str> {
         match self.session.folder() {
             None => Some(texts::NO_FOLDER),
-            Some(folder) if folder.images.is_empty() => Some(texts::NO_IMAGES),
+            Some(folder) if folder.shown.is_empty() => Some(self.empty_text()),
             Some(_) => None,
+        }
+    }
+
+    fn empty_text(&self) -> &'static str {
+        if self.session.is_trash() {
+            texts::NO_DELETED_IMAGES
+        } else {
+            texts::NO_IMAGES
         }
     }
 
@@ -200,10 +241,7 @@ impl MainView {
     }
 
     fn center(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let has_image = self
-            .session
-            .folder()
-            .is_some_and(|folder| folder.index.is_some());
+        let has_image = self.current().is_some();
         div()
             .relative()
             .size_full()
@@ -211,13 +249,29 @@ impl MainView {
             .when(has_image, |this| {
                 this.child(
                     // Otherwise a click on the button is also one on the canvas.
-                    div().absolute().top_2().right_2().occlude().child(
-                        tool("canvas-fit", texts::FIT)
-                            .icon(IconName::Maximize)
-                            .on_click(Self::on_free(cx, |this, _, cx| {
-                                this.canvas.update(cx, |canvas, cx| canvas.fit(cx));
-                            })),
-                    ),
+                    div()
+                        .absolute()
+                        .top_2()
+                        .right_2()
+                        .flex()
+                        .gap_1()
+                        .occlude()
+                        .when(self.session.is_trash(), |this| {
+                            this.child(
+                                Button::new("canvas-restore")
+                                    .small()
+                                    .icon(IconName::ArchiveRestore)
+                                    .label(texts::RESTORE_IMAGE)
+                                    .on_click(Self::on_free(cx, Self::restore_current)),
+                            )
+                        })
+                        .child(
+                            tool("canvas-fit", texts::FIT)
+                                .icon(IconName::Maximize)
+                                .on_click(Self::on_free(cx, |this, _, cx| {
+                                    this.canvas.update(cx, |canvas, cx| canvas.fit(cx));
+                                })),
+                        ),
                 )
             })
             .when_some(self.message(), |this, message| {
@@ -243,6 +297,7 @@ impl MainView {
         let mode_panel = self
             .working
             .as_ref()
+            .filter(|_| self.current().is_some())
             .map(|working| working.right_panel.clone());
         let side_panel = |width: Pixels| {
             resizable_panel()
@@ -323,14 +378,17 @@ impl Render for MainView {
                 this.change_brightness(-1, cx)
             }))
             .on_action(Self::on_free::<ToggleInfo>(cx, Self::toggle_info))
+            .on_key_down(cx.listener(Self::delete_by_key))
             .relative()
             .size_full()
             .flex()
             .flex_col()
             .bg(cx.theme().background)
             .text_color(cx.theme().foreground)
+            .child(Self::mouse_watcher(cx))
             .child(self.toolbar(cx))
             .child(div().flex_1().min_h_0().child(self.panels(cx)))
             .children(self.scan_screen(cx))
+            .children(self.move_screen())
     }
 }

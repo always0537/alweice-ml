@@ -1,24 +1,13 @@
 //! What the user is told when files cannot be saved.
 
-use std::fs::{self, File, OpenOptions};
-use std::os::windows::fs::OpenOptionsExt;
+use std::fs;
 use std::path::{Path, PathBuf};
 use std::thread;
 
 use gpui_kit::test::{TestEventExt, TestQueryExt, TestWindowExt};
 use gpui_kit::{MouseButton, TestAppContext};
 
-use crate::common::{MODE_FILE, Place, Screen};
-
-/// Other programs can only read the file as long as the result exists.
-fn hold(file: &Path) -> File {
-    const FILE_SHARE_READ: u32 = 1;
-    OpenOptions::new()
-        .read(true)
-        .share_mode(FILE_SHARE_READ)
-        .open(file)
-        .unwrap()
-}
+use crate::common::{MODE_FILE, Place, Screen, hold};
 
 /// Writes happen on a real thread, so waiting for the window is not enough.
 fn wait_until(screen: &mut Screen, condition: impl Fn(&mut Screen) -> bool) {
