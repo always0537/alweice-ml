@@ -9,10 +9,14 @@ license = "MIT"
 
 [workspace.dependencies]
 async-channel = "2"
+base64 = "0.23"
+ed25519-dalek = { version = "3.0.0", default-features = false }
 gpui-kit = "=1.2.0"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "bmp", "webp", "tiff"] }
+semver = "1"
 serde_json = "1"
 tempfile = "3"
+url = "2.5"
 walkdir = "3"
 # `deflate` would also bring in `zopfli`, and the default features encryption.
 zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }

@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::problems;
+use super::{ALLOWED, problems};
 
 fn workspace_dependency(name: &str, kind: Option<&str>) -> Value {
     json!({ "name": name, "kind": kind, "path": format!("C:\\repo\\crates\\{name}") })
@@ -30,6 +30,7 @@ fn allowed_edges_pass() {
                 workspace_dependency("ml-session", None),
                 workspace_dependency("ml-files", Some("dev")),
                 workspace_dependency("ml-image", None),
+                workspace_dependency("ml-update", None),
                 registry_dependency("gpui-kit", None),
             ],
         ),
@@ -46,6 +47,7 @@ fn allowed_edges_pass() {
             vec![
                 workspace_dependency("ml-mode-box", None),
                 workspace_dependency("ml-ui", None),
+                workspace_dependency("ml-update", None),
             ],
         ),
         ("xtask", vec![workspace_dependency("ml-label", None)]),
@@ -63,6 +65,14 @@ fn unlisted_edges_fail() {
 }
 
 #[test]
+fn the_updater_depends_on_no_other_crate() {
+    for (target, _) in ALLOWED.iter().filter(|(name, _)| *name != "ml-update") {
+        let found = check(&[("ml-update", vec![workspace_dependency(target, None)])]);
+        assert_eq!(found, [format!("ml-update -> {target}")]);
+    }
+}
+
+#[test]
 fn crates_missing_from_the_table_fail_in_both_directions() {
     let found = check(&[
         ("ml-extra", vec![workspace_dependency("ml-files", None)]),
@@ -74,7 +84,13 @@ fn crates_missing_from_the_table_fail_in_both_directions() {
 
 #[test]
 fn gpui_kit_below_the_ui_fails() {
-    for name in ["ml-label", "ml-files", "ml-image", "ml-session"] {
+    for name in [
+        "ml-label",
+        "ml-files",
+        "ml-image",
+        "ml-session",
+        "ml-update",
+    ] {
         for kind in [None, Some("dev"), Some("build")] {
             let found = check(&[(name, vec![registry_dependency("gpui-kit", kind)])]);
             assert_eq!(found, [format!("{name} -> gpui-kit")], "kind {kind:?}");

@@ -13,8 +13,12 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("ml-label", &[]),
     ("ml-files", &[]),
     ("ml-image", &[]),
+    ("ml-update", &[]),
     ("ml-session", &["ml-files"]),
-    ("ml-ui", &["ml-session", "ml-files", "ml-image"]),
+    (
+        "ml-ui",
+        &["ml-session", "ml-files", "ml-image", "ml-update"],
+    ),
     (
         "ml-box-ui",
         &["ml-ui", "ml-session", "ml-files", "ml-label"],
@@ -30,11 +34,23 @@ const ALLOWED: &[(&str, &[&str])] = &[
     ("ml-mode-attr", &["ml-ui", "ml-session", "ml-label"]),
     (
         "ml-app",
-        &["ml-mode-box", "ml-mode-char", "ml-mode-attr", "ml-ui"],
+        &[
+            "ml-mode-box",
+            "ml-mode-char",
+            "ml-mode-attr",
+            "ml-ui",
+            "ml-update",
+        ],
     ),
 ];
 
-const WITHOUT_UI: &[&str] = &["ml-label", "ml-files", "ml-image", "ml-session"];
+const WITHOUT_UI: &[&str] = &[
+    "ml-label",
+    "ml-files",
+    "ml-image",
+    "ml-session",
+    "ml-update",
+];
 
 pub fn check() -> Result<(), String> {
     let output = cargo()?
