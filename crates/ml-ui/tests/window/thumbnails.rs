@@ -111,6 +111,22 @@ fn the_list_follows_the_image(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_list_follows_the_image_to_another_row(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = place.known_folder("a", 200);
+    let mut screen = Screen::start(&place, cx);
+    screen.open(&folder);
+    let odd: Vec<usize> = (1..200).step_by(2).collect();
+    screen.list_only(Some(&odd));
+    screen.press("end");
+    assert!(is_current(&mut screen, 199));
+
+    screen.list_only(None);
+    assert!(is_current(&mut screen, 199));
+    assert!(is_fully_visible(&mut screen, 199));
+}
+
+#[gpui_kit::test]
 fn a_new_folder_starts_at_its_own_image(cx: &mut TestAppContext) {
     let place = Place::new();
     let old = place.known_folder("old", 200);

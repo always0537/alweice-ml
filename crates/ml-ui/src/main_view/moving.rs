@@ -23,10 +23,34 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        if go(&mut self.session) {
-            self.show_current(cx);
+        self.change_session(
+            |session| {
+                go(session);
+            },
+            window,
+            cx,
+        );
+    }
+
+    /// Shows what is different after the change.
+    pub(super) fn change_session(
+        &mut self,
+        change: impl FnOnce(&mut Session),
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let before = self.current();
+        change(&mut self.session);
+        self.show_current(cx);
+        if self.current() != before {
             self.show_in_work(window, cx);
         }
+    }
+
+    /// Which time the folder was opened, and the index of the current image.
+    pub(super) fn current(&self) -> Option<(u64, usize)> {
+        let folder = self.session.folder()?;
+        Some((folder.opened, folder.index?))
     }
 
     pub(super) fn ask_for_image(&mut self, window: &mut Window, cx: &mut Context<Self>) {

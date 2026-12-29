@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui_kit::{AnyView, App, Entity, Hsla, Keystroke, Window};
 use ml_files::ImageFile;
@@ -21,12 +22,22 @@ pub struct Desk {
     pub root: PathBuf,
     /// Never empty.
     pub images: Arc<[ImageFile]>,
+    /// The ones of `images` that were deleted since the folder was opened. Their
+    /// labels must not be read or edited.
+    pub removed: Vec<usize>,
     /// The folder holds deleted images.
     pub read_only: bool,
     pub saver: Saver,
     pub canvas: Entity<Canvas>,
     /// Call it when `Work::mark` has something else to say.
     pub marks_changed: Rc<dyn Fn(&mut App)>,
+    /// Lists only these images, or all of them for `None`. Can be called at any
+    /// time, also while the user looks at the deleted images; it takes effect a
+    /// little later.
+    #[allow(clippy::type_complexity)]
+    pub list_only: Rc<dyn Fn(Option<Vec<usize>>, &mut App)>,
+    /// The time spent on this folder so far.
+    pub elapsed: Rc<dyn Fn(&App) -> Duration>,
 }
 
 /// The labeling of one folder in one mode.
@@ -40,6 +51,18 @@ pub trait Work {
     /// The thumbnails of these images are on the screen, from top to bottom, so
     /// their labels are wanted first.
     fn see(&self, visible: &[usize], cx: &mut App);
+
+    /// The files of this image are about to be moved away. From now on nothing may
+    /// edit its label: that would write the file again. Like `returned`, it can be
+    /// called twice in a row.
+    fn removed(&self, index: usize, cx: &mut App);
+
+    /// The files of a removed image are back, or were never moved. Its label has to
+    /// be read again.
+    fn returned(&self, index: usize, cx: &mut App);
+
+    /// There are more images now. `images` begins with the ones known so far.
+    fn added(&self, images: Arc<[ImageFile]>, cx: &mut App);
 
     /// Called once after the start, like `toolbar` and `tool`.
     fn right_panel(&self) -> AnyView;

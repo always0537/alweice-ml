@@ -1,12 +1,13 @@
 //! What the panel, the toolbar and the keys share.
 
+use std::mem;
 use std::sync::Arc;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity};
 use ml_label::{Choices, Plate, parse_plates};
 use ml_session::{Label, LabelSet};
-use ml_ui::{Canvas, Desk, Labels};
+use ml_ui::{Canvas, Desk, ImageFile, Labels};
 
 use crate::attributes::{Attributes, format};
 use crate::{PLATES_FILE, texts};
@@ -36,12 +37,30 @@ pub struct State {
 }
 
 pub enum Stage {
-    /// `plate.names` is being read.
-    Reading,
+    /// `plate.names` is being read. There are no labels before that, so this keeps
+    /// what happened to the images meanwhile.
+    Reading(Vec<Change>),
     /// Nothing can be labeled, and this is why. Stays like this until the folder
     /// is opened again.
     Failed(String),
     Ready(Sheet),
+}
+
+/// Something that happened to the images of the folder.
+pub enum Change {
+    Removed(usize),
+    Returned(usize),
+    Added(Arc<[ImageFile]>),
+}
+
+impl Change {
+    fn apply(self, set: &mut LabelSet<Attributes>) {
+        match self {
+            Self::Removed(index) => set.remove(index),
+            Self::Returned(index) => set.put_back(index),
+            Self::Added(images) => set.add(images),
+        }
+    }
 }
 
 /// What can be chosen, and what was chosen for each image.
@@ -67,10 +86,15 @@ impl State {
             let plates = reading.await;
             // By then the user may have left the folder.
             this.update(cx, |this, cx| {
-                this.stage = match plates {
+                let stage = match plates {
                     Ok(plates) => Stage::Ready(Sheet::new(plates.into(), desk, cx)),
                     Err(reason) => Stage::Failed(reason),
                 };
+                if let Stage::Reading(changes) = mem::replace(&mut this.stage, stage) {
+                    for change in changes {
+                        this.change(change, cx);
+                    }
+                }
                 this.read_first(cx);
                 cx.notify();
             })
@@ -80,7 +104,7 @@ impl State {
         Self {
             index: 0,
             visible: Vec::new(),
-            stage: Stage::Reading,
+            stage: Stage::Reading(Vec::new()),
         }
     }
 
@@ -93,6 +117,17 @@ impl State {
     pub fn see(&mut self, visible: &[usize], cx: &mut Context<Self>) {
         self.visible = visible.to_vec();
         self.read_first(cx);
+    }
+
+    pub fn change(&mut self, change: Change, cx: &mut Context<Self>) {
+        match &mut self.stage {
+            Stage::Reading(changes) => changes.push(change),
+            // There are no labels, and there will be none.
+            Stage::Failed(_) => {}
+            Stage::Ready(sheet) => sheet.labels.update(cx, |labels, cx| {
+                labels.change(cx, |set| change.apply(set));
+            }),
+        }
     }
 
     fn read_first(&self, cx: &mut Context<Self>) {
@@ -108,7 +143,10 @@ impl State {
 impl Sheet {
     fn new(plates: Arc<[Plate]>, desk: Desk, cx: &mut Context<State>) -> Self {
         let format = format(plates.clone());
-        let set = LabelSet::new(desk.images, desk.saver, format, desk.read_only);
+        let mut set = LabelSet::new(desk.images, desk.saver, format, desk.read_only);
+        for index in desk.removed {
+            set.remove(index);
+        }
         let labels = cx.new(|cx| Labels::new(set, cx));
         cx.observe(&labels, |_, _, cx| cx.notify()).detach();
         Self { plates, labels }

@@ -1,8 +1,9 @@
 //! The work of the current mode in the open folder.
 
 use std::rc::Rc;
+use std::time::Duration;
 
-use gpui_kit::{AnyView, Context, Subscription, Window};
+use gpui_kit::{AnyView, App, Context, Subscription, Window};
 use ml_session::is_deleted_folder;
 
 use super::{KEY_CONTEXT, MainView};
@@ -31,10 +32,15 @@ impl MainView {
         let desk = Desk {
             root: folder.root.clone(),
             images: folder.images.clone(),
+            removed: (0..folder.images.len())
+                .filter(|index| self.session.is_removed(*index))
+                .collect(),
             read_only: is_deleted_folder(&folder.root),
             saver: self.session.saver(),
             canvas: self.canvas.clone(),
             marks_changed: Rc::new(move |cx| cx.notify(thumbnails)),
+            list_only: Self::lister(folder.opened, window, cx),
+            elapsed: Rc::new(|_| Duration::ZERO),
         };
         let wanted = self.opened_mode();
         let this = cx.weak_entity();
@@ -66,6 +72,39 @@ impl MainView {
                 work.show(index, window, cx);
             }
         });
+    }
+
+    /// What `Desk::list_only` is for the folder that was opened this time.
+    #[allow(clippy::type_complexity)]
+    fn lister(
+        opened: u64,
+        window: &Window,
+        cx: &Context<Self>,
+    ) -> Rc<dyn Fn(Option<Vec<usize>>, &mut App)> {
+        let this = cx.weak_entity();
+        let window = window.window_handle();
+        Rc::new(move |matches, cx| {
+            let this = this.clone();
+            // The work calls this in the middle of its own updates, and it hears of
+            // another current image.
+            cx.defer(move |cx| {
+                let listed = window.update(cx, |_, window, cx| {
+                    this.update(cx, |this, cx| this.list_only(opened, matches, window, cx))
+                });
+                // Without the window there is no list any more.
+                drop(listed);
+            });
+        })
+    }
+
+    fn list_only(
+        &mut self,
+        opened: u64,
+        matches: Option<Vec<usize>>,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        self.change_session(|session| session.list_only(opened, matches), window, cx);
     }
 
     /// Tells the work which image is the current one. A work that is still to

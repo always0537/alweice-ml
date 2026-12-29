@@ -22,9 +22,9 @@ fn a_batch_starts_with_what_the_user_sees() {
     assert!(next_batch(5, 4, &[3, 4, 5, 6, 7, 8], |_| false).is_empty());
 }
 
-/// Labels of images that all have a label file with their index in it.
-fn labels(folder: &TempDir, count: usize, cx: &mut TestAppContext) -> Entity<Labels<String>> {
-    let images: Arc<[ImageFile]> = (0..count)
+/// Images that all have a label file with their index in it.
+fn images_in(folder: &TempDir, count: usize) -> Arc<[ImageFile]> {
+    (0..count)
         .map(|index| {
             fs::write(
                 folder.path().join(format!("{index}.txt")),
@@ -38,7 +38,11 @@ fn labels(folder: &TempDir, count: usize, cx: &mut TestAppContext) -> Entity<Lab
                 bytes: 0,
             }
         })
-        .collect();
+        .collect()
+}
+
+fn labels(folder: &TempDir, count: usize, cx: &mut TestAppContext) -> Entity<Labels<String>> {
+    let images = images_in(folder, count);
     let format = Format {
         parse: Arc::new(|text| Parsed {
             content: text.to_string(),
@@ -101,4 +105,30 @@ fn observers_hear_of_every_change(cx: &mut TestAppContext) {
     assert!(changed);
     cx.run_until_parked();
     assert_eq!(heard.take(), 1);
+}
+
+#[gpui_kit::test]
+fn labels_that_become_unread_are_read(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let labels = labels(&folder, 3, cx);
+    cx.run_until_parked();
+    assert_eq!(read(&labels, cx), [0, 1, 2]);
+
+    labels.update(cx, |labels, cx| labels.change(cx, |set| set.remove(1)));
+    cx.run_until_parked();
+    assert_eq!(read(&labels, cx), [0, 2]);
+
+    let more = images_in(&folder, 5);
+    let heard = Rc::new(Cell::new(0));
+    let count = heard.clone();
+    cx.update(|cx| cx.observe(&labels, move |_, _| count.set(count.get() + 1)))
+        .detach();
+    labels.update(cx, |labels, cx| labels.change(cx, |set| set.put_back(1)));
+    // Starts the batch with that label.
+    cx.executor().tick();
+    labels.update(cx, |labels, cx| labels.change(cx, |set| set.add(more)));
+    cx.run_until_parked();
+    assert_eq!(read(&labels, cx), [0, 1, 2, 3, 4]);
+    // Two changes and two batches. Reading twice at once would make it more.
+    assert_eq!(heard.take(), 4);
 }

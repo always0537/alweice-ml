@@ -210,10 +210,7 @@ impl MainView {
     }
 
     fn center(&self, cx: &mut Context<Self>) -> impl IntoElement {
-        let has_image = self
-            .session
-            .folder()
-            .is_some_and(|folder| folder.index.is_some());
+        let has_image = self.current().is_some();
         div()
             .relative()
             .size_full()
@@ -253,6 +250,7 @@ impl MainView {
         let mode_panel = self
             .working
             .as_ref()
+            .filter(|_| self.current().is_some())
             .map(|working| working.right_panel.clone());
         let side_panel = |width: Pixels| {
             resizable_panel()

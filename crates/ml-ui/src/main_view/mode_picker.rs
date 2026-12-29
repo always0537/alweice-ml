@@ -140,16 +140,17 @@ impl MainView {
     }
 
     fn switch_mode(&mut self, mode: ModeId, window: &mut Window, cx: &mut Context<Self>) {
-        let before = self.opened_mode();
+        // The work holds the steps to undo and the filter. Confirming the mode it is
+        // in already must not lose them.
+        if self.mode().is_none_or(|current| current.id() == mode) {
+            return;
+        }
         self.session.switch_mode(mode);
         notice::clear(window, cx);
-        // The work holds the steps to undo. Confirming the mode it is in already
-        // must not lose them.
-        if self.opened_mode() != before {
-            self.start_work(window, cx);
-        }
+        self.start_work(window, cx);
+        // All images are listed again.
+        self.show_current(cx);
         self.check_labels(window, cx);
-        cx.notify();
     }
 
     /// Warns when the label files are not in the format of the current mode.

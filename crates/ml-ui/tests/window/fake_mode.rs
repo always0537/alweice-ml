@@ -12,7 +12,9 @@ use gpui_kit::{
 };
 use ml_session::{Fit, Format, Label, LabelSet, Mode, ModeId, Parsed};
 use ml_ui::view::Point;
-use ml_ui::{Badge, Canvas, Desk, Labels, MainView, Mark, MarkBox, ModeView, Place, Tool, Work};
+use ml_ui::{
+    Badge, Canvas, Desk, ImageFile, Labels, MainView, Mark, MarkBox, ModeView, Place, Tool, Work,
+};
 
 pub const NEEDS_FILE: ModeId = "needs-file";
 pub const ALWAYS: ModeId = "always";
@@ -42,7 +44,7 @@ pub struct Log {
     keys: Arc<Mutex<Vec<String>>>,
     seen: Arc<Mutex<Vec<Vec<usize>>>>,
     takes_i: Arc<AtomicBool>,
-    labels: Arc<Mutex<Option<WeakEntity<Labels<Lines>>>>>,
+    desk: Arc<Mutex<Option<WeakEntity<Seat>>>>,
     main_view: Arc<Mutex<Option<WeakEntity<MainView>>>>,
 }
 
@@ -69,15 +71,13 @@ impl Log {
 
     /// The label of each image, as far as they were read.
     pub fn labels(&self, cx: &App) -> Vec<Option<Lines>> {
-        let labels = self.labels.lock().unwrap().clone().unwrap();
-        let labels = labels.upgrade().unwrap();
-        let set = labels.read(cx).set();
-        (0..set.count())
-            .map(|index| match set.get(index) {
-                Label::Ready(lines) => Some(lines.clone()),
-                _ => None,
-            })
-            .collect()
+        self.seat().read(cx).labels(cx)
+    }
+
+    /// The work that started last. Not there any more once that is dropped.
+    pub fn seat(&self) -> Entity<Seat> {
+        let seat = self.desk.lock().unwrap().clone().unwrap();
+        seat.upgrade().unwrap()
     }
 
     pub fn watch(&self, main_view: &Entity<MainView>) {
@@ -101,6 +101,30 @@ impl Log {
         if let Some(main_view) = &*self.main_view.lock().unwrap() {
             main_view.upgrade().unwrap().read(cx);
         }
+    }
+}
+
+/// What a work got from the main window, for the test to use.
+pub struct Seat {
+    labels: Entity<Labels<Lines>>,
+    #[allow(clippy::type_complexity)]
+    list_only: Rc<dyn Fn(Option<Vec<usize>>, &mut App)>,
+}
+
+impl Seat {
+    pub fn labels(&self, cx: &App) -> Vec<Option<Lines>> {
+        let set = self.labels.read(cx).set();
+        (0..set.count())
+            .map(|index| match set.get(index) {
+                Label::Ready(lines) => Some(lines.clone()),
+                _ => None,
+            })
+            .collect()
+    }
+
+    /// In the middle of an update, like a work that hears that a label changed.
+    pub fn list_only(&self, matches: Option<Vec<usize>>, cx: &mut App) {
+        (self.list_only)(matches, cx);
     }
 }
 
@@ -160,13 +184,25 @@ impl ModeView for FakeMode {
     fn start(&self, desk: Desk, _: &mut Window, cx: &mut App) -> Rc<dyn Work> {
         let folder = desk.root.file_name().unwrap().to_string_lossy();
         let read_only = if desk.read_only { " read-only" } else { "" };
-        let set = LabelSet::new(desk.images, desk.saver, format(), desk.read_only);
+        let removed = match &desk.removed[..] {
+            [] => String::new(),
+            removed => format!(" without {removed:?}"),
+        };
+        let mut set = LabelSet::new(desk.images, desk.saver, format(), desk.read_only);
+        for index in desk.removed {
+            set.remove(index);
+        }
         let labels = cx.new(|cx| Labels::new(set, cx));
-        *self.log.labels.lock().unwrap() = Some(labels.downgrade());
+        let seat = cx.new(|_| Seat {
+            labels: labels.clone(),
+            list_only: desk.list_only,
+        });
+        *self.log.desk.lock().unwrap() = Some(seat.downgrade());
         let marks_changed = desk.marks_changed;
         cx.observe(&labels, move |_, cx| marks_changed(cx)).detach();
         let work = FakeWork {
             labels,
+            _seat: seat,
             current: Cell::new(0),
             visible: RefCell::default(),
             name: format!("{} {folder}", self.id),
@@ -175,7 +211,7 @@ impl ModeView for FakeMode {
             panel: cx.new(|_| Panel(self.id)).into(),
             toolbar: cx.new(|_| Toolbar(self.id)).into(),
         };
-        work.write(format!("start {}{read_only}", work.name), cx);
+        work.write(format!("start {}{read_only}{removed}", work.name), cx);
         Rc::new(work)
     }
 }
@@ -192,6 +228,7 @@ fn format() -> Format<Lines> {
 
 struct FakeWork {
     labels: Entity<Labels<Lines>>,
+    _seat: Entity<Seat>,
     current: Cell<usize>,
     visible: RefCell<Vec<usize>>,
     /// The mode and the folder.
@@ -207,6 +244,11 @@ impl FakeWork {
         self.log.write(line, &self.canvas, cx);
     }
 
+    fn change_set(&self, cx: &mut App, change: impl FnOnce(&mut LabelSet<Lines>)) {
+        self.labels
+            .update(cx, |labels, cx| labels.change(cx, change));
+    }
+
     fn read_first(&self, cx: &mut App) {
         let (current, visible) = (self.current.get(), self.visible.borrow().clone());
         self.labels
@@ -216,14 +258,12 @@ impl FakeWork {
     /// Adds a line to the label of the current image.
     fn edit(&self, cx: &mut App) {
         let index = self.current.get();
-        self.labels.update(cx, |labels, cx| {
-            labels.change(cx, |set| {
-                if let Label::Ready(lines) = set.get(index) {
-                    let mut lines = lines.clone();
-                    lines.push("edited".to_string());
-                    set.edit(index, lines);
-                }
-            });
+        self.change_set(cx, |set| {
+            if let Label::Ready(lines) = set.get(index) {
+                let mut lines = lines.clone();
+                lines.push("edited".to_string());
+                set.edit(index, lines);
+            }
         });
     }
 }
@@ -240,6 +280,21 @@ impl Work for FakeWork {
         self.log.seen.lock().unwrap().push(visible.to_vec());
         self.visible.replace(visible.to_vec());
         self.read_first(cx);
+    }
+
+    fn removed(&self, index: usize, cx: &mut App) {
+        self.write(format!("removed {index}"), cx);
+        self.change_set(cx, |set| set.remove(index));
+    }
+
+    fn returned(&self, index: usize, cx: &mut App) {
+        self.write(format!("returned {index}"), cx);
+        self.change_set(cx, |set| set.put_back(index));
+    }
+
+    fn added(&self, images: Arc<[ImageFile]>, cx: &mut App) {
+        self.write(format!("added {}", images.len()), cx);
+        self.change_set(cx, |set| set.add(images));
     }
 
     fn right_panel(&self) -> AnyView {
@@ -282,6 +337,13 @@ impl Work for FakeWork {
         match key.key.as_str() {
             "x" => {
                 self.edit(cx);
+                true
+            }
+            "z" => {
+                let index = self.current.get();
+                self.change_set(cx, |set| {
+                    set.undo(index);
+                });
                 true
             }
             "i" => self.log.takes_i.load(Ordering::Relaxed),

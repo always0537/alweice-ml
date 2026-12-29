@@ -146,6 +146,30 @@ impl<'a> Screen<'a> {
         self.cx.run_until_parked();
     }
 
+    /// What a filter in the current mode does.
+    pub fn list_only(&mut self, matches: Option<&[usize]>) {
+        let matches = matches.map(<[usize]>::to_vec);
+        let seat = self.log.seat();
+        seat.update(self.cx, |seat, cx| seat.list_only(matches, cx));
+        self.cx.run_until_parked();
+    }
+
+    /// The names in the list of thumbnails, from top to bottom.
+    pub fn listed(&mut self) -> Vec<String> {
+        self.frame(|window, _| {
+            let mut items: Vec<_> = (0..1000_usize)
+                .filter_map(|index| window.try_find(("thumbnail", index)))
+                .map(|item| (item.bounds().top(), item.label().unwrap().to_string()))
+                .collect();
+            items.sort_by(|a, b| a.partial_cmp(b).unwrap());
+            items.into_iter().map(|(_, name)| name).collect()
+        })
+    }
+
+    pub fn is_disabled(&mut self, id: impl Into<ElementId>) -> bool {
+        self.frame(|window, _| window.find(id).disabled()) == Some(true)
+    }
+
     pub fn shows(&mut self, id: impl Into<ElementId>) -> bool {
         self.frame(|window, _| window.try_find(id).is_some())
     }

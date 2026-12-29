@@ -5,6 +5,7 @@ use std::sync::Arc;
 use gpui_kit::component::WindowExt;
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyView, App, Keystroke, Window};
+use ml_files::ImageFile;
 use ml_label::BoxLabels;
 use ml_session::{Format, LabelSet, Parsed};
 use ml_ui::{Desk, Labels, Mark, Tool, Work};
@@ -51,7 +52,10 @@ impl BoxWork {
             Characters::Shortcuts => CharacterKeys::On,
         };
         let state = cx.new(|cx| State::new(desk.root, desk.saver.clone(), character_keys, cx));
-        let set = LabelSet::new(desk.images, desk.saver, format(), desk.read_only);
+        let mut set = LabelSet::new(desk.images, desk.saver, format(), desk.read_only);
+        for index in desk.removed {
+            set.remove(index);
+        }
         let labels = cx.new(|cx| Labels::new(set, cx));
         let canvas = desk.canvas.entity_id();
         cx.observe(&state, move |_, cx| cx.notify(canvas)).detach();
@@ -74,6 +78,12 @@ impl BoxWork {
             panel: panel.into(),
             toolbar,
         })
+    }
+
+    fn change_set(&self, cx: &mut App, change: impl FnOnce(&mut LabelSet<BoxLabels>)) {
+        self.board
+            .labels
+            .update(cx, |labels, cx| labels.change(cx, change));
     }
 
     fn read_first(&self, cx: &mut App) {
@@ -111,6 +121,18 @@ impl Work for BoxWork {
     fn see(&self, visible: &[usize], cx: &mut App) {
         self.visible.replace(visible.to_vec());
         self.read_first(cx);
+    }
+
+    fn removed(&self, index: usize, cx: &mut App) {
+        self.change_set(cx, |set| set.remove(index));
+    }
+
+    fn returned(&self, index: usize, cx: &mut App) {
+        self.change_set(cx, |set| set.put_back(index));
+    }
+
+    fn added(&self, images: Arc<[ImageFile]>, cx: &mut App) {
+        self.change_set(cx, |set| set.add(images));
     }
 
     fn right_panel(&self) -> AnyView {
