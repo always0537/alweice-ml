@@ -9,4 +9,5 @@ mod opening;
 mod panels;
 mod reopening;
 mod thumbnails;
+mod unsaved;
 mod work;

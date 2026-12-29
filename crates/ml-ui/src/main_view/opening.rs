@@ -155,6 +155,7 @@ impl MainView {
     ) {
         self.session.open(prepared, mode);
         notice::clear(window, cx);
+        self.update_save_notice(window, cx);
         self.start_work(window, cx);
         self.show_current(cx);
         self.check_labels(window, cx);

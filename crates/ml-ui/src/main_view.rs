@@ -4,6 +4,7 @@ mod moving;
 mod notice;
 mod opening;
 mod toolbar;
+mod unsaved;
 mod working;
 
 use std::path::PathBuf;
@@ -110,6 +111,7 @@ impl MainView {
             scanning: None,
             _subscriptions: [focus_lost, picked, keys],
         };
+        this.watch_failed_saves(window, cx);
         if let Some(folder) = this.session.folder_to_reopen() {
             this.open_folder(folder, window, cx);
         }

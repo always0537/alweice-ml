@@ -85,6 +85,8 @@ impl<'a> Screen<'a> {
     }
 
     pub fn start_without_waiting(place: &Place, cx: &'a mut TestAppContext) -> Self {
+        // The thread that writes files wakes the window, at the latest when it ends.
+        cx.executor().allow_parking();
         cx.update(gpui_kit::init);
         cx.update(|cx| cx.set_reduce_motion(true));
         let state_file = place.state_file();
