@@ -10,10 +10,10 @@ use gpui_kit::{
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, RenderImage, ScrollDelta, ScrollEvent,
     SharedString, TestSupportExt, Window, canvas, div, point, px, rgba, size, white,
 };
-use image::{Frame, RgbaImage};
 use ml_files::ImageFile;
 use ml_image::Picture;
 
+use crate::loaded::{Loaded, drop_pictures};
 use crate::preload::{Item, Preload};
 use crate::texts;
 use crate::view::{Point, View};
@@ -50,12 +50,6 @@ struct Drag {
     button: MouseButton,
     /// Where the mouse was last, in canvas coordinates.
     last: Point,
-}
-
-struct Loaded {
-    image: Arc<RenderImage>,
-    /// The size in the file. The image itself may have been scaled down.
-    original: (u32, u32),
 }
 
 impl Canvas {
@@ -353,26 +347,11 @@ impl Loaded {
     }
 }
 
-fn drop_pictures(pictures: Vec<Loaded>, cx: &mut App) {
-    for picture in pictures {
-        cx.drop_image(picture.image, None);
-    }
-}
-
 fn read(path: &Path) -> Option<Item<Loaded>> {
     let picture = ml_image::load(path).ok()?;
     let bytes = picture.bgra.len() as u64;
-    let value = Loaded {
-        // `RenderImage` holds BGRA in a type named after RGBA.
-        image: render_image(picture.width, picture.height, picture.bgra)?,
-        original: picture.original,
-    };
+    let value = Loaded::new(picture)?;
     Some(Item { value, bytes })
-}
-
-pub fn render_image(width: u32, height: u32, bgra: Vec<u8>) -> Option<Arc<RenderImage>> {
-    let buffer = RgbaImage::from_raw(width, height, bgra)?;
-    Some(Arc::new(RenderImage::new(vec![Frame::new(buffer)])))
 }
 
 /// `image` has to be the one from the file: brightening twice loses detail.
@@ -385,7 +364,7 @@ fn brighten(image: &RenderImage, original: (u32, u32), percent: u16) -> Option<A
         original,
     };
     let picture = ml_image::brighten(&picture, percent);
-    render_image(picture.width, picture.height, picture.bgra)
+    Some(Loaded::new(picture)?.image)
 }
 
 struct Placed {

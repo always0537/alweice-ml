@@ -1,6 +1,7 @@
 //! What the app draws.
 
 mod canvas;
+mod loaded;
 mod main_view;
 mod mode_view;
 mod preload;

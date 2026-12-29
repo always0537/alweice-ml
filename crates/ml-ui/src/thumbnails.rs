@@ -10,12 +10,12 @@ use gpui_kit::component::{ActiveTheme, Icon};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, AnyView, App, Bounds, Context, Entity, EventEmitter, ObjectFit, Pixels, Point,
-    RenderImage, Role, ScrollStrategy, SharedString, TestSupportExt, UniformListDecoration,
+    Role, ScrollStrategy, SharedString, TestSupportExt, UniformListDecoration,
     UniformListScrollHandle, Window, div, img, px, uniform_list,
 };
 use ml_files::ImageFile;
 
-use crate::canvas::render_image;
+use crate::loaded::{Loaded, drop_pictures};
 use crate::texts;
 
 use queue::Queue;
@@ -40,12 +40,6 @@ pub struct Thumbnails {
 pub struct Picked(pub usize);
 
 impl EventEmitter<Picked> for Thumbnails {}
-
-struct Loaded {
-    image: Arc<RenderImage>,
-    /// The size in the file.
-    original: (u32, u32),
-}
 
 impl Thumbnails {
     pub fn new() -> Self {
@@ -95,11 +89,7 @@ impl Thumbnails {
         for key in self.queue.start() {
             let path = images[key.1].path.clone();
             let reading = cx.background_spawn(async move {
-                let picture = ml_image::thumbnail(&path, MAX_SIZE).ok()?;
-                Some(Loaded {
-                    image: render_image(picture.width, picture.height, picture.bgra)?,
-                    original: picture.original,
-                })
+                Loaded::new(ml_image::thumbnail(&path, MAX_SIZE).ok()?)
             });
             cx.spawn(async move |this, cx| {
                 let loaded = reading.await;
@@ -233,12 +223,6 @@ fn details_tooltip(
             .test_support()
     })
     .build(window, cx)
-}
-
-fn drop_pictures(pictures: Vec<Loaded>, cx: &mut App) {
-    for picture in pictures {
-        cx.drop_image(picture.image, None);
-    }
 }
 
 /// Reads the pictures of the items on the screen. The function that builds the
