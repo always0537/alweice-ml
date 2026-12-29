@@ -1,0 +1,5 @@
+//! Drives the main window with a mode that only labels boxes, without showing
+//! it. Each test has its own temporary folder for the images and the state file.
+
+mod common;
+mod editing;

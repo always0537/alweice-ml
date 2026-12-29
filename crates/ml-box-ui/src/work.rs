@@ -1,0 +1,93 @@
+use std::ops::Range;
+use std::rc::Rc;
+use std::sync::Arc;
+
+use gpui_kit::prelude::*;
+use gpui_kit::{AnyView, App, Keystroke, Window};
+use ml_label::BoxLabels;
+use ml_session::{Format, LabelSet, Parsed};
+use ml_ui::{Desk, Labels, Mark, Tool, Work};
+
+use crate::board::{Board, State};
+use crate::keys::action;
+use crate::panel::Panel;
+use crate::tool::BoxTool;
+
+/// The labeling of one folder with boxes.
+pub struct BoxWork {
+    board: Board,
+    read_only: bool,
+    panel: AnyView,
+}
+
+impl BoxWork {
+    pub fn start(desk: Desk, _: &mut Window, cx: &mut App) -> Rc<dyn Work> {
+        let state = cx.new(|cx| State::new(&desk.root, desk.saver.clone(), cx));
+        let set = LabelSet::new(desk.images, desk.saver, format(), desk.read_only);
+        let labels = cx.new(|cx| Labels::new(set, cx));
+        let canvas = desk.canvas.entity_id();
+        cx.observe(&state, move |_, cx| cx.notify(canvas)).detach();
+        let marks_changed = desk.marks_changed;
+        cx.observe(&labels, move |_, cx| {
+            cx.notify(canvas);
+            marks_changed(cx);
+        })
+        .detach();
+        Rc::new(Self {
+            board: Board::new(&desk.canvas, labels, state),
+            read_only: desk.read_only,
+            panel: cx.new(|_| Panel).into(),
+        })
+    }
+}
+
+fn format() -> Format<BoxLabels> {
+    Format {
+        parse: Arc::new(|text| {
+            let content = BoxLabels::parse(text);
+            Parsed {
+                fits: !content.boxes.is_empty() || content.kept.is_empty(),
+                content,
+            }
+        }),
+        to_text: BoxLabels::to_text,
+    }
+}
+
+impl Work for BoxWork {
+    fn show(&self, index: usize, _: &mut Window, cx: &mut App) {
+        self.board.state.update(cx, |state, cx| {
+            state.index = index;
+            state.gesture.another_image();
+            cx.notify();
+        });
+        self.board
+            .labels
+            .update(cx, |labels, _| labels.first(index, 0..0));
+    }
+
+    fn see(&self, _: Range<usize>, _: &mut App) {}
+
+    fn right_panel(&self) -> AnyView {
+        self.panel.clone()
+    }
+
+    fn toolbar(&self) -> Option<AnyView> {
+        None
+    }
+
+    fn tool(&self) -> Option<Rc<dyn Tool>> {
+        (!self.read_only).then(|| Rc::new(BoxTool(self.board.clone())) as Rc<dyn Tool>)
+    }
+
+    fn mark(&self, _: usize, _: &App) -> Mark {
+        Mark::default()
+    }
+
+    fn key(&self, key: &Keystroke, _: &mut Window, cx: &mut App) -> bool {
+        if self.read_only || !self.board.has_picture(cx) {
+            return false;
+        }
+        action(key).is_some_and(|action| self.board.act(action, cx))
+    }
+}

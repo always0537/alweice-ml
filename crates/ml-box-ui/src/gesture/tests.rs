@@ -736,3 +736,29 @@ fn the_cursor_shows_what_a_press_would_do() {
     hand.can_edit = false;
     assert_eq!(hand.cursor(150.0, 150.0), CursorStyle::Arrow);
 }
+
+#[test]
+fn the_arrow_keys_go_around() {
+    for (count, clicked, previous, next) in [
+        (3, None, Some(2), Some(0)),
+        (3, Some(0), Some(2), Some(1)),
+        (3, Some(1), Some(0), Some(2)),
+        (3, Some(2), Some(1), Some(0)),
+        (1, None, Some(0), Some(0)),
+        (1, Some(0), Some(0), Some(0)),
+        (0, None, None, None),
+    ] {
+        for (action, expected) in [
+            (Action::SelectPrevious, previous),
+            (Action::SelectNext, next),
+        ] {
+            let mut hand = Hand::new(&THREE[..count]);
+            if let Some(index) = clicked {
+                hand.click(150.0 + 200.0 * index as f64, 150.0);
+            }
+            assert_eq!(hand.gesture.selected(), clicked);
+            hand.act(action);
+            assert_eq!(hand.gesture.selected(), expected, "{count} {clicked:?}");
+        }
+    }
+}
