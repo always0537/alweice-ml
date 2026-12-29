@@ -61,6 +61,53 @@ impl BoxLabels {
             .collect();
         Some(lines.join("\n"))
     }
+
+    /// Moves every box to whole pixels and cuts it at the edges of the image. A
+    /// box that would become empty keeps its numbers instead: a width of 0 is not
+    /// read as a box again.
+    pub fn aligned(mut self, image: (u32, u32)) -> Self {
+        for label in &mut self.boxes {
+            label.align(image);
+        }
+        self
+    }
+}
+
+impl LabelBox {
+    /// Takes the edges in pixels. `None` when less than one pixel is left of the
+    /// box inside the image.
+    pub fn from_pixels(
+        class: u32,
+        left: f64,
+        top: f64,
+        right: f64,
+        bottom: f64,
+        image: (u32, u32),
+    ) -> Option<Self> {
+        let (x, width) = ratio_from_pixels(left, right, image.0);
+        let (y, height) = ratio_from_pixels(top, bottom, image.1);
+        let mut label = Self {
+            class,
+            x,
+            y,
+            width,
+            height,
+            extra: None,
+        };
+        label.align(image).then_some(label)
+    }
+
+    /// Whether the box still covers a pixel in both directions; it does not
+    /// change otherwise.
+    fn align(&mut self, image: (u32, u32)) -> bool {
+        let horizontal = align_side(self.x, self.width, image.0);
+        let vertical = align_side(self.y, self.height, image.1);
+        let (Some((x, width)), Some((y, height))) = (horizontal, vertical) else {
+            return false;
+        };
+        (self.x, self.y, self.width, self.height) = (x, y, width, height);
+        true
+    }
 }
 
 fn parse_box(line: &str) -> Option<LabelBox> {
@@ -114,4 +161,29 @@ fn box_line(label: &LabelBox) -> String {
         Some(extra) => format!("{line} {extra}"),
         None => line,
     }
+}
+
+/// The center and the length, as fractions of `size`.
+fn ratio_from_pixels(low: f64, high: f64, size: u32) -> (f64, f64) {
+    let size = f64::from(size);
+    let low = low.max(0.0) / size;
+    let high = high.min(size) / size;
+    ((low + high) / 2.0, high - low)
+}
+
+/// Other labeling tools that read the same folder calculate in this order. Any
+/// other order, also one that is equal on paper, changes the last digits of the
+/// numbers in the file.
+fn align_side(center: f64, length: f64, size: u32) -> Option<(f64, f64)> {
+    let size = f64::from(size);
+    let start = ((center - length / 2.0) * size).round();
+    let pixels = (length * size).round();
+    let center = (start + pixels / 2.0) / size;
+    let length = pixels / size;
+    let low = (center - length / 2.0).max(0.0);
+    let high = (center + length / 2.0).min(1.0);
+    let length = high - low;
+    let center = low + length / 2.0;
+    // An empty side can be a tiny number instead of 0, so compare in pixels.
+    (length * size >= 0.5).then_some((center, length))
 }
