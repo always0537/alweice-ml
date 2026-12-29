@@ -9,10 +9,11 @@ use gpui_kit::base::Root;
 use gpui_kit::prelude::*;
 use gpui_kit::test::{TestEventExt, TestWindowExt};
 use gpui_kit::{
-    AnyWindowHandle, App, Bounds, Context, Entity, InputEvent, MouseButton, Pixels, Point,
-    ScrollDelta, ScrollEvent, TestAppContext, Window, div, point, px, size,
+    AnyWindowHandle, App, Bounds, Context, Entity, InputEvent, Modifiers, MouseButton, Pixels,
+    Point, ScrollDelta, ScrollEvent, TestAppContext, Window, div, point, px, size,
 };
-use image::{Rgb, RgbImage};
+use image::codecs::jpeg::JpegEncoder;
+use image::{ImageEncoder, Rgb, RgbImage};
 use ml_files::ImageFile;
 use ml_ui::Canvas;
 use tempfile::TempDir;
@@ -91,6 +92,17 @@ impl<'a> Screen<'a> {
 
     fn message(&mut self) -> Option<String> {
         self.label("canvas-message")
+    }
+
+    fn info(&mut self) -> Option<String> {
+        self.label("canvas-info")
+    }
+
+    /// The last line of the info.
+    #[track_caller]
+    fn assert_brightness(&mut self, percent: u16) {
+        let info = self.info().unwrap();
+        assert_eq!(info.lines().last(), Some(&*format!("亮度 {percent}%")));
     }
 
     /// The name of the picture on the screen.
@@ -359,4 +371,168 @@ fn a_double_click_and_fit_undo_the_zoom(cx: &mut TestAppContext) {
     zoom_and_move(&mut screen);
     screen.canvas(|canvas, cx| canvas.fit(cx));
     screen.assert_picture_at(FITTED);
+}
+
+#[gpui_kit::test]
+fn a_new_canvas_size_fits_the_picture_again(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+    screen.canvas(|canvas, cx| {
+        canvas.toggle_info(cx);
+        canvas.change_brightness(3, cx);
+    });
+    screen.scroll(at(216.0, 208.0), 1.0);
+
+    let half = size(px(LEFT + 400.0), px(TOP + 300.0));
+    screen.cx.simulate_window_resize(screen.window, half);
+    screen.assert_picture_at([8.0, 54.0, 384.0, 192.0]);
+    screen.assert_brightness(130);
+}
+
+#[gpui_kit::test]
+fn brightness_changes_in_steps_and_stops_at_the_limits(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+    screen.canvas(|canvas, cx| canvas.toggle_info(cx));
+    screen.assert_brightness(100);
+
+    for (steps, expected) in [(1, 110), (-1, 100)] {
+        screen.canvas(|canvas, cx| canvas.change_brightness(steps, cx));
+        screen.assert_brightness(expected);
+    }
+    for (step, expected) in [(1, 300), (-1, 10)] {
+        for _ in 0..40 {
+            screen.canvas(|canvas, cx| canvas.change_brightness(step, cx));
+        }
+        screen.assert_brightness(expected);
+    }
+}
+
+#[gpui_kit::test]
+fn alt_and_the_wheel_change_the_brightness(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+    screen.canvas(|canvas, cx| canvas.toggle_info(cx));
+
+    screen.frame(|window, cx| window.change_modifiers(Modifiers::alt(), cx));
+    for (lines, expected) in [(3.0, 110), (1.0, 120), (-3.0, 110)] {
+        screen.scroll(at(216.0, 208.0), lines);
+        screen.assert_brightness(expected);
+        screen.assert_picture_at(FITTED);
+    }
+}
+
+#[gpui_kit::test]
+fn another_image_resets_the_zoom_and_the_brightness(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 2);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+    screen.canvas(|canvas, cx| {
+        canvas.toggle_info(cx);
+        canvas.change_brightness(1, cx);
+    });
+    screen.scroll(at(216.0, 208.0), 1.0);
+
+    screen.show_and_wait(&images, 1, Some(0));
+    screen.assert_picture_at([-8.0, 96.0, 860.16, 430.08]);
+    screen.assert_brightness(110);
+
+    screen.show_and_wait(&images, 1, Some(1));
+    screen.assert_picture_at(FITTED);
+    screen.assert_brightness(100);
+}
+
+#[gpui_kit::test]
+fn another_image_ends_the_drag(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 2);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+
+    screen.frame(|window, cx| window.pointer_down(at(300.0, 300.0), MouseButton::Right, cx));
+    screen.show_and_wait(&images, 1, Some(1));
+    screen.frame(|window, cx| {
+        window.pointer_move(at(400.0, 300.0), Some(MouseButton::Right), cx);
+    });
+    screen.assert_picture_at(FITTED);
+}
+
+#[gpui_kit::test]
+fn info_can_be_turned_on_and_off(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 2);
+    let mut screen = Screen::open(cx);
+    screen.show_and_wait(&images, 1, Some(0));
+    assert_eq!(screen.info(), None);
+
+    // 1000 × 500 pixels of 3 bytes and a header of 54 bytes.
+    let info = |name: &str| Some(format!("{name}\n1000 × 500 px\n1.4 MB\n亮度 100%"));
+    screen.canvas(|canvas, cx| canvas.toggle_info(cx));
+    assert_eq!(screen.info(), info("0.bmp"));
+    screen.show_and_wait(&images, 1, Some(1));
+    assert_eq!(screen.info(), info("1.bmp"));
+
+    screen.canvas(|canvas, cx| canvas.toggle_info(cx));
+    assert_eq!(screen.info(), None);
+    screen.show_and_wait(&images, 1, Some(0));
+    assert_eq!(screen.info(), None);
+}
+
+#[gpui_kit::test]
+fn nothing_but_the_info_changes_without_a_picture(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let images = save_many(&folder, 1);
+    let mut screen = Screen::open(cx);
+
+    screen.show(&images, 1, Some(0));
+    screen.canvas(|canvas, cx| {
+        canvas.change_brightness(1, cx);
+        canvas.toggle_info(cx);
+    });
+    screen.scroll(at(216.0, 208.0), 1.0);
+    assert_eq!(screen.info(), None);
+
+    screen.cx.run_until_parked();
+    screen.assert_picture_at(FITTED);
+    screen.assert_brightness(100);
+}
+
+/// The smallest EXIF block that says "turn the picture 90° to the right".
+const TURN_RIGHT: &[u8] = b"II\x2A\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0\x06\0\0\0\0\0\0\0";
+
+#[gpui_kit::test]
+fn sizes_are_the_upright_ones_from_the_file(cx: &mut TestAppContext) {
+    let folder = TempDir::new().unwrap();
+    let turned = folder.path().join("turned.jpg");
+    let mut bytes = Vec::new();
+    let mut encoder = JpegEncoder::new(&mut bytes);
+    encoder.set_exif_metadata(TURN_RIGHT.to_vec()).unwrap();
+    encoder.encode_image(&RgbImage::new(40, 20)).unwrap();
+    fs::write(&turned, bytes).unwrap();
+    let images: Arc<[ImageFile]> = Arc::new([
+        image_file(turned),
+        // One more than the graphics card can hold.
+        save(&folder, "wide.bmp", 16385, 200),
+        save(&folder, "a.tiff", 1000, 500),
+    ]);
+    let mut screen = Screen::open(cx);
+    screen.canvas(|canvas, cx| canvas.toggle_info(cx));
+
+    for (index, expected_size, expected_place) in [
+        (0, "20 × 40 px", [256.0, 12.0, 288.0, 576.0]),
+        (1, "16385 × 200 px", [16.0, 295.31, 768.0, 9.37]),
+        (2, "1000 × 500 px", FITTED),
+    ] {
+        screen.show_and_wait(&images, 1, Some(index));
+        let info = screen.info().unwrap();
+        assert_eq!(info.lines().nth(1), Some(expected_size));
+        screen.assert_picture_at(expected_place);
+    }
 }

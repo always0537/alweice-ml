@@ -1,3 +1,6 @@
+#[cfg(test)]
+mod tests;
+
 use std::path::Path;
 use std::sync::Arc;
 
@@ -5,10 +8,11 @@ use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Bounds, ContentMask, Context, Corners, DispatchPhase, Entity, MouseButton,
     MouseDownEvent, MouseMoveEvent, MouseUpEvent, Pixels, RenderImage, ScrollDelta, ScrollEvent,
-    SharedString, Task, TestSupportExt, Window, canvas, div, point, px, size,
+    SharedString, Task, TestSupportExt, Window, canvas, div, point, px, rgba, size, white,
 };
 use image::{Frame, RgbaImage};
 use ml_files::ImageFile;
+use ml_image::Picture;
 
 use crate::texts;
 use crate::view::{Point, View};
@@ -25,6 +29,20 @@ pub struct Canvas {
     /// `None` while the picture is fitted.
     view: Option<View>,
     drag: Option<Drag>,
+    /// In percent.
+    brightness: u16,
+    /// Stays on the screen until the picture for a newer brightness is ready.
+    /// `None` while the brightness is 100%.
+    brightened: Option<Brightened>,
+    brightening: bool,
+    info: bool,
+}
+
+const NORMAL_BRIGHTNESS: u16 = 100;
+
+struct Brightened {
+    image: Arc<RenderImage>,
+    percent: u16,
 }
 
 struct Drag {
@@ -59,6 +77,10 @@ impl Canvas {
             area: Bounds::default(),
             view: None,
             drag: None,
+            brightness: NORMAL_BRIGHTNESS,
+            brightened: None,
+            brightening: false,
+            info: false,
         }
     }
 
@@ -79,6 +101,8 @@ impl Canvas {
         self.index = index;
         self.view = None;
         self.drag = None;
+        self.brightness = NORMAL_BRIGHTNESS;
+        self.drop_brightened(cx);
         let previous = match self.file().map(|file| file.path.clone()) {
             Some(path) => {
                 let reading = cx.background_spawn(async move { read(&path) });
@@ -103,6 +127,72 @@ impl Canvas {
     pub fn fit(&mut self, cx: &mut Context<Self>) {
         self.view = None;
         cx.notify();
+    }
+
+    /// One step is 10%.
+    pub fn change_brightness(&mut self, steps: i32, cx: &mut Context<Self>) {
+        if self.ready().is_none() {
+            return;
+        }
+        let percent = i32::from(self.brightness).saturating_add(steps.saturating_mul(10));
+        self.brightness = percent.clamp(10, 300) as u16;
+        if self.brightness == NORMAL_BRIGHTNESS {
+            self.drop_brightened(cx);
+        }
+        self.brighten(cx);
+        cx.notify();
+    }
+
+    pub fn toggle_info(&mut self, cx: &mut Context<Self>) {
+        self.info = !self.info;
+        cx.notify();
+    }
+
+    /// Works on one brightness at a time. The steps that come in meanwhile are
+    /// skipped, except for the last one.
+    fn brighten(&mut self, cx: &mut Context<Self>) {
+        let shown = self
+            .brightened
+            .as_ref()
+            .map_or(NORMAL_BRIGHTNESS, |brightened| brightened.percent);
+        if self.brightening || shown == self.brightness {
+            return;
+        }
+        let Some(loaded) = self.ready() else {
+            return;
+        };
+        let (image, original) = (loaded.image.clone(), loaded.original);
+        let wanted = (self.opened, self.index, self.brightness);
+        let percent = self.brightness;
+        self.brightening = true;
+        let brightening = cx.background_spawn(async move { brighten(&image, original, percent) });
+        cx.spawn(async move |this, cx| {
+            let image = brightening.await;
+            this.update(cx, |this, cx| {
+                this.brightening = false;
+                if wanted != (this.opened, this.index, this.brightness) {
+                    this.brighten(cx);
+                } else if let Some(image) = image {
+                    this.drop_brightened(cx);
+                    this.brightened = Some(Brightened { image, percent });
+                    cx.notify();
+                }
+            })
+            .ok();
+        })
+        .detach();
+    }
+
+    fn drop_brightened(&mut self, cx: &mut Context<Self>) {
+        if let Some(brightened) = self.brightened.take() {
+            cx.drop_image(brightened.image, None);
+        }
+    }
+
+    fn info(&self) -> Option<SharedString> {
+        let loaded = self.ready().filter(|_| self.info)?;
+        let info = texts::info(self.file()?, loaded.original, self.brightness);
+        Some(info.into())
     }
 
     fn file(&self) -> Option<&ImageFile> {
@@ -152,7 +242,11 @@ impl Canvas {
         );
         Some(Placed {
             bounds,
-            image: loaded.image.clone(),
+            image: self
+                .brightened
+                .as_ref()
+                .map_or(&loaded.image, |brightened| &brightened.image)
+                .clone(),
             name: self.file()?.name.clone().into(),
         })
     }
@@ -171,12 +265,16 @@ impl Canvas {
             ScrollDelta::Lines(delta) => delta.y,
             ScrollDelta::Pixels(delta) => delta.y.into(),
         };
-        let Some(view) = self.current_view() else {
-            return;
-        };
         if up == 0.0 {
             return;
         }
+        if event.modifiers.alt {
+            self.change_brightness(if up > 0.0 { 1 } else { -1 }, cx);
+            return;
+        }
+        let Some(view) = self.current_view() else {
+            return;
+        };
         let at = self.in_canvas(event.position);
         self.view = Some(if up > 0.0 {
             view.zoom_in(at)
@@ -271,6 +369,19 @@ fn render_image(width: u32, height: u32, bgra: Vec<u8>) -> Option<Arc<RenderImag
     Some(Arc::new(RenderImage::new(vec![Frame::new(buffer)])))
 }
 
+/// `image` has to be the one from the file: brightening twice loses detail.
+fn brighten(image: &RenderImage, original: (u32, u32), percent: u16) -> Option<Arc<RenderImage>> {
+    let size = image.size(0);
+    let picture = Picture {
+        width: size.width.into(),
+        height: size.height.into(),
+        bgra: image.as_bytes(0)?.to_vec(),
+        original,
+    };
+    let picture = ml_image::brighten(&picture, percent);
+    render_image(picture.width, picture.height, picture.bgra)
+}
+
 struct Placed {
     bounds: Bounds<Pixels>,
     image: Arc<RenderImage>,
@@ -306,6 +417,9 @@ impl Render for Canvas {
         let picture = canvas(
             move |area, window, cx| {
                 let placed = this.update(cx, |this, _| {
+                    if this.area.size != area.size {
+                        this.view = None;
+                    }
                     this.area = area;
                     this.place()
                 })?;
@@ -363,6 +477,24 @@ impl Render for Canvas {
                                 .child(message)
                                 .test_support(),
                         ),
+                )
+            })
+            .when_some(self.info(), |this, info| {
+                this.child(
+                    div()
+                        .id("canvas-info")
+                        .aria_label(info.clone())
+                        .absolute()
+                        .left_2()
+                        .bottom_2()
+                        .px_2()
+                        .py_1()
+                        .rounded_sm()
+                        .bg(rgba(0x000000b0))
+                        .text_color(white())
+                        .text_sm()
+                        .child(info)
+                        .test_support(),
                 )
             })
             .test_support()
