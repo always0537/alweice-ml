@@ -157,7 +157,12 @@ fn mouse_moved(this: &Entity<Canvas>, event: &MouseMoveEvent, window: &mut Windo
     // With several buttons held the event names only one of them, so another
     // button does not mean that this one was released.
     if event.pressed_button.is_none() {
-        this.update(cx, |canvas, _| canvas.drag = None);
+        this.update(cx, |canvas, cx| {
+            if canvas.drag.take().is_some() {
+                // The cursor still shows the drag.
+                cx.notify();
+            }
+        });
         lose_press(this, cx);
     }
     let at = this.read(cx).in_canvas(event.position);
