@@ -7,8 +7,10 @@ mod mode_view;
 mod preload;
 mod texts;
 mod thumbnails;
+mod tool;
 pub mod view;
 
 pub use canvas::Canvas;
 pub use main_view::MainView;
 pub use mode_view::ModeView;
+pub use tool::{Place, Tool};

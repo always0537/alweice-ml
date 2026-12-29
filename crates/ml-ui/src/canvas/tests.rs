@@ -35,7 +35,7 @@ fn act(
 fn pixel(window: WindowHandle<Canvas>, cx: &mut TestAppContext) -> [u8; 4] {
     window
         .update(cx, |canvas, _, _| {
-            let image = canvas.place().unwrap().image;
+            let image = canvas.placed().unwrap().image;
             *image.as_bytes(0).unwrap().first_chunk().unwrap()
         })
         .unwrap()
@@ -96,4 +96,16 @@ fn a_late_brightness_does_not_reach_the_next_image(cx: &mut TestAppContext) {
     });
     cx.run_until_parked();
     assert_eq!(pixel(window, cx), [20, 20, 20, 255]);
+}
+
+#[test]
+fn only_going_out_counts_as_leaving_the_window() {
+    for (was, is, left) in [
+        (false, false, false),
+        (false, true, false),
+        (true, true, false),
+        (true, false, true),
+    ] {
+        assert_eq!(mouse::has_left(was, is), left, "{was} {is}");
+    }
 }
