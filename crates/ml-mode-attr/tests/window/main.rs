@@ -4,5 +4,6 @@
 mod choosing;
 mod clearing;
 mod common;
+mod deleting;
 mod locked;
 mod panel;

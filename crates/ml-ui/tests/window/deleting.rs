@@ -86,8 +86,16 @@ fn an_unread_label_is_not_lost(cx: &mut TestAppContext) {
     let deleted = folder.join(".deleted/000.txt");
     assert_eq!(text(&deleted), Some(own_label(0)));
     assert_eq!(screen.labels()[0], None);
+    assert!(!folder.join("000.txt").exists());
+
+    // The pictures ahead were on their way too when it moved.
+    screen.click("toolbar-restore");
+    screen.assert_label("canvas-picture", "000.bmp");
+    assert!(!screen.shows("canvas-message"));
+    assert!(screen.shows(("thumbnail-picture", 0_usize)));
+    assert_eq!(screen.labels()[0], lines(&own_label(0)));
     screen.close();
-    assert_eq!(places(&folder, "000.txt"), MOVED);
+    assert_eq!(text(folder.join("000.txt")), Some(own_label(0)));
 }
 
 #[gpui_kit::test]
@@ -278,6 +286,12 @@ fn a_filter_waits_for_the_move(cx: &mut TestAppContext) {
     screen.cx.run_until_parked();
     assert_eq!(screen.listed(), ["000.bmp", "002.bmp"]);
     assert_eq!(places(&folder, "001.bmp"), MOVED);
+
+    screen.click_without_waiting("toolbar-restore");
+    screen.list_only_without_waiting(Some(&[0, 3]));
+    screen.cx.run_until_parked();
+    assert_eq!(screen.listed(), ["000.bmp", "001.bmp", "003.bmp"]);
+    screen.assert_label("canvas-picture", "001.bmp");
 }
 
 #[gpui_kit::test]
@@ -329,6 +343,12 @@ fn the_last_image_can_be_deleted(cx: &mut TestAppContext) {
     screen.assert_label("thumbnails-message", "資料夾內沒有圖片");
     screen.assert_label("toolbar-position", "0 / 0");
     assert!(screen.is_disabled("toolbar-delete"));
+
+    assert!(!screen.is_disabled("toolbar-restore"));
+    screen.click("toolbar-restore");
+    screen.assert_label("canvas-picture", "000.bmp");
+    screen.assert_label("toolbar-position", "1 / 1");
+    assert!(screen.shows("fake-panel"));
 }
 
 #[gpui_kit::test]

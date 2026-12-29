@@ -29,7 +29,7 @@ use crate::thumbnails::{Picked, Thumbnails};
 
 pub use notice::show as show_notice;
 
-use moving_files::Moving;
+use moving_files::{Deleted, Moving};
 use opening::Scanning;
 use toolbar::tool;
 use working::Working;
@@ -63,6 +63,9 @@ pub struct MainView {
     asking_to_close: bool,
     scanning: Option<Scanning>,
     moving: Option<Moving>,
+    /// What was deleted since the folder was opened and can be restored, the last one
+    /// at the end.
+    deleted: Vec<Deleted>,
     /// Images of the open folder whose label went to `.deleted` without them and
     /// could not be moved back. Reading it again would find none, and the next edit
     /// would make a second one. So nobody can edit these until the folder is opened
@@ -129,6 +132,7 @@ impl MainView {
             asking_to_close: false,
             scanning: None,
             moving: None,
+            deleted: Vec::new(),
             lost_labels: Vec::new(),
             _subscriptions: [focus_lost, picked, keys, quit],
         };

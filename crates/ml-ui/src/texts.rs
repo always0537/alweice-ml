@@ -44,6 +44,8 @@ pub const DISCARD_AND_CLOSE: &str = "放棄並關閉";
 pub const DELETE_IMAGE_BUTTON: &str = "刪除目前圖片 (Delete)";
 pub const DELETE_IMAGE: &str = "刪除目前圖片";
 pub const DELETE: &str = "刪除";
+pub const RESTORE_LAST: &str = "還原上一次刪除";
+pub const TRY_IN_TRASH: &str = "可以到垃圾桶處理。";
 
 pub const START_OVER: &str = "改用這個格式";
 pub const START_OVER_WARNING: &str =
@@ -112,6 +114,25 @@ pub fn not_deleted(file: &Path) -> String {
         "沒有刪除，因為這個檔案搬不動，可能正被其他程式使用：{}",
         file.display()
     )
+}
+
+pub fn not_restored_unsaved(label: &Path) -> String {
+    format!("標註存不進去，所以沒有還原圖片：{}", label.display())
+}
+
+pub fn not_restored(file: &Path) -> String {
+    format!(
+        "沒有還原，因為這個檔案搬不動，可能不見了或正被其他程式使用：{}",
+        file.display()
+    )
+}
+
+pub fn not_restored_file_exists(file: &Path) -> String {
+    format!("沒有還原，因為原本的位置已經有檔案：{}", file.display())
+}
+
+pub fn kept_label(name: &str) -> String {
+    format!("已還原「{name}」，沿用現在的標註，.deleted 裡的標註檔留著。")
 }
 
 pub fn unreadable(name: &str) -> String {

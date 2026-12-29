@@ -141,12 +141,22 @@ impl MainView {
         if self.session.folder().is_none() || self.session.is_trash() {
             return None;
         }
-        let tools = div().flex().items_center().gap_1().child(
-            tool("toolbar-delete", texts::DELETE_IMAGE_BUTTON)
-                .icon(IconName::ImageMinus)
-                .disabled(self.current().is_none())
-                .on_click(Self::on_free(cx, Self::ask_to_delete)),
-        );
+        let tools = div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .child(
+                tool("toolbar-delete", texts::DELETE_IMAGE_BUTTON)
+                    .icon(IconName::ImageMinus)
+                    .disabled(self.current().is_none())
+                    .on_click(Self::on_free(cx, Self::ask_to_delete)),
+            )
+            .child(
+                tool("toolbar-restore", texts::RESTORE_LAST)
+                    .icon(IconName::RotateCcw)
+                    .disabled(self.deleted.is_empty())
+                    .on_click(Self::on_free(cx, Self::restore_last)),
+            );
         Some(tools)
     }
 }

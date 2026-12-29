@@ -18,7 +18,15 @@ use ml_ui::{MainView, ModeView};
 
 icon_assets!(
     MoreIcons,
-    [BrushCleaning, Crosshair, Eraser, ImageMinus, Trash, Type]
+    [
+        BrushCleaning,
+        Crosshair,
+        Eraser,
+        ImageMinus,
+        RotateCcw,
+        Trash,
+        Type
+    ]
 );
 
 /// The icons of the app. GPUI Kit only brings the ones of its own components, and

@@ -17,14 +17,15 @@ use gpui_kit::component::WindowExt;
 use gpui_kit::component::notification::NotificationType;
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, KeyDownEvent, SharedString, TestSupportExt, Window, div};
-use ml_files::{MoveProblem, delete_image, label_path};
-use ml_session::Saver;
+use ml_files::{MoveProblem, Restored, delete_image, label_path, restore_image};
+use ml_session::{DELETED_FOLDER, Saver};
 
 use super::MainView;
 use super::notice;
 use super::unsaved::shown_path;
 use super::working::has_focus;
 use crate::dialog::{Act, Buttons};
+use crate::mode_view::Work;
 use crate::texts;
 
 /// Which image is on its way. At the end only this counts, and not the current image.
@@ -41,6 +42,13 @@ impl Moving {
     pub fn list_later(&mut self, opened: u64, matches: Option<Vec<usize>>) {
         self.lists.insert(opened, matches);
     }
+}
+
+/// An image that can be restored.
+pub struct Deleted {
+    index: usize,
+    /// Where it is in `.deleted`.
+    file: PathBuf,
 }
 
 /// Why the files are where they were.
@@ -65,6 +73,16 @@ impl Problem {
             Self::Move(MoveProblem::Exists(file) | MoveProblem::Failed(file)) => {
                 texts::not_deleted(shown_path(file, root))
             }
+        }
+    }
+
+    fn not_restored(&self, root: Option<&Path>) -> String {
+        match self {
+            Self::Unsaved(label) => texts::not_restored_unsaved(shown_path(label, root)),
+            Self::Move(MoveProblem::Exists(file)) => {
+                texts::not_restored_file_exists(shown_path(file, root))
+            }
+            Self::Move(MoveProblem::Failed(file)) => texts::not_restored(shown_path(file, root)),
         }
     }
 }
@@ -152,11 +170,15 @@ impl MainView {
             }
         };
         let end = move |this: &mut Self,
-                        result: Result<_, Problem>,
+                        result: Result<ml_files::Deleted, Problem>,
                         window: &mut Window,
                         cx: &mut Context<Self>| {
             match result {
-                Ok(_) => {
+                Ok(deleted) => {
+                    this.deleted.push(Deleted {
+                        index,
+                        file: deleted.image,
+                    });
                     this.change_session(|session| session.remove(index), window, cx);
                     false
                 }
@@ -171,15 +193,60 @@ impl MainView {
                 }
             }
         };
-        self.move_files(opened, index, delete, end, window, cx);
+        let work = self.working.as_ref().map(|working| working.work.clone());
+        self.move_files((opened, index), work, delete, end, window, cx);
+    }
+
+    pub(super) fn restore_last(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        let Some(folder) = self.session.folder() else {
+            return;
+        };
+        // Also when it fails: the images deleted before must not have to wait for
+        // this one.
+        let Some(Deleted { index, file }) = self.deleted.pop() else {
+            return;
+        };
+        let opened = folder.opened;
+        let trash = folder.root.join(DELETED_FOLDER);
+        let image = folder.images[index].clone();
+        let saver = self.session.saver();
+        let restore = move || {
+            settle(&saver, &image.path)?;
+            let restored = restore_image(&trash, &file).map_err(Problem::Move)?;
+            Ok((restored, image.name))
+        };
+        let end = move |this: &mut Self,
+                        result: Result<(Restored, String), Problem>,
+                        window: &mut Window,
+                        cx: &mut Context<Self>| {
+            match result {
+                Ok((restored, name)) => {
+                    this.reread(opened, index, window, cx);
+                    this.change_session(|session| session.put_back(index), window, cx);
+                    if restored.kept_label {
+                        let text = texts::kept_label(&name);
+                        notice::show_move(NotificationType::Info, text, window, cx);
+                    }
+                    true
+                }
+                Err(problem) => {
+                    let reason = problem.not_restored(this.root());
+                    let text = format!("{reason}\n{}", texts::TRY_IN_TRASH);
+                    notice::show_move(NotificationType::Error, text, window, cx);
+                    false
+                }
+            }
+        };
+        self.move_files((opened, index), None, restore, end, window, cx);
     }
 
     /// Runs `job` in the background and then `end`, which returns whether the image
-    /// is listed after that.
+    /// is listed after that. `image` is which time the folder was opened and the index.
+    /// `work` has to stop editing it first; `None` when it is deleted already.
     fn move_files<T: Send + 'static>(
         &mut self,
-        opened: u64,
-        index: usize,
+        (opened, index): (u64, usize),
+        work: Option<Rc<dyn Work>>,
         job: impl FnOnce() -> T + Send + 'static,
         end: impl FnOnce(&mut Self, T, &mut Window, &mut Context<Self>) -> bool + 'static,
         window: &mut Window,
@@ -196,7 +263,6 @@ impl MainView {
         self.canvas.update(cx, |canvas, cx| canvas.drop_buttons(cx));
         cx.notify();
 
-        let work = self.working.as_ref().map(|working| working.work.clone());
         let this = cx.weak_entity();
         window.defer(cx, move |window, cx| {
             if let Some(work) = work {

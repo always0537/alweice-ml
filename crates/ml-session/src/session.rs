@@ -13,7 +13,7 @@ use crate::saver::Saver;
 use crate::writer::{Writer, apply};
 
 /// Deleted images are moved to a folder with this name.
-const DELETED_FOLDER: &str = ".deleted";
+pub const DELETED_FOLDER: &str = ".deleted";
 
 /// How many images to look at to notice labels of another format.
 const LABELS_TO_CHECK: usize = 8;

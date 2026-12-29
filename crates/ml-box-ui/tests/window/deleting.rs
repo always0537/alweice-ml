@@ -104,3 +104,26 @@ fn nothing_edits_an_image_on_its_way(cx: &mut TestAppContext) {
         assert!(!folder.join(name).exists(), "{name}");
     }
 }
+
+/// Each kind of work has to connect the image that comes back by itself, and would
+/// write a wrong file otherwise.
+#[gpui_kit::test]
+fn a_restored_label_can_be_edited(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let labels = text(&[(0, A)]);
+    let folder = place.image_folder("a", 2, &[("0.txt", &labels), ("1.txt", "")]);
+    let mut screen = Screen::open(&place, &folder, cx);
+
+    screen.press("delete");
+    screen.assert_label("canvas-picture", "1.bmp");
+    screen.assert_label("labels-count", "0 個物件");
+    screen.click("toolbar-restore");
+    screen.assert_label("canvas-picture", "0.bmp");
+    screen.assert_label("labels-count", "1 個物件");
+    screen.drag((50.0, 10.0), (70.0, 30.0));
+    screen.assert_saved("0.txt", Some(&text(&[(0, A), (0, B)])));
+    screen.press("ctrl-z");
+    screen.close();
+    assert_eq!(fs::read_to_string(folder.join("0.txt")).unwrap(), labels);
+    assert_eq!(fs::read_to_string(folder.join("1.txt")).unwrap(), "");
+}
