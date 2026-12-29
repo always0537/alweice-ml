@@ -3,10 +3,12 @@
 //! caller.
 
 mod boxes;
+mod choices;
 #[cfg(test)]
 mod tests;
 
 pub use boxes::{BoxLabels, LabelBox, REDACT};
+pub use choices::{Choices, ChoicesError, parse_choices};
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Plate {
