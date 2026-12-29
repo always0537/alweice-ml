@@ -45,6 +45,8 @@ pub const ONLY_BOXES: &str = "標籤可見性 (H)：僅框";
 pub const ALL_HIDDEN: &str = "標籤可見性 (H)：全隱藏";
 pub const CROSSHAIR: &str = "十字準線 (G)";
 pub const ERASE: &str = "範圍刪除模式 (E)";
+pub const CHARACTERS_ON: &str = "字元快捷鍵 (Ctrl+T)：開啟";
+pub const CHARACTERS_PAUSED: &str = "字元快捷鍵 (Ctrl+T)：暫停";
 pub const DRAWING_CLASS: &str = "點擊更改繪製類別";
 
 pub fn object_count(count: usize) -> String {

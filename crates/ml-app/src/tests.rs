@@ -24,6 +24,7 @@ fn every_icon_of_the_box_tools_is_there() {
         IconName::Settings2,
         IconName::Close,
         IconName::Trash,
+        IconName::Type,
         IconName::TriangleAlert,
         // One that the main window uses.
         IconName::FolderOpen,

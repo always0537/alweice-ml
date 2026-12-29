@@ -38,7 +38,7 @@ impl Hand {
     /// The boxes have the class 1.
     fn new(boxes: &[Edges]) -> Self {
         Self {
-            gesture: Gesture::default(),
+            gesture: Gesture::new(CharacterKeys::None),
             labels: BoxLabels {
                 boxes: boxes.iter().map(|edges| label(1, *edges)).collect(),
                 kept: vec![],

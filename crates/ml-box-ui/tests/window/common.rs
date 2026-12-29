@@ -13,7 +13,7 @@ use gpui_kit::{
     Point, ScrollDelta, ScrollEvent, TestAppContext, VisualTestContext, Window, point, px, size,
 };
 use image::{Rgb, RgbImage};
-use ml_box_ui::BoxWork;
+use ml_box_ui::{BoxWork, Characters};
 use ml_label::{BoxLabels, LabelBox};
 use ml_session::{Fit, Mode, ModeId, Saver};
 use ml_ui::view::{self, View};
@@ -100,6 +100,7 @@ pub fn text(boxes: &[(u32, [f64; 4])]) -> String {
 
 /// Nothing but the work of this crate.
 struct TestMode {
+    characters: Characters,
     saver: Arc<Mutex<Option<Saver>>>,
 }
 
@@ -128,7 +129,7 @@ impl Mode for TestMode {
 impl ModeView for TestMode {
     fn start(&self, desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work> {
         *self.saver.lock().unwrap() = Some(desk.saver.clone());
-        BoxWork::start(desk, window, cx)
+        BoxWork::start(desk, self.characters, window, cx)
     }
 }
 
@@ -149,7 +150,24 @@ impl<'a> Screen<'a> {
         Self::open_with(IMAGE, (1200.0, 800.0), place, folder, cx)
     }
 
+    /// In a mode where typing a character chooses its class.
+    pub fn open_typing(place: &Place, folder: &Path, cx: &'a mut TestAppContext) -> Self {
+        let characters = Characters::Shortcuts;
+        Self::open_as(characters, IMAGE, (1200.0, 800.0), place, folder, cx)
+    }
+
     pub fn open_with(
+        image: (u32, u32),
+        window: (f32, f32),
+        place: &Place,
+        folder: &Path,
+        cx: &'a mut TestAppContext,
+    ) -> Self {
+        Self::open_as(Characters::None, image, window, place, folder, cx)
+    }
+
+    fn open_as(
+        characters: Characters,
         image: (u32, u32),
         window: (f32, f32),
         place: &Place,
@@ -163,6 +181,7 @@ impl<'a> Screen<'a> {
         let state_file = place.path("state.json");
         let saver = Arc::new(Mutex::new(None));
         let mode = Arc::new(TestMode {
+            characters,
             saver: saver.clone(),
         });
         let window = cx.open_window(size(px(window.0), px(window.1)), |window, cx| {

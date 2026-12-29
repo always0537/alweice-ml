@@ -12,7 +12,7 @@ use ml_ui::{Canvas, Labels, Place};
 
 use crate::classes::{Classes, add_class, classes_file};
 use crate::edit::{Edit, apply};
-use crate::gesture::{Action, Gesture, Picture, Wish};
+use crate::gesture::{Action, CharacterKeys, Gesture, Picture, Wish};
 use crate::paint::in_window;
 use crate::settings::drawing_class;
 use crate::texts;
@@ -61,7 +61,12 @@ pub struct ChooseClass {
 impl EventEmitter<ChooseClass> for State {}
 
 impl State {
-    pub fn new(root: PathBuf, saver: Saver, cx: &mut Context<Self>) -> Self {
+    pub fn new(
+        root: PathBuf,
+        saver: Saver,
+        character_keys: CharacterKeys,
+        cx: &mut Context<Self>,
+    ) -> Self {
         let reading = cx.background_spawn({
             let (root, saver) = (root.clone(), saver.clone());
             async move { Classes::read(&root, &saver) }
@@ -79,7 +84,7 @@ impl State {
         .detach();
         Self {
             index: 0,
-            gesture: Gesture::default(),
+            gesture: Gesture::new(character_keys),
             classes: Classes::default(),
             root,
             saver,
