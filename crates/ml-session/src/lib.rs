@@ -2,6 +2,7 @@
 //! current image, and the label of each image. Knows nothing about the screen.
 
 mod label_set;
+mod listing;
 mod mode;
 mod saver;
 mod session;

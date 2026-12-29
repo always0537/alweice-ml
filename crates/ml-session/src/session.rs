@@ -5,6 +5,7 @@ use ml_files::{
     AppState, ImageFile, folder_key, label_path, load_state, read_last_index, read_text,
 };
 
+use crate::listing::Listing;
 use crate::mode::{Fit, Mode, ModeId};
 use crate::saver::Saver;
 use crate::writer::{Writer, apply};
@@ -59,11 +60,32 @@ pub struct Folder {
     pub images: Arc<[ImageFile]>,
     /// `None` when there are no images.
     pub mode: Option<ModeId>,
-    /// Always within `images`; `None` when there are no images.
+    /// The images to list, as indices into `images`, in the order of their
+    /// paths.
+    pub shown: Arc<[usize]>,
+    /// The current image, as an index into `images`. Always one of `shown`;
+    /// `None` when that is empty.
     pub index: Option<usize>,
-    /// 1 for the first folder the session opened, and 1 more each time. Tells
-    /// results that belong to an earlier folder apart.
+    /// Counts up from 1 and is never used again. Tells results that belong to an
+    /// earlier folder apart.
     pub opened: u64,
+}
+
+struct Open {
+    folder: Folder,
+    /// What `shown` and `index` of the folder are taken from.
+    listing: Listing,
+}
+
+impl Open {
+    /// Returns whether the current image is now another one.
+    fn change(&mut self, change: impl FnOnce(&mut Listing)) -> bool {
+        let before = self.folder.index;
+        change(&mut self.listing);
+        self.folder.shown = self.listing.shown().clone();
+        self.folder.index = self.listing.index();
+        self.folder.index != before
+    }
 }
 
 /// Apart from `new`, it never touches files itself, so it can be used on the
@@ -71,7 +93,8 @@ pub struct Folder {
 /// written on a thread of its own. Dropping it waits for that, like `finish`.
 pub struct Session {
     modes: Arc<[Arc<dyn Mode>]>,
-    folder: Option<Folder>,
+    open: Option<Open>,
+    last_opened: u64,
     state: AppState,
     writer: Writer,
 }
@@ -82,7 +105,8 @@ impl Session {
     pub fn new(modes: Vec<Arc<dyn Mode>>, state_file: PathBuf) -> Self {
         Self {
             modes: modes.into(),
-            folder: None,
+            open: None,
+            last_opened: 0,
             state: load_state(&state_file).unwrap_or_default(),
             writer: Writer::new(state_file),
         }
@@ -131,38 +155,45 @@ impl Session {
                 .into_iter()
                 .collect(),
         });
-        let opened = self.folder.as_ref().map_or(0, |folder| folder.opened) + 1;
-        self.folder = Some(Folder {
-            index: clamp_index(prepared.last_index, prepared.images.len()),
-            root: prepared.root,
-            images: prepared.images.into(),
-            mode,
-            opened,
+        self.last_opened += 1;
+        let listing = Listing::new(prepared.images.len(), prepared.last_index);
+        self.open = Some(Open {
+            folder: Folder {
+                root: prepared.root,
+                images: prepared.images.into(),
+                mode,
+                shown: listing.shown().clone(),
+                index: listing.index(),
+                opened: self.last_opened,
+            },
+            listing,
         });
     }
 
     pub fn folder(&self) -> Option<&Folder> {
-        self.folder.as_ref()
+        self.open.as_ref().map(|open| &open.folder)
     }
 
     /// All modes for the open folder, in the order they were registered. Looks
     /// at the files again each time, because the user may have added one.
     pub fn mode_choices(&self) -> Job<Vec<Choice>> {
         let modes = self.modes.clone();
-        let root = self.folder.as_ref().map(|folder| folder.root.clone());
+        let root = self.folder().map(|folder| folder.root.clone());
         Box::new(move || root.map_or_else(Vec::new, |root| choices(&modes, &root)))
     }
 
-    /// Does nothing when no folder is open or it has no images.
+    /// Lists all images again. Does nothing when no folder is open or it was
+    /// opened without a mode.
     pub fn switch_mode(&mut self, mode: ModeId) {
-        let Some(folder) = &mut self.folder else {
+        let Some(open) = &mut self.open else {
             return;
         };
-        if folder.mode.is_none() {
+        if open.folder.mode.is_none() {
             return;
         }
-        folder.mode = Some(mode);
-        let key = folder_key(&folder.root);
+        open.folder.mode = Some(mode);
+        let key = folder_key(&open.folder.root);
+        self.change(|listing| listing.list_only(None));
         self.remember(AppState {
             last_folder: None,
             modes: [(key, mode.to_string())].into(),
@@ -173,8 +204,7 @@ impl Session {
     /// current mode.
     pub fn labels_look_wrong(&self) -> Job<bool> {
         let Some((folder, mode)) = self
-            .folder
-            .as_ref()
+            .folder()
             .and_then(|folder| Some((folder, self.mode(folder.mode?)?)))
         else {
             return Box::new(|| false);
@@ -190,42 +220,60 @@ impl Session {
         })
     }
 
-    /// Like the other functions that move, returns whether the current image is
-    /// now another one.
+    /// Where the current image is among the listed ones, from 1, and how many are
+    /// listed.
+    pub fn place(&self) -> Option<(usize, usize)> {
+        let listing = &self.open.as_ref()?.listing;
+        Some((listing.place()?, listing.shown().len()))
+    }
+
+    /// Lists only these images, or all of them for `None`. They are indices into
+    /// `images` of the folder with this `opened`; does nothing when that folder is
+    /// not open any more. When the current image is not listed, the first one that
+    /// is becomes the current one. When nothing is listed, the session remembers
+    /// the current image and goes back to it once it is listed again.
+    pub fn list_only(&mut self, opened: u64, matches: Option<Vec<usize>>) {
+        let open = self
+            .open
+            .as_mut()
+            .filter(|open| open.folder.opened == opened);
+        if let Some(open) = open
+            && open.change(|listing| listing.list_only(matches.as_deref()))
+        {
+            save_position(&self.writer, open);
+        }
+    }
+
+    /// Takes an index into `images`, and stays when that image is not listed. Like
+    /// the other functions that move, returns whether the current image is now
+    /// another one.
     pub fn go_to(&mut self, index: usize) -> bool {
-        let Some(folder) = &mut self.folder else {
-            return false;
-        };
-        if index >= folder.images.len() || folder.index == Some(index) {
-            return false;
-        }
-        folder.index = Some(index);
-        if !is_deleted_folder(&folder.root) {
-            self.writer.save_position(&folder.root, index);
-        }
-        true
+        self.change(|listing| listing.go_to(index))
+    }
+
+    /// Goes to a listed image, counted from 1.
+    pub fn go_to_place(&mut self, place: usize) -> bool {
+        self.change(|listing| listing.go_to_place(place))
     }
 
     pub fn first(&mut self) -> bool {
-        self.go_to(0)
+        self.go_to_place(1)
     }
 
     pub fn previous(&mut self) -> bool {
-        self.index()
-            .and_then(|index| index.checked_sub(1))
-            .is_some_and(|index| self.go_to(index))
+        self.place()
+            .is_some_and(|(place, _)| self.go_to_place(place - 1))
     }
 
     #[allow(clippy::should_implement_trait)]
     pub fn next(&mut self) -> bool {
-        self.index().is_some_and(|index| self.go_to(index + 1))
+        self.place()
+            .is_some_and(|(place, _)| self.go_to_place(place + 1))
     }
 
     pub fn last(&mut self) -> bool {
-        self.folder
-            .as_ref()
-            .and_then(|folder| folder.images.len().checked_sub(1))
-            .is_some_and(|index| self.go_to(index))
+        self.place()
+            .is_some_and(|(_, count)| self.go_to_place(count))
     }
 
     /// Saves files on the same thread as the position. Keep the session while
@@ -240,8 +288,17 @@ impl Session {
         self.writer.finish();
     }
 
-    fn index(&self) -> Option<usize> {
-        self.folder.as_ref()?.index
+    /// Saves the position when the current image is now another one, and returns
+    /// whether it is.
+    fn change(&mut self, change: impl FnOnce(&mut Listing)) -> bool {
+        let Some(open) = &mut self.open else {
+            return false;
+        };
+        let moved = open.change(change);
+        if moved {
+            save_position(&self.writer, open);
+        }
+        moved
     }
 
     /// `None` also for a mode that is not registered any more.
@@ -256,6 +313,14 @@ impl Session {
     fn remember(&mut self, change: AppState) {
         apply(&mut self.state, change.clone());
         self.writer.save_state(change);
+    }
+}
+
+fn save_position(writer: &Writer, open: &Open) {
+    if let Some(index) = open.folder.index
+        && !is_deleted_folder(&open.folder.root)
+    {
+        writer.save_position(&open.folder.root, index);
     }
 }
 
