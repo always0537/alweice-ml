@@ -2,5 +2,7 @@
 //! current image. Knows nothing about the screen.
 
 mod mode;
+mod session;
 
 pub use mode::{Fit, Mode, ModeId};
+pub use session::{Choice, Folder, Job, Next, Prepared, Session};

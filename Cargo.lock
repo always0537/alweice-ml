@@ -265,6 +265,7 @@ name = "ml-session"
 version = "0.1.0"
 dependencies = [
  "ml-files",
+ "tempfile",
 ]
 
 [[package]]
