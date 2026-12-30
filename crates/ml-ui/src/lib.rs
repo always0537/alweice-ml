@@ -21,7 +21,7 @@ pub mod view;
 pub use canvas::Canvas;
 pub use filter::{Filter, Matches};
 pub use labels::Labels;
-pub use language::{Language, language, plural, set_language, text};
+pub use language::{Language, language, plural, set_language, text, with_key};
 pub use locked_panel::LockedPanel;
 pub use main_view::{Files, MainView, show_notice};
 /// Part of what a `Work` is told.

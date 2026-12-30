@@ -2,19 +2,20 @@ use std::fs::{self, File, OpenOptions};
 use std::io::Cursor;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
+use std::thread;
 use std::time::Duration;
 
 use gpui_kit::base::Root;
 use gpui_kit::prelude::*;
-use gpui_kit::test::TestWindowExt;
+use gpui_kit::test::{TestEventExt, TestWindowExt};
 use gpui_kit::{
-    AnyWindowHandle, App, Bounds, ElementId, InputEvent, KeyDownEvent, Keystroke, Pixels,
-    TestAppContext, VisualTestContext, Window, px, size,
+    AnyWindowHandle, App, Bounds, ElementId, InputEvent, KeyDownEvent, Keystroke, MouseButton,
+    Pixels, TestAppContext, VisualTestContext, Window, px, size,
 };
 use image::{ImageFormat, Rgb, RgbImage};
 use ml_files::{AppState, folder_key, load_state, save_state};
 use ml_session::ModeId;
-use ml_ui::{Files, MainView};
+use ml_ui::{Files, Language, MainView, set_language};
 use tempfile::TempDir;
 
 pub use crate::fake_mode::{ALWAYS, MODE_FILE, NEEDS_FILE};
@@ -80,8 +81,12 @@ impl Place {
     fn files(&self) -> Files {
         Files {
             state: self.state_file(),
-            settings: self.path("settings.json"),
+            settings: self.settings_file(),
         }
+    }
+
+    pub fn settings_file(&self) -> PathBuf {
+        self.path("settings.json")
     }
 
     pub fn state(&self) -> AppState {
@@ -168,6 +173,32 @@ impl<'a> Screen<'a> {
             window: window.into(),
             log,
         }
+    }
+
+    /// Writes happen on a real thread, so waiting for the window is not enough.
+    pub fn wait_until(&mut self, condition: impl Fn(&mut Self) -> bool) {
+        self.cx.run_until_parked();
+        while !condition(self) {
+            thread::yield_now();
+            self.cx.run_until_parked();
+        }
+    }
+
+    /// What the settings of the app do.
+    pub fn set_language(&mut self, language: Language) {
+        self.cx.update(|cx| set_language(language, cx));
+        self.cx.run_until_parked();
+    }
+
+    /// Closes a notice like the user does it.
+    pub fn close_notice(&mut self, id: &'static str) {
+        self.let_animations_end();
+        let center = self.bounds(id).center();
+        self.frame(|window, cx| {
+            window.pointer_down(center, MouseButton::Middle, cx);
+            window.pointer_up(center, MouseButton::Middle, cx);
+        });
+        self.let_animations_end();
     }
 
     pub fn frame<T>(&mut self, act: impl FnOnce(&mut Window, &mut App) -> T) -> T {

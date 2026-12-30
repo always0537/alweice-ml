@@ -122,11 +122,11 @@ impl MainView {
         });
         let buttons = Buttons {
             cancel_id: "delete-image-cancel",
-            cancel_label: texts::CANCEL,
+            cancel_label: texts::cancel(),
             cancel: self.dialog_closer(cx),
             escape: self.dialog_closer(cx),
             confirm_id: "delete-image-confirm",
-            confirm_label: texts::DELETE,
+            confirm_label: texts::delete(),
             confirm,
         };
         let text = SharedString::from(texts::delete_image(&name));
@@ -139,7 +139,7 @@ impl MainView {
                 .aria_label(text.clone())
                 .child(text.clone())
                 .test_support();
-            buttons.add_to(dialog.title(texts::DELETE_IMAGE).child(body), true)
+            buttons.add_to(dialog.title(texts::delete_image_title()).child(body), true)
         });
         // Otherwise the dialog focuses the button that cancels, and Enter would press
         // it.
@@ -182,7 +182,8 @@ impl MainView {
                         this.lost_labels.push((opened, index));
                     }
                     this.reread(opened, index, window, cx);
-                    let text = problem.not_deleted(this.root());
+                    let root = this.root().map(Path::to_path_buf);
+                    let text = move || problem.not_deleted(root.as_deref());
                     notice::show_move(NotificationType::Error, text, window, cx);
                     true
                 }
@@ -222,14 +223,17 @@ impl MainView {
                     this.reread(opened, index, window, cx);
                     this.change_session(|session| session.put_back(index), window, cx);
                     if restored.kept_label {
-                        let text = texts::kept_label(&name);
+                        let text = move || texts::kept_label(&name);
                         notice::show_move(NotificationType::Info, text, window, cx);
                     }
                     true
                 }
                 Err(problem) => {
-                    let reason = problem.not_restored(this.root());
-                    let text = format!("{reason}\n{}", texts::TRY_IN_TRASH);
+                    let root = this.root().map(Path::to_path_buf);
+                    let text = move || {
+                        let reason = problem.not_restored(root.as_deref());
+                        format!("{reason}\n{}", texts::try_in_trash())
+                    };
                     notice::show_move(NotificationType::Error, text, window, cx);
                     false
                 }
@@ -264,7 +268,8 @@ impl MainView {
                         .retain(|deleted| folder_key(&deleted.file) != file);
                     let image = moved_to(restored.image, image);
                     if restored.kept_label {
-                        let text = texts::kept_label(&image.name);
+                        let name = image.name.clone();
+                        let text = move || texts::kept_label(&name);
                         notice::show_move(NotificationType::Info, text, window, cx);
                     }
                     if let Some(outside) = &mut this.outside {
@@ -275,7 +280,8 @@ impl MainView {
                 }
                 Err(problem) => {
                     this.reread(opened, index, window, cx);
-                    let text = problem.not_restored(this.root());
+                    let root = this.root().map(Path::to_path_buf);
+                    let text = move || problem.not_restored(root.as_deref());
                     notice::show_move(NotificationType::Error, text, window, cx);
                     true
                 }

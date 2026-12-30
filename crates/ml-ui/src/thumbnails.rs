@@ -36,8 +36,8 @@ pub struct Thumbnails {
     shown: Arc<[usize]>,
     /// How many images are not deleted, listed or not.
     all: usize,
-    /// What to say when there are no rows.
-    empty: &'static str,
+    /// Why there are no rows, when there are none.
+    empty: Empty,
     opened: u64,
     current: Option<usize>,
     queue: Queue<Loaded>,
@@ -57,8 +57,26 @@ pub struct List {
     /// Counts how many times a folder was opened.
     pub opened: u64,
     pub current: Option<usize>,
-    /// What to say when no image is listed.
-    pub empty: &'static str,
+    /// Why no image is listed, when none is.
+    pub empty: Empty,
+}
+
+/// What has no images: the folder, its trash or the result of a filter.
+#[derive(Debug, Clone, Copy)]
+pub enum Empty {
+    Folder,
+    Trash,
+    Filter,
+}
+
+impl Empty {
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::Folder => texts::no_images(),
+            Self::Trash => texts::no_deleted_images(),
+            Self::Filter => texts::no_matches(),
+        }
+    }
 }
 
 /// The user clicked the image with this index.
@@ -72,7 +90,7 @@ impl Thumbnails {
             images: None,
             shown: Arc::new([]),
             all: 0,
-            empty: texts::NO_IMAGES,
+            empty: Empty::Folder,
             opened: 0,
             current: None,
             queue: Queue::new(),
@@ -195,8 +213,8 @@ impl Thumbnails {
 
     fn message(&self) -> Option<&'static str> {
         match &self.images {
-            None => Some(texts::NO_FOLDER_IN_LIST),
-            Some(_) if self.shown.is_empty() => Some(self.empty),
+            None => Some(texts::no_folder_in_list()),
+            Some(_) if self.shown.is_empty() => Some(self.empty.text()),
             Some(_) => None,
         }
     }

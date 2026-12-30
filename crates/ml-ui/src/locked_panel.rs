@@ -53,7 +53,7 @@ impl RenderOnce for LockedPanel {
             .children(self.start_over.map(|start_over| {
                 Button::new("locked-start-over")
                     .small()
-                    .label(texts::START_OVER)
+                    .label(texts::start_over())
                     .on_click(move |_, window, cx| confirm(&start_over, window, cx))
             }))
     }
@@ -70,17 +70,17 @@ fn confirm(start_over: &Act, window: &mut Window, cx: &mut App) {
     });
     let buttons = Buttons {
         cancel_id: "locked-cancel",
-        cancel_label: texts::CANCEL,
+        cancel_label: texts::cancel(),
         cancel: close.clone(),
         escape: close,
         confirm_id: "locked-confirm",
-        confirm_label: texts::START_OVER,
+        confirm_label: texts::start_over(),
         confirm,
     };
     ask(
         "locked",
-        texts::START_OVER,
-        texts::START_OVER_WARNING,
+        texts::start_over(),
+        texts::start_over_warning(),
         buttons,
         window,
         cx,

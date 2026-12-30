@@ -82,11 +82,11 @@ impl MainView {
         });
         let buttons = Buttons {
             cancel_id: "goto-cancel",
-            cancel_label: texts::CANCEL,
+            cancel_label: texts::cancel(),
             cancel: self.dialog_closer(cx),
             escape: self.dialog_closer(cx),
             confirm_id: "goto-confirm",
-            confirm_label: texts::GO_TO,
+            confirm_label: texts::go_to(),
             confirm,
         };
         let focus = input.focus_handle(cx);
@@ -97,10 +97,14 @@ impl MainView {
                 .flex()
                 .items_center()
                 .gap_2()
-                .child(Input::new(&input).id("goto-input").aria_label(texts::GO_TO))
+                .child(
+                    Input::new(&input)
+                        .id("goto-input")
+                        .aria_label(texts::go_to()),
+                )
                 .child(div().flex_none().child(texts::out_of(total)))
                 .test_support();
-            buttons.add_to(dialog.title(texts::GO_TO).child(body), can_confirm)
+            buttons.add_to(dialog.title(texts::go_to()).child(body), can_confirm)
         });
         focus.focus(window, cx);
     }

@@ -133,14 +133,14 @@ impl MainView {
         });
         let buttons = Buttons {
             cancel_id: "pack-replace-cancel",
-            cancel_label: texts::CANCEL,
+            cancel_label: texts::cancel(),
             cancel: self.dialog_closer(cx),
             escape: self.dialog_closer(cx),
             confirm_id: "pack-replace-confirm",
-            confirm_label: texts::REPLACE,
+            confirm_label: texts::replace(),
             confirm,
         };
-        let title = texts::REPLACE_FILE;
+        let title = texts::replace_file_title();
         dialog::ask("pack-replace", title, text, buttons, window, cx);
     }
 
@@ -178,8 +178,11 @@ impl MainView {
         }
         let unsaved = unsaved_in(self.session.saver().failures(), &packing.root);
         if !unsaved.is_empty() {
-            let files = list(&unsaved, self.root());
-            let text = format!("{}\n{files}", texts::NOT_PACKED_UNSAVED);
+            let root = self.root().map(Path::to_path_buf);
+            let text = move || {
+                let files = list(&unsaved, root.as_deref());
+                format!("{}\n{files}", texts::not_packed_unsaved())
+            };
             self.finish_packing(NotificationType::Error, text, window, cx);
             return;
         }
@@ -233,12 +236,17 @@ impl MainView {
     }
 
     fn end_packing(&mut self, end: PackEnd, window: &mut Window, cx: &mut Context<Self>) {
-        let (type_, text) = match end {
-            PackEnd::Done(count) => (NotificationType::Success, texts::packed(count)),
-            PackEnd::Cancelled => (NotificationType::Info, texts::PACKING_CANCELLED.to_string()),
+        let type_ = match &end {
+            PackEnd::Done(_) => NotificationType::Success,
+            PackEnd::Cancelled => NotificationType::Info,
+            PackEnd::Failed { .. } => NotificationType::Error,
+        };
+        let root = self.root().map(Path::to_path_buf);
+        let text = move || match &end {
+            PackEnd::Done(count) => texts::packed(*count),
+            PackEnd::Cancelled => texts::packing_cancelled().to_string(),
             PackEnd::Failed { file, reason } => {
-                let text = texts::not_packed(shown_path(&file, self.root()), &reason);
-                (NotificationType::Error, text)
+                texts::not_packed(shown_path(file, root.as_deref()), reason)
             }
         };
         self.finish_packing(type_, text, window, cx);
@@ -247,7 +255,7 @@ impl MainView {
     fn finish_packing(
         &mut self,
         type_: NotificationType,
-        text: String,
+        text: impl Fn() -> String + 'static,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
@@ -306,7 +314,7 @@ impl MainView {
         if self.session.folder().is_none() || self.session.is_trash() {
             return None;
         }
-        let button = tool("toolbar-pack", texts::PACK)
+        let button = tool("toolbar-pack", texts::pack())
             .icon(IconName::Package)
             .on_click(Self::on_free(cx, Self::choose_zip));
         Some(button.into_any_element())
@@ -315,7 +323,7 @@ impl MainView {
     fn pack_progress(packing: &Packing, cx: &Context<Self>) -> impl IntoElement {
         let text = SharedString::from(progress_text(&packing.step));
         let cancel = matches!(packing.step, Step::Packing(_)).then(|| {
-            tool("pack-cancel", texts::CANCEL_PACKING)
+            tool("pack-cancel", texts::cancel_packing())
                 .icon(IconName::Close)
                 .disabled(packing.is_cancelled())
                 .on_click(cx.listener(|this, _, _, cx| this.cancel_packing(cx)))
@@ -339,9 +347,9 @@ impl MainView {
 
 fn progress_text(step: &Step) -> String {
     match step {
-        Step::Saving => texts::SAVING.to_string(),
-        Step::Packing(None) => texts::PACKING.to_string(),
-        &Step::Packing(Some((done, total))) => texts::packing(done, total),
+        Step::Saving => texts::saving().to_string(),
+        Step::Packing(None) => texts::packing().to_string(),
+        &Step::Packing(Some((done, total))) => texts::packing_progress(done, total),
     }
 }
 
@@ -356,14 +364,14 @@ fn ask_to_close(window: &mut Window, cx: &mut Context<MainView>) -> DialogId {
     };
     let buttons = Buttons {
         cancel_id: "pack-close-continue",
-        cancel_label: texts::GO_ON_PACKING,
+        cancel_label: texts::go_on_packing(),
         cancel: answer(false),
         escape: answer(false),
         confirm_id: "pack-close-cancel",
-        confirm_label: texts::CANCEL_PACKING_AND_CLOSE,
+        confirm_label: texts::cancel_packing_and_close(),
         confirm: answer(true),
     };
-    let (title, text) = (texts::CLOSE_PACKING, texts::CLOSE_PACKING_WARNING);
+    let (title, text) = (texts::close_packing(), texts::close_packing_warning());
     dialog::ask("pack-close", title, text, buttons, window, cx)
 }
 

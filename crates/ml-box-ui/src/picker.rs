@@ -186,7 +186,7 @@ impl Picker {
                     Err(problem) => show_notice::<ClassesNotice>(
                         "notice-classes",
                         NotificationType::Error,
-                        problem.to_string(),
+                        move || problem.to_string(),
                         window,
                         cx,
                     ),

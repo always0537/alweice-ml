@@ -77,3 +77,11 @@ macro_rules! text_format {
 pub fn plural(count: usize, one: &'static str, many: &'static str) -> &'static str {
     if count == 1 { one } else { many }
 }
+
+/// Tells which key does the same as a button, if one does: `Next image (→)`.
+pub fn with_key(text: &str, key: Option<&str>) -> String {
+    match key {
+        Some(key) => format!("{text} ({key})"),
+        None => text.to_string(),
+    }
+}

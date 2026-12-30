@@ -236,7 +236,7 @@ impl Canvas {
     fn message(&self) -> Option<SharedString> {
         let file = self.file()?;
         match self.preload.get(self.index?) {
-            None => Some(texts::LOADING.into()),
+            None => Some(texts::loading().into()),
             Some(None) => Some(texts::unreadable(&file.name).into()),
             Some(Some(_)) => None,
         }

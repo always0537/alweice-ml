@@ -43,3 +43,10 @@ fn texts_are_in_the_current_language(cx: &mut TestAppContext) {
     cx.update(|cx| set_language(Language::Chinese, cx));
     assert_eq!(texts(), chinese);
 }
+
+#[test]
+fn a_button_without_a_key_does_not_mention_one() {
+    for (key, expected) in [(Some("←"), "上一張 (←)"), (None, "上一張")] {
+        assert_eq!(with_key("上一張", key), expected);
+    }
+}

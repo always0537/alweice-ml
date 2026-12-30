@@ -4,6 +4,7 @@
 mod common;
 mod deleting;
 mod fake_mode;
+mod language;
 mod listing;
 mod modes;
 mod moving;
