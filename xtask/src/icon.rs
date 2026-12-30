@@ -2,10 +2,11 @@
 mod tests;
 
 use std::fs;
-use std::ops::Range;
 
 use image::codecs::png::PngEncoder;
 use image::{ExtendedColorType, ImageEncoder};
+use resvg::tiny_skia::{Pixmap, Transform};
+use resvg::usvg::{Options, Tree};
 
 use crate::workspace_root;
 
@@ -15,22 +16,10 @@ const SIZES: [u32; 14] = [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 25
 const HEADER_BYTES: usize = 6;
 const ENTRY_BYTES: usize = 16;
 
-type Color = [u8; 3];
-
-const BACKGROUND: Color = [0x26, 0x32, 0x38];
-const SKY: Color = [0x90, 0xCA, 0xF9];
-const MOUNTAIN: Color = [0x4C, 0x8C, 0x50];
-const BOX: Color = [0xFF, 0xA7, 0x26];
-
-const CORNER_RADIUS: f32 = 0.18;
-const PICTURE_X: Range<f32> = 0.11..0.89;
-const PICTURE_Y: Range<f32> = 0.17..0.83;
-const BOX_X: Range<f32> = 0.40..0.82;
-const BOX_Y: Range<f32> = 0.34..0.76;
-const BOX_LINE: f32 = 0.075;
-const MIN_BOX_LINE_PIXELS: f32 = 1.5;
-
-const POINTS: u32 = 8;
+const LOGO: &str = include_str!("../../crates/ml-app/assets/logo/alweice-mark.svg");
+const LOGO_WITH_THICK_LINES: &str =
+    include_str!("../../crates/ml-app/assets/logo/alweice-mark-small.svg");
+const LARGEST_SIZE_WITH_THICK_LINES: u32 = 48;
 
 pub fn write() -> Result<(), String> {
     let path = workspace_root()?.join("crates/ml-app/assets/icon.ico");
@@ -43,7 +32,7 @@ fn icon() -> Result<Vec<u8>, String> {
     for size in SIZES {
         let mut png = Vec::new();
         PngEncoder::new(&mut png)
-            .write_image(&draw(size), size, size, ExtendedColorType::Rgba8)
+            .write_image(&draw(size)?, size, size, ExtendedColorType::Rgba8)
             .map_err(|error| format!("cannot write the icon of {size} pixels: {error}"))?;
 
         // One byte cannot hold 256, so the format writes it as 0.
@@ -66,52 +55,19 @@ fn icon() -> Result<Vec<u8>, String> {
     Ok(icon)
 }
 
-fn draw(size: u32) -> Vec<u8> {
-    let box_line = BOX_LINE.max(MIN_BOX_LINE_PIXELS / size as f32);
-    let place = |point: u32| (point as f32 + 0.5) / (size * POINTS) as f32;
-    let mut pixels = Vec::new();
-    for y in 0..size {
-        for x in 0..size {
-            let mut sum = [0; 3];
-            let mut covered = 0;
-            for point_y in y * POINTS..(y + 1) * POINTS {
-                for point_x in x * POINTS..(x + 1) * POINTS {
-                    if let Some(color) = color_at(place(point_x), place(point_y), box_line) {
-                        covered += 1;
-                        for (sum, part) in sum.iter_mut().zip(color) {
-                            *sum += u32::from(part);
-                        }
-                    }
-                }
-            }
-            pixels.extend(sum.map(|sum| (sum / covered.max(1)) as u8));
-            pixels.push((covered * 255 / (POINTS * POINTS)) as u8);
-        }
-    }
-    pixels
-}
-
-fn color_at(x: f32, y: f32, box_line: f32) -> Option<Color> {
-    let past_corner = |at: f32| (CORNER_RADIUS - at.min(1.0 - at)).max(0.0);
-    if past_corner(x).hypot(past_corner(y)) > CORNER_RADIUS {
-        return None;
-    }
-    let in_box = BOX_X.contains(&x) && BOX_Y.contains(&y);
-    let inside_line = (BOX_X.start + box_line..BOX_X.end - box_line).contains(&x)
-        && (BOX_Y.start + box_line..BOX_Y.end - box_line).contains(&y);
-    Some(if in_box && !inside_line {
-        BOX
-    } else if !(PICTURE_X.contains(&x) && PICTURE_Y.contains(&y)) {
-        BACKGROUND
-    } else if is_mountain(x, y) {
-        MOUNTAIN
+fn draw(size: u32) -> Result<Vec<u8>, String> {
+    let logo = if size <= LARGEST_SIZE_WITH_THICK_LINES {
+        LOGO_WITH_THICK_LINES
     } else {
-        SKY
-    })
-}
-
-fn is_mountain(x: f32, y: f32) -> bool {
-    [(0.33, 0.42, 0.75), (0.66, 0.52, 0.8)]
-        .iter()
-        .any(|(peak_x, peak_y, slope)| (x - peak_x).abs() < (y - peak_y) * slope)
+        LOGO
+    };
+    let logo = Tree::from_str(logo, &Options::default())
+        .map_err(|error| format!("cannot read the logo: {error}"))?;
+    let mut picture = Pixmap::new(size, size).ok_or("the icon has no size")?;
+    let scale = Transform::from_scale(
+        size as f32 / logo.size().width(),
+        size as f32 / logo.size().height(),
+    );
+    resvg::render(&logo, scale, &mut picture.as_mut());
+    Ok(picture.take_demultiplied())
 }

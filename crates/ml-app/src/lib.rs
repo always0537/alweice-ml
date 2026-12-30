@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use gpui_kit::assets::{Assets, icon_assets};
+use gpui_kit::component::Theme;
 use gpui_kit::prelude::*;
 use gpui_kit::{App, AssetSource, Entity, Result, SharedString, Window};
 use ml_mode_attr::AttrMode;
@@ -36,6 +37,13 @@ icon_assets!(
         Type
     ]
 );
+
+const FONT: &str = "IBM Plex Sans";
+const FONT_FILES: [&[u8]; 3] = [
+    include_bytes!("../assets/fonts/IBMPlexSans-Regular.ttf"),
+    include_bytes!("../assets/fonts/IBMPlexSans-Medium.ttf"),
+    include_bytes!("../assets/fonts/IBMPlexSans-SemiBold.ttf"),
+];
 
 pub struct Icons;
 
@@ -85,5 +93,14 @@ pub fn main_view(
     window: &mut Window,
     cx: &mut App,
 ) -> Entity<MainView> {
-    cx.new(|cx| MainView::new(modes(), files, updates, window, cx))
+    let view = cx.new(|cx| MainView::new(modes(), files, updates, window, cx));
+    use_font(cx);
+    view
+}
+
+fn use_font(cx: &mut App) {
+    let files = FONT_FILES.map(Cow::Borrowed).to_vec();
+    if cx.text_system().add_fonts(files).is_ok() {
+        Theme::update(cx, |theme| theme.font_family = FONT.into());
+    }
 }

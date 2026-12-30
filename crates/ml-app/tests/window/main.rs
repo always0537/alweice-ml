@@ -78,6 +78,14 @@ fn both_box_modes_draw_boxes(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn the_texts_have_our_font(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let mut screen = Screen::start(&place, cx);
+    assert_eq!(screen.font(), "IBM Plex Sans");
+    screen.close();
+}
+
+#[gpui_kit::test]
 fn every_tool_fits_into_a_narrow_window(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = place.image_folder("plates", &[CHARACTERS]);

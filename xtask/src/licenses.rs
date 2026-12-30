@@ -47,6 +47,8 @@ const MISSING: &[(&str, &str)] = &[
     ("taffy", include_str!("../licenses/taffy.txt")),
 ];
 
+const FONT: &str = include_str!("../../crates/ml-app/assets/fonts/OFL.txt");
+
 pub struct Files {
     pub packages: PathBuf,
     pub rust: PathBuf,
@@ -193,6 +195,12 @@ fn describe(packages: &[Package]) -> Result<String, String> {
         )
         .expect("a string takes everything");
     }
+    writeln!(
+        list,
+        "IBM Plex Sans (the font)\n  License: OFL-1.1\n  Source code: https://github.com/IBM/plex\n  Texts: {}\n",
+        number_of(clean(FONT))
+    )
+    .expect("a string takes everything");
     if !problems.is_empty() {
         return Err(format!(
             "licenses to look at, see xtask/src/licenses.rs:\n{}",
