@@ -1,5 +1,3 @@
-//! What the picture looks like. The tests in `tests/` cannot see pixels.
-
 use std::path::PathBuf;
 
 use gpui_kit::{TestAppContext, WindowHandle};
@@ -31,7 +29,6 @@ fn act(
     window.update(cx, |canvas, _, cx| act(canvas, cx)).unwrap();
 }
 
-/// The first pixel on the screen, as BGRA.
 fn pixel(window: WindowHandle<Canvas>, cx: &mut TestAppContext) -> [u8; 4] {
     window
         .update(cx, |canvas, _, _| {

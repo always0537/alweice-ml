@@ -1,6 +1,3 @@
-//! A small web server on this computer. It also runs inside the unit tests, so
-//! it does not use the crate itself.
-
 #![allow(dead_code, reason = "each test program uses another part of this")]
 
 use std::io::{Read, Write};
@@ -34,7 +31,6 @@ pub fn installer_path(version: &str) -> String {
     format!("/releases/download/v{version}/alweice-ml-{version}-setup.exe")
 }
 
-/// The three files of a signed release, at the addresses where they belong.
 pub fn release_files(version: &str, installer: &[u8]) -> Vec<(String, Reply)> {
     let hash: String = Sha256::digest(installer)
         .iter()
@@ -85,12 +81,10 @@ impl Reply {
         }
     }
 
-    /// What the server says, whatever it sends.
     pub fn with_length(self, length: Option<u64>) -> Self {
         Self { length, ..self }
     }
 
-    /// Keeps the connection open after the body, without sending more.
     pub fn then_silent(self) -> Self {
         Self {
             goes_silent: true,
@@ -105,7 +99,6 @@ pub struct Server {
 }
 
 impl Server {
-    /// Answers 404 to every other path.
     pub fn start(replies: Vec<(String, Reply)>) -> Self {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let url = format!("http://{}", listener.local_addr().unwrap());
@@ -121,7 +114,6 @@ impl Server {
         Self { url, requests }
     }
 
-    /// The paths that were asked for.
     pub fn requests(&self) -> Vec<String> {
         self.requests.lock().unwrap().clone()
     }
@@ -153,7 +145,6 @@ fn answer(mut stream: TcpStream, replies: &[(String, Reply)], seen: &Mutex<Vec<S
         head += &format!("Location: {location}\r\n");
     }
     head += "\r\n";
-    // The client may stop reading early, which is not a failure of the test.
     let _ = stream.write_all(head.as_bytes());
     let _ = stream.write_all(&reply.body);
     if !reply.goes_silent {

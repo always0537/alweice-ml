@@ -1,8 +1,3 @@
-//! Telling the user about a newer version, downloading and installing it.
-//!
-//! The state is only here. The notice, the button of the settings and the settings
-//! themselves read it while they are drawn.
-
 mod download;
 mod install;
 mod screen;
@@ -27,40 +22,27 @@ pub use screen::about;
 use download::Download;
 use install::{Reason, Waiting};
 
-/// Not at once, so that the check does not slow down the start.
 const CHECK_AFTER: Duration = Duration::from_secs(5);
 
 pub struct Updating {
     updates: Arc<dyn Updates>,
     state: State,
-    /// The dialog that asks the user to close the other windows.
     others: Option<DialogId>,
 }
 
 enum State {
-    /// Also after the check at the start, when that did not find anything: the user
-    /// did not ask for it.
     NotChecked,
-    Checking {
-        /// Whether the user waits for the result.
-        asked: bool,
-    },
+    Checking { asked: bool },
     UpToDate,
     CheckFailed(Problem),
     New(Release),
-    /// The user wants it, and is being asked something before the download.
     Asking(Release),
     Downloading(Release, Download),
-    /// It is downloaded, and waits until the user has finished something else.
     Waiting(Release, Waiting),
-    /// Everything is being saved and the installer started. Nothing can stop it now, and
-    /// the user cannot do anything.
     Installing(Release),
-    /// There was no update, and why.
     Stopped(Release, Reason),
 }
 
-/// What makes a notice another one. The rest only changes the text in it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Notice {
     New,
@@ -68,7 +50,6 @@ enum Notice {
     Stopped,
 }
 
-/// What the user can do about a newer version.
 #[derive(Clone, Copy)]
 enum Offer {
     Update,
@@ -93,7 +74,6 @@ impl Updating {
         matches!(self.state, State::Installing(_))
     }
 
-    /// The version that the user can get.
     fn newer(&self) -> Option<&Version> {
         self.state.release().map(|release| &release.version)
     }
@@ -121,7 +101,6 @@ impl State {
             | Self::UpToDate
             | Self::CheckFailed(_)
             | Self::Installing(_) => None,
-            // The button does nothing while the user is being asked.
             Self::New(_) | Self::Asking(_) => Some(Notice::New),
             Self::Downloading(..) | Self::Waiting(..) => Some(Notice::Running),
             Self::Stopped(..) => Some(Notice::Stopped),
@@ -166,7 +145,6 @@ impl State {
 }
 
 impl MainView {
-    /// Looks for a newer version a little later, unless the user did it before.
     pub(super) fn check_after_start(window: &Window, cx: &mut Context<Self>) {
         cx.spawn_in(window, async move |this, cx| {
             cx.background_executor().timer(CHECK_AFTER).await;
@@ -180,7 +158,6 @@ impl MainView {
         .detach();
     }
 
-    /// The user asks. Waits for the check that runs already, if one does.
     fn check_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         match &mut self.updating.state {
             State::Checking { asked } => {
@@ -222,9 +199,7 @@ impl MainView {
         self.set_updating(state, window, cx);
     }
 
-    /// Does nothing while an update is on its way.
     fn update_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        // The user is closing the window, which would cancel the update.
         if self.is_closing_after_packing() {
             return;
         }
@@ -235,7 +210,6 @@ impl MainView {
         }
     }
 
-    /// The user can start it again later. Does nothing when it is too late to stop.
     pub(super) fn stop_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let (State::Asking(release) | State::Downloading(release, _) | State::Waiting(release, _)) =
             &self.updating.state
@@ -250,7 +224,6 @@ impl MainView {
         self.set_updating(State::New(release), window, cx);
     }
 
-    /// A notice that the user closed stays closed until there is another one to show.
     fn set_updating(&mut self, state: State, window: &mut Window, cx: &mut Context<Self>) {
         let before = self.updating.state.notice();
         self.updating.state = state;

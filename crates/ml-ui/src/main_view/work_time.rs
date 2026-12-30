@@ -1,5 +1,3 @@
-//! The time that the user spends on the open folder.
-
 #[cfg(test)]
 mod tests;
 
@@ -16,33 +14,25 @@ use super::MainView;
 const TICK: Duration = Duration::from_secs(1);
 const SAVE_EVERY: Duration = Duration::from_secs(30);
 
-/// Knows nothing about GPUI or files. Each `now` is the time since the window opened.
 #[derive(Default)]
 pub struct WorkTime {
     clock: Clock,
-    /// What the file of the folder said. `None` until it was read.
     read: Option<Duration>,
-    /// What came after that, or since the folder was opened.
     counted: Duration,
-    /// The part of `counted` that was not given out to be saved.
     unsaved: Duration,
 }
 
 impl WorkTime {
-    /// For another folder.
     pub fn start_over(&mut self) {
         self.read = None;
         self.counted = Duration::ZERO;
         self.unsaved = Duration::ZERO;
     }
 
-    /// The user did something.
     pub fn touch(&mut self, now: Duration) {
         self.clock.touch(now);
     }
 
-    /// Has to be called every second, also when the time does not count: otherwise
-    /// the next one that does would count the time in between too.
     pub fn tick(&mut self, now: Duration, counts: bool) {
         let step = self.clock.tick(now);
         if counts {
@@ -63,7 +53,6 @@ impl WorkTime {
         self.read.unwrap_or_default() + self.counted
     }
 
-    /// The milliseconds to save now, once there are enough.
     pub fn take_due(&mut self) -> u64 {
         if self.unsaved < SAVE_EVERY {
             return 0;
@@ -71,14 +60,10 @@ impl WorkTime {
         self.take_read()
     }
 
-    /// The milliseconds to save, but none before the file was read: they would come
-    /// back with that and count twice.
     pub fn take_read(&mut self) -> u64 {
         if self.is_read() { self.take_all() } else { 0 }
     }
 
-    /// The milliseconds to save when there may be no other time to do it. If the file
-    /// was not read before, it has to be read after they are saved.
     pub fn take_all(&mut self) -> u64 {
         let milliseconds = u64::try_from(self.unsaved.as_millis()).unwrap_or(u64::MAX);
         let taken = Duration::from_millis(milliseconds);
@@ -91,7 +76,6 @@ impl WorkTime {
 }
 
 impl MainView {
-    /// Counts from now on.
     pub(super) fn count_time(cx: &mut Context<Self>) {
         cx.spawn(async move |this, cx| {
             loop {
@@ -111,7 +95,6 @@ impl MainView {
     }
 
     fn now(&self, cx: &App) -> Duration {
-        // Not the clock of the system: tests move this one.
         cx.background_executor().now() - self.window_opened
     }
 
@@ -119,8 +102,6 @@ impl MainView {
         self.time.touch(self.now(cx));
     }
 
-    /// Hears the mouse in the whole window, also under a dialog or another cover. The
-    /// keys come from `offer_keys`.
     pub(super) fn mouse_watcher(cx: &Context<Self>) -> impl IntoElement {
         let this = cx.weak_entity();
         canvas(
@@ -147,7 +128,6 @@ impl MainView {
         .size_0()
     }
 
-    /// Call it when a folder opens.
     pub(super) fn start_time(&mut self, cx: &mut Context<Self>) {
         self.time.start_over();
         self.read_time(cx);
@@ -160,27 +140,22 @@ impl MainView {
         let saver = self.session.saver();
         self.reading_time = Some(cx.spawn(async move |this, cx| {
             let read = cx.background_spawn(async move { saver.read_elapsed(&root) });
-            // What cannot be read is not shown, but the new time still counts.
             let milliseconds = read.await.unwrap_or(0);
             this.update(cx, |this, _| this.time.set_read(milliseconds))
                 .ok();
         }));
     }
 
-    /// Before the trash opens.
     pub(super) fn save_known_time(&mut self) {
         let milliseconds = self.time.take_read();
         self.save_time(milliseconds);
     }
 
-    /// Before another folder opens and when the app may end.
     pub(super) fn save_all_time(&mut self, cx: &mut Context<Self>) {
         let was_read = self.time.is_read();
         let milliseconds = self.time.take_all();
         self.save_time(milliseconds);
         if !was_read {
-            // The window can still stay open. The read on its way may or may not have
-            // what was just saved.
             self.read_time(cx);
         }
     }

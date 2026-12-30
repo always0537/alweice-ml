@@ -1,13 +1,9 @@
-//! Deleting an image and getting it back.
-
 use std::fs;
 
 use gpui_kit::TestAppContext;
 
 use crate::common::{Place, Screen};
 
-/// Each kind of work has to connect the image that comes back by itself, and would
-/// write a wrong file otherwise.
 #[gpui_kit::test]
 fn a_restored_label_can_be_edited(cx: &mut TestAppContext) {
     let place = Place::new();
@@ -34,7 +30,6 @@ fn an_image_can_go_before_the_plates_are_read(cx: &mut TestAppContext) {
     let mut screen = Screen::open(&place, &folder, cx);
 
     screen.open_without_waiting(&folder);
-    // The panel of the work before goes away first.
     while screen.shows("attributes-count") {
         assert!(screen.cx.executor().tick(), "the folder did not open");
     }

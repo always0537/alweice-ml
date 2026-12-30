@@ -1,5 +1,3 @@
-//! The dialog with the settings of the whole app.
-
 mod draft;
 mod shortcuts;
 
@@ -33,8 +31,6 @@ const MAX_HEIGHT: Pixels = px(480.0);
 const NAME: &str = "Alweice-ML";
 const GITHUB: &str = "https://github.com/always0537/alweice-ml";
 
-/// `file` is where the settings are saved, and `licenses` may be missing. `main_view`
-/// knows about updates. `close` has to close the dialog.
 pub fn open(
     modes: Vec<Arc<dyn ModeView>>,
     file: PathBuf,
@@ -114,21 +110,16 @@ impl Tab {
     }
 }
 
-/// Makes every text while it is drawn, because the language changes in here.
 struct Settings {
     modes: Vec<Arc<dyn ModeView>>,
     file: PathBuf,
-    /// `None` when there is no such file.
     licenses: Option<PathBuf>,
     main_view: WeakEntity<MainView>,
     tab: Tab,
-    /// Why the language was not saved.
     language_problem: Option<String>,
     draft: Draft,
     recording: Option<Recording>,
-    /// Of the key of each command.
     focuses: [FocusHandle; Command::ALL.len()],
-    /// Why the keys were not saved.
     save_problem: Option<String>,
     _focus_left: Vec<Subscription>,
 }
@@ -258,7 +249,6 @@ impl Render for Settings {
             .text_sm()
             .child(self.tabs(cx))
             .child(
-                // Each tab scrolls on its own.
                 div()
                     .id(("settings-content", self.tab as usize))
                     .max_h(MAX_HEIGHT)

@@ -7,10 +7,8 @@ use ml_session::{Format, Label, LabelSet, Parsed, ReadProblem, Saver, Session};
 
 use crate::common::{Place, files, images, keep_others_from_reading, set_read_only};
 
-/// One text per line.
 pub type Lines = Vec<String>;
 
-/// Content whose first line is `foreign` does not fit.
 pub fn format() -> Format<Lines> {
     Format {
         parse: Arc::new(|text| {
@@ -45,7 +43,6 @@ pub fn read_all(set: &mut LabelSet<Lines>, count: usize) {
     set.finish_read(read);
 }
 
-/// A folder of images whose labels were read, and the session that saves them.
 pub struct Opened {
     pub session: Session,
     pub saver: Saver,
@@ -54,7 +51,6 @@ pub struct Opened {
     _place: Place,
 }
 
-/// An image for each of `labels`; `None` is an image without a label file.
 pub fn opened(labels: &[Option<&str>], read_only: bool) -> Opened {
     let place = Place::new();
     let root = place.image_folder("a");
@@ -90,7 +86,6 @@ fn each_image_gets_its_label() {
     let session = place.session();
     let mut set = new_set(&root, 7, session.saver(), false);
     assert_eq!(set.get(0), Label::Unread);
-    // There is no image 7.
     let read = set.read(vec![0, 1, 2, 3, 4, 5, 7])();
     assert_eq!(set.get(0), Label::Unread);
     set.finish_read(read);
@@ -219,7 +214,6 @@ fn reading_never_writes() {
 }
 
 impl Opened {
-    /// The label in memory, after checking that the file says the same.
     fn saved(&mut self, index: usize) -> String {
         self.session.finish();
         let Label::Ready(content) = self.set.get(index) else {
@@ -429,7 +423,6 @@ fn tells_whether_there_are_steps_to_undo_and_redo() {
     assert_eq!(steps(set), (false, true));
     set.edit(0, lines("3"));
     assert_eq!(steps(set), (true, false));
-    // The other image, and one that does not exist.
     for index in [1, 2] {
         assert!(!set.can_undo(index) && !set.can_redo(index), "{index}");
     }

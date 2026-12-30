@@ -5,7 +5,6 @@ use url::Url;
 
 const BASE: &str = "https://github.com/always0537/alweice-ml";
 
-/// `None` until there is a key to sign releases with.
 const PUBLIC_KEY: Option<[u8; 32]> = None;
 
 /// The public half of a test key whose private half is public too: it is
@@ -16,7 +15,6 @@ const TEST_PUBLIC_KEY: [u8; 32] = [
     190, 190, 123, 146, 66, 30, 234, 105, 20, 70, 210, 44,
 ];
 
-/// Where updates come from, and the key that signs them.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Source {
     pub base: Url,

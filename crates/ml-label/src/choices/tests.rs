@@ -1,7 +1,6 @@
 use super::*;
 use crate::parse_plates;
 
-/// 2, 3 and 2 items.
 const PLATES: &str = "single text GENDER Male Female
 multiple color TOP 255,0,0 White other
 single text AGE Young Old";
@@ -14,7 +13,6 @@ fn choices(text: &str, plates: &[Plate]) -> Choices {
     parse_choices(text, plates).unwrap()
 }
 
-/// The text after one click after the other.
 #[track_caller]
 fn assert_clicks(plates: &str, before: &str, clicks: &[((usize, usize), &str)]) {
     let plates = self::plates(plates);

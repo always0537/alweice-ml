@@ -13,7 +13,6 @@ fn a_choice_is_saved_at_once(cx: &mut TestAppContext) {
     let files = [("0.txt", " 1001 010\n"), ("2.txt", "")];
     let folder = place.image_folder("a", 3, &files);
     let mut screen = Screen::open(&place, &folder, cx);
-    // Leaves the image in the same moment.
     screen.frame(|window, cx| {
         window.click(("attribute", 1_usize), cx);
         window.press("right", cx);
@@ -22,7 +21,6 @@ fn a_choice_is_saved_at_once(cx: &mut TestAppContext) {
     screen.assert_label("canvas-picture", "1.bmp");
     screen.assert_chosen("0000000");
 
-    // An empty file is one that nobody has labeled yet.
     screen.press("right");
     assert!(!screen.shows("locked-reason"));
     screen.choose(2);
@@ -49,7 +47,6 @@ fn a_failed_save_keeps_the_choice(cx: &mut TestAppContext) {
     set_read_only(&label, true);
     let mut screen = Screen::open(&place, &folder, cx);
     screen.choose(0);
-    // The file is written on a real thread.
     while !screen.shows("notice-save") {
         thread::yield_now();
         screen.cx.run_until_parked();

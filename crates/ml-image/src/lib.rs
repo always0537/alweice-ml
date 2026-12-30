@@ -1,6 +1,3 @@
-//! Turns image files into pixels that are ready to draw. Everything here is a
-//! plain function; running it in the background is up to the caller.
-
 #[cfg(test)]
 mod tests;
 
@@ -24,21 +21,16 @@ pub struct Picture {
     /// Four bytes per pixel, row by row from the top left, without gaps. Alpha
     /// is not premultiplied.
     pub bgra: Vec<u8>,
-    /// The upright size in the file. It differs from `width` and `height` when
-    /// the picture was scaled down; coordinates always refer to this size.
     pub original: (u32, u32),
 }
 
-/// Carries no reason on purpose: the screen shows the same message for all.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct PictureError;
 
-/// Scales the picture down only when a side is longer than GPUI can hold.
 pub fn load(path: &Path) -> Result<Picture, PictureError> {
     catch_panic(|| read(path, (MAX_SIDE, MAX_SIDE)))
 }
 
-/// Fits the picture into `max` and keeps its proportions. Never enlarges it.
 pub fn thumbnail(path: &Path, max: (u32, u32)) -> Result<Picture, PictureError> {
     catch_panic(|| read(path, max))
 }
@@ -46,7 +38,6 @@ pub fn thumbnail(path: &Path, max: (u32, u32)) -> Result<Picture, PictureError> 
 /// A decoder may panic on a broken file. GPUI does not catch panics in
 /// background work, so one would close the whole app.
 fn catch_panic<T>(work: impl FnOnce() -> Result<T, PictureError>) -> Result<T, PictureError> {
-    // Nothing the closure touched is used after a panic.
     catch_unwind(AssertUnwindSafe(work)).unwrap_or(Err(PictureError))
 }
 
@@ -92,8 +83,7 @@ fn decode(path: &Path) -> Result<DynamicImage, PictureError> {
         return Err(PictureError);
     }
     let orientation = decoder.orientation().unwrap_or(Orientation::NoTransforms);
-    // A JPEG that was cut off still loads, with the missing part blank. This is
-    // on purpose, although the other formats fail: the readable part is useful.
+    // A JPEG that was cut off still loads, with the missing part blank.
     let mut image = DynamicImage::from_decoder(decoder).map_err(|_| PictureError)?;
     image.apply_orientation(orientation);
     Ok(image)
@@ -104,7 +94,6 @@ fn fits_in_memory(decoded_bytes: u64, (width, height): (u32, u32)) -> bool {
     decoded_bytes <= MAX_BYTES && bgra_bytes <= MAX_BYTES
 }
 
-/// Multiplies each color by `percent`; 100 changes nothing. Alpha stays.
 pub fn brighten(picture: &Picture, percent: u16) -> Picture {
     let scaled: [u8; 256] = std::array::from_fn(|value| {
         let rounded = (value as u32 * u32::from(percent) + 50) / 100;
@@ -119,8 +108,6 @@ pub fn brighten(picture: &Picture, percent: u16) -> Picture {
     brightened
 }
 
-/// Which pictures to have in memory, most urgent first: the current one, the
-/// next 4, then the previous 2. Empty when `current` is not in the list.
 pub fn wanted(current: usize, total: usize) -> Vec<usize> {
     if current >= total {
         return Vec::new();

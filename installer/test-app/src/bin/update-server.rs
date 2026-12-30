@@ -1,7 +1,3 @@
-//! Publishes an installer on this computer only, for the test of a whole update:
-//! `update-server <version> <installer> <file for the address>`. It signs with a test key
-//! that everybody knows and no released app accepts. The test ends this process.
-
 use std::env;
 use std::error::Error;
 use std::fs;
@@ -25,7 +21,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     ));
     let server = Server::start(replies);
 
-    // The test reads the file as soon as it is there, so it has to be complete then.
     let unfinished = PathBuf::from(format!("{address_file}.part"));
     fs::write(&unfinished, &server.url)?;
     fs::rename(unfinished, address_file)?;

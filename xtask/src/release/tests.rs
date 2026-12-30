@@ -97,7 +97,6 @@ fn a_new_key_is_a_pair() {
 
     let pem = fs::read_to_string(&file).unwrap();
     let key = SigningKey::from_pkcs8_pem(&pem).unwrap();
-    // The whole text, so nothing of the private key can be in it.
     assert_eq!(
         printed,
         format!(
@@ -129,7 +128,6 @@ fn every_new_key_is_different() {
 }
 
 const INSTALLER: &str = "alweice-ml-1.2.3-setup.exe";
-/// The SHA-256 of `setup`, the content of the installer in these tests.
 const HASH: &str = "8fb6d5f37e8055ce720bd0b1d56587f88c0071f285966ba17e72b2b12672aa73";
 
 /// A public test key, not a secret. No release accepts it.
@@ -297,7 +295,6 @@ fn a_missing_or_broken_key_is_explained_without_showing_it() {
     }
 }
 
-/// Answers one request and returns its first line.
 fn serve_once(listener: &TcpListener, body: &str) -> String {
     let (mut stream, _) = listener.accept().unwrap();
     let mut request = Vec::new();

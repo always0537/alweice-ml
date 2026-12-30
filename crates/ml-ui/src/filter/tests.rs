@@ -6,7 +6,6 @@ use tempfile::TempDir;
 
 use super::*;
 
-/// Images without label files, so that each label is empty once it is read.
 fn unread(folder: &TempDir, count: usize) -> LabelSet<String> {
     let images = (0..count)
         .map(|index| ImageFile {
@@ -22,7 +21,6 @@ fn unread(folder: &TempDir, count: usize) -> LabelSet<String> {
         }),
         to_text: |text| Some(text.clone()),
     };
-    // Only what is saved needs the session.
     let saver = Session::new(Vec::new(), folder.path().join("state.json")).saver();
     LabelSet::new(images, saver, format, false)
 }
@@ -53,7 +51,6 @@ fn looks_once_when_every_label_is_read() {
     assert!(filter.is_waiting());
     assert_eq!(filter.found(), None);
 
-    // The last label that is missing is the one of a deleted image.
     read(&mut set, vec![2]);
     assert_eq!(filter.labels_changed(&set), None);
     set.remove(3);
@@ -68,7 +65,6 @@ fn looks_once_when_every_label_is_read() {
     assert_eq!(filter.labels_changed(&set), None);
     assert_eq!(filter.found(), Some(2));
 
-    // Now it does not have to wait.
     assert_eq!(filter.change(says("a"), &set), Some(Some(vec![0, 1])));
     assert_eq!(filter.change(None, &set), Some(None));
     assert_eq!(filter.found(), None);

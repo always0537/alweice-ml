@@ -1,5 +1,3 @@
-//! Deleting an image whose boxes the user works on.
-
 use std::fs;
 
 use gpui_kit::TestAppContext;
@@ -10,7 +8,6 @@ use crate::common::{Place, Screen, text};
 const A: [f64; 4] = [10.0, 10.0, 30.0, 30.0];
 const B: [f64; 4] = [50.0, 10.0, 70.0, 30.0];
 
-/// On the tag of `A`.
 const TAG: (f64, f64) = (11.0, 11.0);
 
 #[gpui_kit::test]
@@ -66,8 +63,6 @@ fn delete_in_a_text_field_keeps_the_image(cx: &mut TestAppContext) {
     assert!(!folder.join(".deleted").exists());
 }
 
-/// Each image is deleted with another number of steps before the user presses the
-/// button that has the focus, while a new class for one of its boxes is on its way.
 #[gpui_kit::test]
 fn nothing_edits_an_image_on_its_way(cx: &mut TestAppContext) {
     const COUNT: usize = 6;
@@ -82,7 +77,6 @@ fn nothing_edits_an_image_on_its_way(cx: &mut TestAppContext) {
     for (steps, name) in names.iter().enumerate() {
         screen.drag((50.0, 10.0), (70.0, 30.0));
         screen.drag((50.0, 50.0), (70.0, 70.0));
-        // Now the button has the focus, and there is one more step to undo.
         screen.click("labels-undo");
         let saved = text(&[(0, A), (0, B)]);
         screen.assert_saved(name, Some(&saved));
@@ -105,8 +99,6 @@ fn nothing_edits_an_image_on_its_way(cx: &mut TestAppContext) {
     }
 }
 
-/// Each kind of work has to connect the image that comes back by itself, and would
-/// write a wrong file otherwise.
 #[gpui_kit::test]
 fn a_restored_label_can_be_edited(cx: &mut TestAppContext) {
     let place = Place::new();

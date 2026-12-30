@@ -1,5 +1,3 @@
-//! The total in the toolbar and the numbers behind it.
-
 use std::path::Path;
 use std::time::Duration;
 
@@ -21,7 +19,6 @@ const B: [f64; 4] = [50.0, 10.0, 70.0, 30.0];
 const NAMES: (&str, &str) = ("class.name", "car\nbus\nvan\n");
 
 impl Screen<'_> {
-    /// Opens the folder again and stops when only the first labels are read.
     fn open_half_read(&mut self, folder: &Path) {
         self.open_without_waiting(folder);
         self.tick_until(|screen| screen.shows("scan"));
@@ -133,7 +130,6 @@ fn the_statistics_go_on_while_open(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = many_images(&place, "a");
     let mut screen = Screen::open(&place, &folder, cx);
-    // Otherwise the dialog could look in the same moment in which the time is counted.
     screen
         .cx
         .executor()
@@ -152,7 +148,6 @@ fn the_statistics_go_on_while_open(cx: &mut TestAppContext) {
         screen.cx.executor().advance_clock(Duration::from_secs(1));
         screen.cx.run_until_parked();
     };
-    // Starts the clock.
     pass(&mut screen);
     screen.hover("statistics-time");
     for seconds in 1..=3 {

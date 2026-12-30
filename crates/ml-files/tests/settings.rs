@@ -9,7 +9,6 @@ use tempfile::tempdir;
 
 type Save = fn(&Path) -> io::Result<()>;
 
-/// Each way to save, the setting it changes and what it writes there.
 fn saves() -> [(Save, &'static str, Value); 2] {
     [
         (|file| save_language(file, "en"), "language", json!("en")),

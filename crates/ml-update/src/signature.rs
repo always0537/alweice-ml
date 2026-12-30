@@ -12,16 +12,12 @@ pub fn installer_name(version: &Version) -> String {
     format!("alweice-ml-{version}-setup.exe")
 }
 
-/// What the signature of `sums` is made for. The version is part of it, so the
-/// files of an old release cannot pass for a new one.
 pub fn signed_message(version: &Version, sums: &[u8]) -> Vec<u8> {
     let mut message = format!("alweice-ml release v{version}\n").into_bytes();
     message.extend_from_slice(sums);
     message
 }
 
-/// The SHA-256 that the installer of `version` must have. `sums` is not read
-/// before its signature is found to be ours.
 pub fn installer_hash(
     public_key: &[u8; 32],
     version: &Version,

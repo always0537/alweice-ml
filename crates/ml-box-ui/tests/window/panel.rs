@@ -21,7 +21,6 @@ fn stat(class: u32) -> ElementId {
 }
 
 impl Screen<'_> {
-    /// The rows of the first boxes, and which one is selected.
     fn rows(&mut self) -> (Vec<String>, Option<usize>) {
         self.frame(|window, _| {
             let rows: Vec<_> = (0..9)
@@ -116,13 +115,11 @@ fn the_row_menu_changes_and_deletes(cx: &mut TestAppContext) {
     screen.assert_label("label-menu-class", "更換類別");
     screen.assert_label("label-menu-delete", "刪除");
     screen.click("label-menu-class");
-    // It has the focus, and not the list.
     screen.type_text("bu");
     screen.press("enter");
     screen.assert_rows(&["car", "bus"], Some(1));
     screen.assert_saved("0.txt", Some(&text(&[(0, A), (1, B)])));
 
-    // The focus went back to where it was before the menu.
     screen.press("escape");
     screen.assert_rows(&["car", "bus"], None);
     screen.right_click(row(0));
@@ -155,7 +152,6 @@ fn the_list_scrolls_to_the_selected_box(cx: &mut TestAppContext) {
         screen.press("down");
     }
     assert!(is_visible(&mut screen, 40));
-    // Only as far as it has to.
     assert!(screen.bounds(row(40)).top() > top + px(100.0));
     screen.close();
 }
@@ -199,7 +195,6 @@ fn the_panel_says_when_there_is_no_list(cx: &mut TestAppContext) {
 
     screen.open_folder(&second);
     screen.frame(|window, cx| window.click("mode-confirm", cx));
-    // The work of the first folder is still there at first.
     let mut seen = Vec::new();
     loop {
         let label = screen.frame(|window, _| {
@@ -219,7 +214,6 @@ fn the_panel_says_when_there_is_no_list(cx: &mut TestAppContext) {
     screen.close();
 }
 
-/// The list is there, but neither the menu nor the button that clears.
 #[gpui_kit::test]
 fn locked_boxes_can_only_be_looked_at(cx: &mut TestAppContext) {
     let place = Place::new();

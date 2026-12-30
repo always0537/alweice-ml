@@ -1,5 +1,3 @@
-//! Every text of this crate that is on the screen, in each language.
-
 use ml_ui::{plural, text, text_format, with_key};
 
 pub fn attributes() -> &'static str {

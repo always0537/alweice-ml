@@ -1,5 +1,3 @@
-//! The classes of a folder and what the user set for them.
-
 #[cfg(test)]
 mod tests;
 
@@ -18,10 +16,8 @@ pub fn classes_file(root: &Path) -> PathBuf {
     root.join(CLASSES_FILE)
 }
 
-/// Until they are read there are no names, and nothing is set.
 #[derive(Default)]
 pub struct Classes {
-    /// In the order of their numbers.
     pub names: Vec<String>,
     pub names_read: Reading,
     pub settings: ClassSettings,
@@ -33,12 +29,10 @@ pub enum Reading {
     #[default]
     Waiting,
     Failed,
-    /// Also when there is no file.
     Done,
 }
 
 impl Classes {
-    /// Reads files, so it belongs in the background.
     pub fn read(root: &Path, saver: &Saver) -> Self {
         let text = saver.read(&classes_file(root));
         let settings = saver.read_class_settings(root);
@@ -50,7 +44,6 @@ impl Classes {
         }
     }
 
-    /// `None` for a class that is not in the list.
     pub fn name(&self, class: u32) -> Option<&str> {
         if class == REDACT {
             return Some(texts::REDACT);
@@ -72,16 +65,11 @@ fn reading<T>(result: &io::Result<T>) -> Reading {
 
 #[derive(Debug, PartialEq)]
 pub struct Added {
-    /// All of them, with the new one.
     pub names: Vec<String>,
     pub class: u32,
-    /// `None` when somebody else has added the class already.
     pub text: Option<String>,
 }
 
-/// `text` is what the file says now, and `known` are the names that were read
-/// from it before. `None` when they are not at its start any more: the numbers
-/// in the labels would mean other classes then.
 pub fn add_class(text: &str, known: &[String], name: &str) -> Option<Added> {
     let mut names = parse_class_names(text);
     if !names.starts_with(known) {

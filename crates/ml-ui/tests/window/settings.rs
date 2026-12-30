@@ -1,5 +1,3 @@
-//! The dialog with the settings of the app.
-
 use std::collections::BTreeMap;
 use std::fs;
 
@@ -12,7 +10,6 @@ use crate::fake_updates::CURRENT;
 
 const TABS: [&str; 3] = ["settings-general", "settings-shortcuts", "settings-about"];
 
-// The places of the commands in the list.
 const PREVIOUS: usize = 0;
 const NEXT: usize = 1;
 const CLEAR: usize = 6;
@@ -54,7 +51,6 @@ fn the_settings_keep_keys_from_the_image(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = place.known_folder("a", 3);
     let mut screen = Screen::start(&place, cx);
-    // Also without a folder.
     screen.open_settings();
     screen.click("settings-close");
     assert!(!screen.shows("settings"));
@@ -188,7 +184,6 @@ fn shortcuts_are_saved(cx: &mut TestAppContext) {
     screen.click(("shortcut-reset", NEXT));
     screen.assert_label(key(NEXT), "→");
     assert!(screen.is_disabled(("shortcut-reset", NEXT)));
-    // Another command gets the key that this one has by default.
     screen.choose_key(PREVIOUS, "right");
     screen.assert_label(problem(NEXT), "跟「上一張」衝突");
     screen.click("shortcuts-reset");
@@ -219,7 +214,6 @@ fn refused_keys_say_why(cx: &mut TestAppContext) {
         ("g", "G 固定是「十字準線」，不能改用"),
     ] {
         screen.press(name);
-        // A key that is held down must not do anything else either.
         screen.press(name);
         assert!(screen.shows("settings"), "{name}");
         screen.assert_label(key(NEXT), WAITING);
@@ -273,7 +267,6 @@ fn waiting_for_a_key_can_be_called_off(cx: &mut TestAppContext) {
         screen.press("d");
         screen.assert_label(key(command), default);
     }
-    // Now this closes the dialog.
     screen.press("escape");
     assert!(!screen.shows("settings"));
     screen.close();

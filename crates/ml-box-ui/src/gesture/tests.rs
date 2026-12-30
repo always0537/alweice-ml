@@ -7,8 +7,6 @@ use crate::edit::apply;
 
 const IMAGE: (u32, u32) = (1000, 500);
 
-/// Holds the mouse over an image of 1000 × 500 and makes the edits. Canvas and
-/// image pixels are the same at first.
 struct Hand {
     gesture: Gesture,
     labels: BoxLabels,
@@ -20,7 +18,6 @@ struct Hand {
     ctrl: bool,
 }
 
-/// What the function gets besides the gesture. A method would borrow all of it.
 macro_rules! picture {
     ($hand:expr) => {
         &Picture {
@@ -35,7 +32,6 @@ macro_rules! picture {
 type Edges = [f64; 4];
 
 impl Hand {
-    /// The boxes have the class 1.
     fn new(boxes: &[Edges]) -> Self {
         Self {
             gesture: Gesture::new(CharacterKeys::None),
@@ -87,7 +83,6 @@ impl Hand {
         self.up(to.0, to.1);
     }
 
-    /// The wish, when it is not one for an edit.
     fn right_click(&mut self, x: f64, y: f64) -> Option<Wish> {
         assert!(!self.gesture.right_down());
         let wish = self.gesture.right_click(at(x, y), picture!(self));
@@ -124,7 +119,6 @@ impl Hand {
         None
     }
 
-    /// In whole image pixels.
     fn boxes(&self) -> Vec<Edges> {
         let edges = |label| {
             let rect = Rect::of(label, IMAGE);
@@ -145,8 +139,6 @@ impl Hand {
         matches!(self.gesture.state, State::Idle)
     }
 
-    /// 50 canvas pixels per image pixel, with the image point (100, 100) at the
-    /// top left corner.
     fn zoom_in(&mut self) {
         self.place.view = View {
             scale: 50.0,
@@ -228,7 +220,6 @@ fn five_pixels_are_still_a_click() {
     hand.move_to(103.0, 104.0);
     hand.up(103.0, 104.0);
     assert!(matches!(hand.gesture.state, State::Placed(_)));
-    // From where the button went down, not from where it was released.
     hand.down(150.0, 150.0);
     assert_eq!(hand.boxes(), [[100.0, 100.0, 150.0, 150.0]]);
 
@@ -256,7 +247,6 @@ fn a_box_has_at_least_six_canvas_pixels_and_one_image_pixel() {
         hand.drag((100.0, 100.0), (200.0, 100.0 + to));
         assert_eq!(hand.boxes().len(), count, "{to} pixels high");
     }
-    // Only what is inside the image counts.
     let mut hand = Hand::new(&[]);
     hand.drag((-100.0, 100.0), (5.0, 200.0));
     hand.drag((-100.0, 100.0), (-20.0, 200.0));
@@ -311,14 +301,12 @@ fn a_selected_box_moves_and_stays_inside() {
     }
 }
 
-/// The second place is on a handle, but not at its center.
 const BOX_AND_HANDLE: [(f64, f64); 2] = [(150.0, 140.0), (203.0, 183.0)];
 
 #[test]
 fn a_shaky_click_on_the_selected_box_is_no_edit() {
     for (x, y) in BOX_AND_HANDLE {
         for (right, down) in [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0), (0.0, -2.0), (1.4, 1.4)] {
-            // One canvas pixel is five image pixels.
             for scale in [1.0, 0.2] {
                 let mut hand = Hand::new(&[BOX]);
                 hand.place.view = View {
@@ -348,7 +336,6 @@ fn a_drag_begins_after_two_pixels_and_does_not_lose_them() {
         hand.drag((x, y), (x + 3.0, y));
         assert_eq!(hand.boxes(), [expected]);
     }
-    // Back to where it began.
     let mut hand = Hand::new(&[BOX]);
     hand.act(Action::SelectNext);
     hand.down(150.0, 140.0);
@@ -418,7 +405,6 @@ fn a_box_cannot_become_too_small() {
         assert_eq!((hand.boxes(), hand.edits()), (vec![BOX], 0));
     }
 
-    // Enlarged 50 times, the box goes from 100 to 250 in canvas pixels.
     let small = [102.0, 102.0, 105.0, 105.0];
     let mut hand = Hand::new(&[small]);
     hand.zoom_in();
@@ -439,7 +425,6 @@ fn erasing_removes_what_it_touches_in_one_edit() {
     for (to, expected) in [
         ((153.0, 154.0), &THREE[..]),
         ((350.0, 160.0), &THREE[2..]),
-        // Only the edge.
         ((300.0, 160.0), &THREE[2..]),
         ((299.0, 160.0), &THREE[1..]),
     ] {
@@ -459,13 +444,11 @@ fn erasing_removes_what_it_touches_in_one_edit() {
 #[test]
 fn nothing_is_deleted_without_a_selection() {
     let mut hand = Hand::new(&THREE);
-    // Pointing at a box does not select it.
     hand.move_to(150.0, 150.0);
     hand.act(Action::Delete);
     assert_eq!((hand.boxes(), hand.edits()), (THREE.to_vec(), 0));
 }
 
-/// Everything that can be going on, each with the position for the release.
 fn unfinished() -> Vec<(&'static str, Hand, (f64, f64))> {
     let with = |start: fn(&mut Hand)| {
         let mut hand = Hand::new(&THREE);
@@ -582,7 +565,6 @@ fn the_right_button_cancels() {
 
 #[test]
 fn the_right_button_deletes_selects_and_asks_for_classes() {
-    // The tag is 28 pixels wide and 16 high.
     let on_tag = (110.0, 110.0);
     let choose_box = Some(Wish::ChooseBoxClass {
         index: 0,
@@ -596,7 +578,6 @@ fn the_right_button_deletes_selects_and_asks_for_classes() {
     assert_eq!(hand.right_click(on_tag.0, on_tag.1), choose_box);
     assert_eq!(hand.gesture.selected(), Some(0));
 
-    // Another box is only selected, also on its tag.
     assert_eq!(hand.right_click(310.0, 110.0), None);
     assert_eq!((hand.gesture.selected(), hand.edits()), (Some(1), 0));
 
@@ -609,7 +590,6 @@ fn the_right_button_deletes_selects_and_asks_for_classes() {
     assert_eq!(hand.right_click(150.0, 150.0), None);
     assert_eq!(hand.boxes(), [THREE[2]]);
 
-    // Without a tag, its place is a part of the box.
     let mut hand = Hand::new(&THREE);
     hand.labels.boxes[0].class = REDACT;
     assert_eq!(hand.right_click(on_tag.0, on_tag.1), None);
@@ -618,7 +598,6 @@ fn the_right_button_deletes_selects_and_asks_for_classes() {
     assert_eq!(hand.right_click(310.0, 110.0), None);
     assert_eq!(hand.boxes(), THREE[2..]);
 
-    // A longer name makes a wider tag.
     let mut hand = Hand::new(&THREE);
     hand.names = vec!["car".to_string(), "fire engine".to_string()];
     assert!(hand.right_click(170.0, 110.0).is_some());
@@ -660,12 +639,10 @@ fn hidden_boxes_cannot_be_reached() {
     hand.drag((50.0, 50.0), (700.0, 300.0));
     assert_eq!(hand.boxes(), THREE);
 
-    // The keys still reach them.
     hand.act(Action::SelectNext);
     hand.act(Action::Delete);
     assert_eq!(hand.boxes(), THREE[1..]);
 
-    // They can also be hidden after the start.
     let mut hand = Hand::new(&THREE);
     hand.act(Action::ToggleErasing);
     hand.down(50.0, 50.0);
@@ -694,7 +671,6 @@ fn the_mouse_hovers_only_when_it_could_select() {
     hand.gesture.mouse_left();
     assert_eq!((hand.gesture.hovered(), hand.gesture.mouse()), (None, None));
 
-    // After the first corner of a box, too.
     hand.click(20.0, 20.0);
     assert_eq!(hovered(&mut hand), Some(0));
 }
@@ -739,7 +715,6 @@ fn the_cursor_shows_what_a_press_would_do() {
     assert_eq!(hand.cursor(20.0, 20.0), CursorStyle::Crosshair);
     hand.move_to(150.0, 150.0);
     assert_eq!(hand.cursor(150.0, 150.0), CursorStyle::PointingHand);
-    // Not selected yet, so it has no handles.
     assert_eq!(hand.cursor(100.0, 100.0), CursorStyle::PointingHand);
 
     hand.click(150.0, 150.0);
@@ -754,7 +729,6 @@ fn the_cursor_shows_what_a_press_would_do() {
         (200.0, 200.0, CursorStyle::ResizeUpLeftDownRight),
     ] {
         assert_eq!(hand.cursor(x, y), expected);
-        // While it is dragged, wherever the mouse is.
         hand.down(x, y);
         assert_eq!(hand.cursor(700.0, 400.0), expected);
         hand.gesture.cancel();
@@ -835,7 +809,6 @@ fn the_list_and_the_canvas_share_the_hovering() {
     let mut hand = Hand::new(&[BOX, [300.0, 100.0, 400.0, 180.0]]);
     hand.gesture.hover(0, true);
     assert_eq!(hand.gesture.hovered(), Some(0));
-    // The mouse can come to the next one before it leaves this one.
     hand.gesture.hover(1, true);
     hand.gesture.hover(0, false);
     assert_eq!(hand.gesture.hovered(), Some(1));
@@ -847,7 +820,6 @@ fn the_list_and_the_canvas_share_the_hovering() {
     hand.gesture.hover(1, false);
     assert_eq!(hand.gesture.hovered(), Some(0));
 
-    // The mouse does not leave a row that goes away.
     hand.gesture.hover(1, true);
     hand.act(Action::SelectPrevious);
     hand.act(Action::Delete);

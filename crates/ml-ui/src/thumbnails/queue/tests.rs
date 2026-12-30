@@ -1,16 +1,13 @@
 use super::*;
 
-/// Of an image that was never forgotten.
 fn key(opened: u64, index: usize) -> Key {
     Forgotten::default().key(opened, index)
 }
 
-/// Starts reading and returns the indices.
 fn start(queue: &mut Queue<usize>) -> Vec<usize> {
     queue.start().into_iter().map(|key| key.index).collect()
 }
 
-/// Reads everything that is visible. The value of an image is its index.
 fn read_all(queue: &mut Queue<usize>) -> Vec<usize> {
     let mut dropped = Vec::new();
     loop {
@@ -43,7 +40,6 @@ fn reads_the_latest_first() {
     let mut queue = Queue::new();
     queue.show((0..5).collect());
     assert_eq!(start(&mut queue), [0, 1, 2]);
-    // 3 and 4 have been waiting for longer than 5 and 6.
     queue.show((2..7).collect());
     for (done, next) in [(0, 5), (1, 6), (2, 3), (5, 4)] {
         queue.finish(key(0, done), Some(done));
@@ -58,7 +54,6 @@ fn what_scrolled_away_is_not_read() {
     assert_eq!(start(&mut queue), [0, 1, 2]);
     queue.show((100..102).collect());
     for index in 0..3 {
-        // Already started, so it is kept.
         assert!(queue.finish(key(0, index), Some(index)).is_empty());
     }
     assert_eq!(start(&mut queue), [100, 101]);
@@ -88,14 +83,12 @@ fn drops_what_was_hidden_the_longest() {
         queue.show((first..first + 10).collect());
         assert!(read_all(&mut queue).is_empty());
     }
-    // Seen again, so 10 to 19 are the oldest now.
     queue.show((0..10).collect());
     queue.show((500..503).collect());
     assert_eq!(read_all(&mut queue), [10, 11, 12]);
     assert_eq!(queue.get(10), None);
     assert_eq!(queue.get(0), Some(Some(&0)));
 
-    // It is read again when it is needed.
     queue.show((10..11).collect());
     assert_eq!(start(&mut queue), [10]);
 }
@@ -133,7 +126,6 @@ fn another_folder_starts_over() {
     assert_eq!(queue.reset(2), [10]);
     assert_eq!(queue.get(0), None);
     queue.show((0..4).collect());
-    // Two reads of the old folder still run.
     assert_eq!(queue.start(), [key(2, 0)]);
     assert_eq!(queue.finish(key(1, 1), Some(11)), [11]);
     assert_eq!(queue.get(1), None);
@@ -150,7 +142,6 @@ fn a_forgotten_thumbnail_is_read_again() {
     assert_eq!(queue.get(1), None);
     assert_eq!(start(&mut queue), [1]);
 
-    // One that is not visible waits until it is.
     queue.show(vec![5]);
     read_all(&mut queue);
     assert_eq!(queue.forget(0, 0), Some(0));
@@ -182,7 +173,6 @@ fn forgetting_lasts_while_another_folder_is_shown() {
     queue.reset(2);
     queue.show(vec![0]);
     read_all(&mut queue);
-    // Of the folder that is not shown now.
     queue.forget(1, 0);
     assert_eq!(queue.get(0), Some(Some(&0)));
 

@@ -29,10 +29,6 @@ impl Default for Limits {
     }
 }
 
-/// Downloads the installer into a new folder inside `folder`, and removes
-/// earlier downloads there. `progress` gets the bytes so far and the bytes in
-/// total, which are 0 when the server does not say. After a failure nothing of
-/// this download is left.
 pub fn download(
     source: &Source,
     release: &Release,
@@ -65,7 +61,6 @@ fn download_within(
         progress,
     );
     if result.is_err() {
-        // The first problem is the one that explains what went wrong.
         let _ = fs::remove_dir_all(&own_folder);
     }
     result
@@ -95,8 +90,6 @@ fn fetch(
 ) -> Result<Installer, Problem> {
     let name = installer_name(&release.version);
     let part = own_folder.join(format!("{name}.part"));
-    // Before anything is downloaded: another window that removes old downloads
-    // sees by this file that the folder is in use.
     let mut file = create_held(&part).map_err(|error| Problem::file(&error))?;
 
     let address = format!("releases/download/v{}", release.version);

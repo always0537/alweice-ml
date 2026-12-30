@@ -1,5 +1,3 @@
-//! What Cargo tells about the packages.
-
 use serde_json::Value;
 
 use crate::cargo;

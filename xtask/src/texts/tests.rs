@@ -1,6 +1,5 @@
 use super::*;
 
-/// The line and the message of each problem.
 fn check(content: &str) -> Vec<(usize, String)> {
     let problems = problems_in(content).unwrap();
     problems
@@ -14,7 +13,6 @@ fn assert_fine(content: &str) {
     assert_eq!(check(content), [], "{content}");
 }
 
-/// `found` has the texts in the messages, in their order.
 #[track_caller]
 fn assert_found(content: &str, found: &[&str]) {
     let problems = check(content);
@@ -59,7 +57,6 @@ fn a_text_without_english_fails() {
         (r#"text_format!("中 {}", x)"#, &["中 {}"]),
         (r#"text_format!("一 {}", "en {}", "二")"#, &["二"]),
         (r#"text(x, "二")"#, &["二"]),
-        // Not the ones of ml-ui.
         (r#"a.text("中", "en")"#, &["中"]),
         (r#"other::text("中", "en")"#, &["中"]),
         (r#"texts("中", "en")"#, &["中"]),

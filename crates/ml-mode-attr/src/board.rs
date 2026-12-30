@@ -1,5 +1,3 @@
-//! What the panel, the toolbar and the keys share.
-
 use std::collections::BTreeSet;
 use std::mem;
 use std::rc::Rc;
@@ -18,7 +16,6 @@ use crate::filter::Conditions;
 use crate::statistics::{Kind, count};
 use crate::{PLATES_FILE, texts};
 
-/// Makes the edits of the current image.
 #[derive(Clone)]
 pub struct Board {
     pub canvas: Entity<Canvas>,
@@ -32,16 +29,10 @@ pub enum Action {
     Clear,
 }
 
-/// Starts anew with each folder and each mode. Observers are also notified when a
-/// label changes.
 pub struct State {
-    /// Of the current image.
     pub index: usize,
-    /// How many images there are, with the removed ones.
     images: usize,
-    /// Not in the labels, because there are none without plates.
     removed: BTreeSet<usize>,
-    /// The thumbnails on the screen.
     visible: Vec<usize>,
     pub stage: Stage,
     pub is_filter_open: bool,
@@ -53,21 +44,14 @@ pub struct State {
 }
 
 pub enum Stage {
-    /// `plate.names` is being read. There are no labels before that, so this keeps
-    /// what happened to the images meanwhile.
     Reading(Vec<Change>),
-    /// Nothing can be labeled, and this is why. Stays like this until the folder
-    /// is opened again.
     Failed(PlatesProblem),
     Ready(Sheet),
 }
 
-/// What is wrong with `plate.names`.
 #[derive(Debug, Clone, Copy)]
 pub enum PlatesProblem {
-    /// It is gone or cannot be read.
     Unreadable,
-    /// The number of the first line that is not in the right format.
     Line(usize),
 }
 
@@ -80,17 +64,12 @@ impl PlatesProblem {
     }
 }
 
-/// What there is to say about the filter.
 pub enum FilterResult {
-    /// There is no condition.
     Off,
-    /// How many labels are read, and how many there are.
     Reading(usize, usize),
-    /// How many images matched when the condition changed.
     Found(usize),
 }
 
-/// Something that happened to the images of the folder.
 pub enum Change {
     Removed(usize),
     Returned(usize),
@@ -107,7 +86,6 @@ impl Change {
     }
 }
 
-/// What can be chosen, and what was chosen for each image.
 #[derive(Clone)]
 pub struct Sheet {
     pub plates: Arc<[Plate]>,
@@ -132,7 +110,6 @@ impl State {
         });
         cx.spawn(async move |this, cx| {
             let plates = reading.await;
-            // By then the user may have left the folder.
             this.update(cx, |this, cx| {
                 let stage = match plates {
                     Ok(plates) => Stage::Ready(Sheet::new(plates.into(), desk, cx)),
@@ -187,7 +164,6 @@ impl State {
         cx.notify();
         match &mut self.stage {
             Stage::Reading(changes) => changes.push(change),
-            // There are no labels, and there will be none.
             Stage::Failed(_) => {}
             Stage::Ready(sheet) => sheet.labels.update(cx, |labels, cx| {
                 labels.change(cx, |set| change.apply(set));
@@ -195,7 +171,6 @@ impl State {
         }
     }
 
-    /// How many images there are, without the removed ones.
     pub fn image_count(&self) -> usize {
         self.images - self.removed.len()
     }
@@ -298,8 +273,6 @@ impl Board {
         self.edit(cx, |choices, plates| choices.toggled(plates, plate, item));
     }
 
-    /// Returns whether the current image can be edited, even when there was nothing
-    /// to undo or clear.
     pub fn act(&self, action: Action, cx: &mut App) -> bool {
         let undo_or_redo = match action {
             Action::Clear => return self.edit(cx, |choices, _| choices.cleared()),
@@ -311,7 +284,6 @@ impl Board {
         })
     }
 
-    /// Whether the action would change the current image.
     pub fn has_effect(&self, action: Action, cx: &App) -> bool {
         let Some((index, sheet)) = self.editable(cx) else {
             return false;
@@ -334,14 +306,11 @@ impl Board {
         });
     }
 
-    /// Changes what the filter looks for. Does nothing without plates.
     pub fn change_filter(&self, cx: &mut App, change: impl FnOnce(&mut Conditions, &[Plate])) {
         self.state
             .update(cx, |state, cx| state.change_filter(change, cx));
     }
 
-    /// Lets the user choose for an image whose label is in another format. The
-    /// file stays as it is until the first choice.
     pub fn start_over(&self, index: usize, cx: &mut App) {
         if let Stage::Ready(sheet) = &self.state.read(cx).stage {
             let labels = sheet.labels.clone();
@@ -351,8 +320,6 @@ impl Board {
         }
     }
 
-    /// The number of the current image, once its picture and its label are ready.
-    /// Every change goes through here.
     fn editable(&self, cx: &App) -> Option<(usize, Sheet)> {
         self.canvas.read(cx).image_size()?;
         let state = self.state.read(cx);
@@ -372,7 +339,6 @@ impl Board {
         })
     }
 
-    /// Returns whether the current image can be edited.
     fn change(
         &self,
         cx: &mut App,

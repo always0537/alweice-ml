@@ -1,5 +1,3 @@
-//! What the dialogs share, also the ones of the modes.
-
 use std::rc::Rc;
 
 use gpui_kit::component::button::{Button, ButtonVariants};
@@ -13,16 +11,13 @@ use gpui_kit::{
 
 pub type Act = Rc<dyn Fn(&mut Window, &mut App)>;
 
-/// The buttons of a dialog. Enter presses the one that confirms.
 pub struct Buttons {
     pub cancel_id: &'static str,
     pub cancel_label: &'static str,
     pub cancel: Act,
-    /// What Esc does. Has to close the dialog.
     pub escape: Act,
     pub confirm_id: &'static str,
     pub confirm_label: &'static str,
-    /// Has to close the dialog, or do nothing when it cannot confirm.
     pub confirm: Act,
 }
 
@@ -31,7 +26,6 @@ impl Buttons {
         self.add_with_note(dialog, can_confirm, None)
     }
 
-    /// `note` goes next to the buttons.
     pub fn add_with_note(
         &self,
         dialog: Dialog,
@@ -75,7 +69,6 @@ fn on_click(act: &Act) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static 
     move |_, window, cx| act(window, cx)
 }
 
-/// Opens a dialog that only has a text. The result is for closing it from outside.
 pub fn ask(
     id: &'static str,
     title: &'static str,
@@ -102,7 +95,6 @@ pub fn ask(
     dialog
 }
 
-/// For the part of a dialog whose controls would keep Enter for themselves.
 pub fn on_enter(confirm: &Act) -> impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static {
     let confirm = confirm.clone();
     move |event, window, cx| {
@@ -115,8 +107,6 @@ pub fn on_enter(confirm: &Act) -> impl Fn(&KeyDownEvent, &mut Window, &mut App) 
     }
 }
 
-/// Closes the dialog that is about to open, and gives the focus back to what has
-/// it now.
 pub fn closer(window: &Window, cx: &App) -> Act {
     let focus = window.focused(cx);
     Rc::new(move |window, cx| close(focus.as_ref(), window, cx))
@@ -126,7 +116,6 @@ pub fn closer(window: &Window, cx: &App) -> Act {
 /// pressed then would be lost.
 pub fn close(focus: Option<&FocusHandle>, window: &mut Window, cx: &mut App) {
     window.close_dialog(cx);
-    // The dialog below has the focus back already.
     if let Some(focus) = focus.filter(|_| !window.has_active_dialog(cx)) {
         focus.focus(window, cx);
     }

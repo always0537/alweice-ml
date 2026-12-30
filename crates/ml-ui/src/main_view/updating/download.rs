@@ -10,8 +10,6 @@ use super::{State, Updating};
 use crate::main_view::MainView;
 use crate::updates::Start;
 
-/// Dropping it cancels the download and discards the result, also when that is there
-/// already.
 pub struct Download {
     cancel: Arc<AtomicBool>,
     pub amount: Amount,
@@ -30,16 +28,13 @@ impl Drop for Download {
     }
 }
 
-/// As much as the screen tells. The rest of the progress is not worth drawing for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Amount {
     Percent(u64),
-    /// Tenths of a megabyte, because nobody knows how many there will be.
     Tenths(u64),
 }
 
 impl Amount {
-    /// `total` is 0 when nobody knows.
     pub fn new(done: u64, total: u64) -> Self {
         const MB: u64 = 1024 * 1024;
         match (done * 100).checked_div(total) {
@@ -57,7 +52,6 @@ impl Amount {
 }
 
 impl Updating {
-    /// Does not wait for the download to stop.
     pub fn cancel_download(&self) {
         if let State::Downloading(_, download) = &self.state {
             download.cancel();
@@ -74,8 +68,6 @@ impl MainView {
     ) {
         let cancel = Arc::new(AtomicBool::new(false));
         let bytes = Arc::new((AtomicU64::new(0), AtomicU64::new(0)));
-        // The progress comes with each piece of the file. One signal is enough: whoever
-        // gets it looks at the newest numbers.
         let (sender, changes) = async_channel::bounded(1);
         let downloaded = cx.background_spawn({
             let updates = self.updating.updates.clone();
@@ -84,13 +76,11 @@ impl MainView {
                 updates.download(&release, &cancel, &|done, total| {
                     bytes.0.store(done, Ordering::Relaxed);
                     bytes.1.store(total, Ordering::Relaxed);
-                    // Fails when a signal waits already or nobody waits for the result.
                     let _ = sender.try_send(());
                 })
             }
         });
         let task = cx.spawn_in(window, async move |this, cx| {
-            // Ends when the download drops the sender.
             while changes.recv().await.is_ok() {
                 let (done, total) = &*bytes;
                 let amount =
@@ -136,7 +126,6 @@ impl MainView {
 
 #[cfg(test)]
 impl Download {
-    /// Goes on for as long as the test wants.
     pub fn held(cancel: Arc<AtomicBool>) -> Self {
         Self {
             cancel,

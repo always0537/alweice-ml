@@ -34,7 +34,6 @@ fn brighten_scales_the_colors_but_not_the_alpha() {
         (200, [20, 200, 255, 128]),
         (300, [30, 255, 255, 128]),
         (10, [1, 10, 20, 128]),
-        // 10 × 25% is 2.5, which rounds up.
         (25, [3, 25, 50, 128]),
     ] {
         let expected = Picture {

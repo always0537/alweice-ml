@@ -1,5 +1,3 @@
-//! The button of one item of a plate.
-
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonCustomVariant, ButtonVariants};
 use gpui_kit::component::{Disableable, Icon, Sizable};
@@ -10,12 +8,10 @@ use crate::color::parse_color;
 
 const SWATCH: Pixels = px(24.0);
 const CHECK: Pixels = px(14.0);
-/// Leaves some of it around the check mark.
 const CHECK_BACKGROUND: Pixels = px(16.0);
 const OUTLINE: u32 = 0x71717a;
 
 pub struct Choice {
-    /// Counts the items of all plates.
     pub number: usize,
     pub text: SharedString,
     pub is_chosen: bool,
@@ -25,8 +21,6 @@ pub struct Choice {
 impl Choice {
     pub fn text_button(self) -> Button {
         let button = self.button().small().label(self.text);
-        // Both have a border, so that a choice does not change the width and with
-        // it the lines that the items take.
         if self.is_chosen {
             button.primary().border_1()
         } else {
@@ -56,7 +50,6 @@ impl Choice {
     }
 }
 
-/// Without a fill when the text is not a color.
 pub fn swatch(text: &str, size: Pixels) -> Div {
     let color = parse_color(text).map(|color| rgba(u32::from_be_bytes(color)));
     div()
@@ -68,7 +61,6 @@ pub fn swatch(text: &str, size: Pixels) -> Div {
         .when_some(color, |this, color| this.bg(color))
 }
 
-/// White and black together can be seen on every color.
 fn chosen_mark() -> Div {
     let check = div()
         .size(CHECK_BACKGROUND)

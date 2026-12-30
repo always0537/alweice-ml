@@ -37,7 +37,6 @@ fn the_panel_shows_the_plates(cx: &mut TestAppContext) {
         assert!(!screen.shows(message), "{message}");
     }
 
-    // The thumbnails say nothing about the choices.
     for image in 0..2_usize {
         for mark in ["thumbnail-badge", "thumbnail-empty"] {
             assert!(!screen.shows((mark, image)), "{mark} {image}");
@@ -72,7 +71,6 @@ fn the_panel_keeps_its_place(cx: &mut TestAppContext) {
     screen.close();
 }
 
-/// The folder was fine when the user chose the mode.
 #[gpui_kit::test]
 fn broken_plates_are_reported(cx: &mut TestAppContext) {
     let break_plates: fn(&Path) = |root| {

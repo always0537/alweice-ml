@@ -9,18 +9,12 @@ use crate::conf::{change_conf, read_conf};
 const DISABLED: &str = "disabledClasses";
 const SHORTCUTS: &str = "classShortcuts";
 
-/// What the user set for the classes of a folder.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct ClassSettings {
-    /// The names of the classes that are turned off.
     pub disabled: Vec<String>,
-    /// The key of a class, by its number: a–z in lower case or 0–9. Two classes
-    /// can have the same key.
     pub shortcuts: BTreeMap<u32, char>,
 }
 
-/// Leaves out what is missing or cannot be used. A file that cannot be read is
-/// an error.
 pub fn read_class_settings(root: &Path) -> io::Result<ClassSettings> {
     let settings = read_conf(root)?;
     let disabled = settings
@@ -43,8 +37,6 @@ pub fn read_class_settings(root: &Path) -> io::Result<ClassSettings> {
     })
 }
 
-/// Keeps the other settings in the file. A file that is not a JSON object is
-/// replaced. A file that cannot be read is an error and stays as it is.
 pub fn write_class_settings(root: &Path, settings: &ClassSettings) -> io::Result<()> {
     let shortcuts: Map<String, Value> = settings
         .shortcuts

@@ -19,7 +19,6 @@ use tempfile::TempDir;
 pub const PLATES: (&str, &str) = ("plate.names", "single text GENDER Male Female");
 pub const CHARACTERS: (&str, &str) = ("class.name", "car\nA\n");
 
-/// A temporary folder with room for a state file and folders of images.
 pub struct Place {
     folder: TempDir,
 }
@@ -47,7 +46,6 @@ impl Place {
         }
     }
 
-    /// The mode ids in the state file.
     pub fn saved_modes(&self) -> Vec<String> {
         let text = fs::read_to_string(self.state_file()).unwrap();
         let state: Value = serde_json::from_str(&text).unwrap();
@@ -58,7 +56,6 @@ impl Place {
             .collect()
     }
 
-    /// A folder with the images `0.bmp` and `1.bmp`, and the given files.
     pub fn image_folder(&self, name: &str, files: &[(&str, &str)]) -> PathBuf {
         let root = self.folder.path().join(name);
         fs::create_dir(&root).unwrap();
@@ -74,7 +71,6 @@ impl Place {
     }
 }
 
-/// These tests are not about updates.
 struct NoUpdates;
 
 impl Updates for NoUpdates {
@@ -143,8 +139,6 @@ impl<'a> Screen<'a> {
         self.cx.run_until_parked();
     }
 
-    /// Clicks an item of the open list. The button that opens it can have the same
-    /// text and is above it.
     pub fn pick(&mut self, title: &str) {
         self.frame(|window, cx| {
             let at = window.find_all_by_label(title).last().unwrap().bounds();
@@ -163,14 +157,12 @@ impl<'a> Screen<'a> {
         self.cx.run_until_parked();
     }
 
-    /// Opens a folder that has no mode yet.
     pub fn open_in(&mut self, folder: &Path, mode: &'static str) {
         self.open(folder);
         self.click(mode);
         self.click("mode-confirm");
     }
 
-    /// Drags the mouse from corner to corner.
     pub fn draw_over_the_picture(&mut self) {
         self.frame(|window, cx| {
             let picture = window.find("canvas-picture").bounds();
@@ -199,7 +191,6 @@ impl<'a> Screen<'a> {
         assert_eq!(label.as_deref(), Some(expected), "{name}");
     }
 
-    /// The label and the description of every element that has one.
     pub fn texts(&mut self) -> Vec<String> {
         self.frame(|window, _| {
             window
@@ -212,7 +203,6 @@ impl<'a> Screen<'a> {
         })
     }
 
-    /// Closes a notice like the user does it.
     pub fn close_notice(&mut self, id: &'static str) {
         self.let_animations_end();
         self.frame(|window, cx| {
@@ -223,7 +213,6 @@ impl<'a> Screen<'a> {
         self.let_animations_end();
     }
 
-    /// Lets closed notices and dialogs disappear.
     pub fn let_animations_end(&mut self) {
         for _ in 0..4 {
             self.frame(|_, _| ());
@@ -232,7 +221,6 @@ impl<'a> Screen<'a> {
         }
     }
 
-    /// The way the user closes it. Everything is written after that.
     pub fn close(self) {
         let mut window = VisualTestContext::from_window(self.window, self.cx);
         assert!(window.simulate_close(), "the window refused to close");

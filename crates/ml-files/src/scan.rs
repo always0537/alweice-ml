@@ -22,9 +22,7 @@ const REPORT_EVERY: usize = 256;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ImageFile {
     pub path: PathBuf,
-    /// With the extension.
     pub name: String,
-    /// 0 when the size cannot be read.
     pub bytes: u64,
 }
 
@@ -33,14 +31,9 @@ pub enum ScanEnd {
     Done(Vec<ImageFile>),
     Cancelled,
     NotFound,
-    /// The root exists but cannot be read. The message is in the language of
-    /// the system.
     Failed(String),
 }
 
-/// Lists the images in `root` and all its subfolders, and calls `found` with
-/// the count so far at every 256 images. Subfolders that cannot be read are
-/// left out without an error. Slow on large folders.
 pub fn scan(root: &Path, cancel: &AtomicBool, found: &dyn Fn(usize)) -> ScanEnd {
     // WalkDir accepts a file as its root and lists just that file.
     if let Err(error) = fs::read_dir(root) {
@@ -81,7 +74,6 @@ pub fn scan(root: &Path, cancel: &AtomicBool, found: &dyn Fn(usize)) -> ScanEnd 
     ScanEnd::Done(images)
 }
 
-/// The root itself is never ignored, so a `.deleted` folder can be opened.
 fn is_ignored_folder(entry: &DirEntry) -> bool {
     entry.depth() > 0
         && entry.file_type().is_dir()

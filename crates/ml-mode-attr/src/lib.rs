@@ -1,5 +1,3 @@
-//! The mode that picks attributes for a whole image.
-
 mod attributes;
 mod board;
 mod color;

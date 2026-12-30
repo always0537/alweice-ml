@@ -1,5 +1,3 @@
-//! What the statistics of a folder tell about its attributes.
-
 #[cfg(test)]
 mod tests;
 
@@ -12,13 +10,10 @@ use crate::attributes::Attributes;
 use crate::color::parse_color;
 use crate::texts;
 
-/// The number of a plate, and of one of its items.
 pub type Kind = (usize, usize);
 
-/// How far apart the colors of two plates start.
 const COLORS_PER_PLATE: usize = 7;
 
-/// Items of a plate with the same name are chosen together, and each of them counts.
 pub fn count(plates: &[Plate], attributes: &Attributes) -> Count<Kind> {
     let kinds = plates.iter().enumerate().flat_map(|(plate, content)| {
         (0..content.items.len())
@@ -77,7 +72,6 @@ fn groups(totals: &Totals<Kind>, plates: &[Plate]) -> Vec<Group> {
     plates.iter().enumerate().map(group).collect()
 }
 
-/// `None` also for a color that cannot be seen.
 fn own_color(text: &str) -> Option<Rgb> {
     let [red, green, blue, opacity] = parse_color(text)?;
     (opacity > 0).then_some([red, green, blue])

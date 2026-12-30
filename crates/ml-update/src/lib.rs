@@ -1,10 +1,3 @@
-//! Finds a newer version of the app, downloads its installer and makes sure
-//! that we published it. The functions wait for the network and the disk, so
-//! call them in the background. The caller decides when to update.
-//!
-//! The tool that makes a release uses the functions for signatures too, so what
-//! it signs is what the app accepts.
-
 mod check;
 #[cfg(test)]
 #[path = "../tests/common/mod.rs"]

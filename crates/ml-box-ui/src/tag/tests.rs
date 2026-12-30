@@ -38,7 +38,6 @@ fn a_tag_is_as_wide_as_its_text() {
         ("car", 28.0),
         ("truck", 40.5),
         ("機車", 28.0),
-        // Two UTF-16 units each.
         ("😀😀😀", 47.0),
     ] {
         let expected = Rect {

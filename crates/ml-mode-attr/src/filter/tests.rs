@@ -3,7 +3,6 @@ use ml_session::ReadProblem;
 
 use super::*;
 
-/// The last plate has the same item twice.
 const PLATES: &str = "multiple text TOP Red Blue\nmultiple text HAT Yes No Yes";
 
 fn attributes(text: &str, plates: &[Plate]) -> Attributes {

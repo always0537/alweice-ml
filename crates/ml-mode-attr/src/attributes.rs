@@ -3,11 +3,9 @@ use std::sync::Arc;
 use ml_label::{Choices, ChoicesError, Plate, parse_choices};
 use ml_session::{Format, Parsed};
 
-/// The label of an image in this mode.
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct Attributes {
     pub choices: Choices,
-    /// Why the file is not in the format of this mode.
     pub problem: Option<ChoicesError>,
 }
 

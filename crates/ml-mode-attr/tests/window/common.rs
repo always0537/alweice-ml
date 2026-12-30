@@ -23,13 +23,11 @@ use ml_ui::{
 };
 use tempfile::TempDir;
 
-/// 2, 3 and 2 items.
 pub const PLATES: &str = "single text GENDER Male Female
 multiple color TOP 255,0,0 White other
 single text AGE Young Old
 ";
 
-/// A temporary folder with room for a state file and folders of images.
 pub struct Place {
     folder: TempDir,
 }
@@ -45,8 +43,6 @@ impl Place {
         self.folder.path().join(name)
     }
 
-    /// A folder with `PLATES`, images named `0.bmp`, `1.bmp` and so on, and the
-    /// given files.
     pub fn image_folder(&self, name: &str, count: usize, files: &[(&str, &str)]) -> PathBuf {
         let root = self.path(name);
         fs::create_dir(&root).unwrap();
@@ -62,7 +58,6 @@ impl Place {
     }
 }
 
-/// The content and the time of the last change of each label file.
 pub fn label_files(folder: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
     fs::read_dir(folder)
         .unwrap()
@@ -75,8 +70,6 @@ pub fn label_files(folder: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
         .collect()
 }
 
-/// The real mode, but a test can see what it saves and change the folder right
-/// before it starts.
 struct TestMode {
     before_start: fn(&Path),
     saver: Arc<Mutex<Option<Saver>>>,
@@ -120,7 +113,6 @@ impl ModeView for TestMode {
     }
 }
 
-/// These tests are not about updates.
 struct NoUpdates;
 
 impl Updates for NoUpdates {
@@ -154,12 +146,10 @@ pub struct Screen<'a> {
 }
 
 impl<'a> Screen<'a> {
-    /// Opens the folder at its first image.
     pub fn open(place: &Place, folder: &Path, cx: &'a mut TestAppContext) -> Self {
         Self::open_after(|_| (), place, folder, cx)
     }
 
-    /// Calls `before_start` with the folder each time the mode starts.
     pub fn open_after(
         before_start: fn(&Path),
         place: &Place,
@@ -193,7 +183,6 @@ impl<'a> Screen<'a> {
             saver,
         };
         screen.open_folder(folder);
-        // The mode of a folder that was open before is known.
         if screen.shows("mode-confirm") {
             screen.click("mode-confirm");
         }
@@ -235,12 +224,10 @@ impl<'a> Screen<'a> {
         self.frame(|window, cx| window.click(id, cx));
     }
 
-    /// Clicks an item, counted over all plates.
     pub fn choose(&mut self, item: usize) {
         self.click(("attribute", item));
     }
 
-    /// With the mouse over the list.
     pub fn scroll_down(&mut self, distance: f32) {
         self.frame(|window, cx| {
             let delta = ScrollDelta::Pixels(point(px(0.0), px(-distance)));
@@ -270,7 +257,6 @@ impl<'a> Screen<'a> {
         assert_eq!(self.label(id).as_deref(), Some(expected));
     }
 
-    /// The choices on the screen, written like in a label file.
     #[track_caller]
     pub fn assert_chosen(&mut self, expected: &str) {
         let chosen: String = (0..expected.len())
@@ -286,13 +272,11 @@ impl<'a> Screen<'a> {
         assert_eq!(chosen, expected);
     }
 
-    /// What the settings of the app do.
     pub fn set_language(&mut self, language: Language) {
         self.cx.update(|cx| set_language(language, cx));
         self.cx.run_until_parked();
     }
 
-    /// What was saved last for an image, even when it is not on the disk yet.
     #[track_caller]
     pub fn assert_saved(&self, file: &str, expected: Option<&str>) {
         let saver = self.saver.lock().unwrap().clone().unwrap();
@@ -300,7 +284,6 @@ impl<'a> Screen<'a> {
         assert_eq!(text.as_deref(), expected, "{file}");
     }
 
-    /// The way the user closes it. Everything is written after that.
     pub fn close(self) {
         let mut window = VisualTestContext::from_window(self.window, self.cx);
         assert!(window.simulate_close(), "the window refused to close");

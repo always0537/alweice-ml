@@ -23,27 +23,19 @@ use crate::view::{Point, View};
 
 use mouse::{Drag, Hover, Press};
 
-/// Shows one image of a folder. It handles the mouse itself; whoever owns it
-/// handles the keys and decides which image to show.
 pub struct Canvas {
     images: Arc<[ImageFile]>,
-    /// The listed images in their order, as indices into `images`.
     shown: Arc<[usize]>,
     opened: u64,
     index: Option<usize>,
     preload: Preload<Loaded>,
-    /// Where the canvas was in the window at the last layout.
     area: Bounds<Pixels>,
-    /// `None` while the picture is fitted.
     view: Option<View>,
     tool: Option<Rc<dyn Tool>>,
     press: Option<Press>,
     drag: Option<Drag>,
     hover: Hover,
-    /// In percent.
     brightness: u16,
-    /// Stays on the screen until the picture for a newer brightness is ready.
-    /// `None` while the brightness is 100%.
     brightened: Option<Brightened>,
     brightening: bool,
     info: bool,
@@ -77,9 +69,6 @@ impl Canvas {
         }
     }
 
-    /// `opened` counts how many times a folder was opened: the same index in
-    /// another folder is another image. `shown` are the listed images in their
-    /// order.
     pub fn show(
         &mut self,
         images: Arc<[ImageFile]>,
@@ -109,7 +98,6 @@ impl Canvas {
         cx.notify();
     }
 
-    /// The tool before this one is cancelled.
     pub fn set_tool(&mut self, tool: Option<Rc<dyn Tool>>, cx: &mut Context<Self>) {
         self.drop_buttons(cx);
         self.forget_hover();
@@ -117,7 +105,6 @@ impl Canvas {
         cx.notify();
     }
 
-    /// The size in the file. `None` until the picture is ready.
     pub fn image_size(&self) -> Option<(u32, u32)> {
         Some(self.ready()?.original)
     }
@@ -133,7 +120,6 @@ impl Canvas {
                     drop_pictures(dropped, cx);
                     this.read_wanted(cx);
                     if (this.opened, this.index) == (key.opened, Some(key.index)) {
-                        // The user chose a brightness before it was forgotten.
                         this.brighten(cx);
                         cx.notify();
                     }
@@ -144,7 +130,6 @@ impl Canvas {
         }
     }
 
-    /// Reads the picture of this image again.
     pub(crate) fn forget(&mut self, opened: u64, index: usize, cx: &mut Context<Self>) {
         let dropped = self.preload.forget(opened, index);
         drop_pictures(dropped, cx);
@@ -160,7 +145,6 @@ impl Canvas {
         cx.notify();
     }
 
-    /// One step is 10%.
     pub fn change_brightness(&mut self, steps: i32, cx: &mut Context<Self>) {
         if self.ready().is_none() {
             return;
@@ -179,8 +163,6 @@ impl Canvas {
         cx.notify();
     }
 
-    /// Works on one brightness at a time. The steps that come in meanwhile are
-    /// skipped, except for the last one.
     fn brighten(&mut self, cx: &mut Context<Self>) {
         let shown = self
             .brightened
@@ -246,7 +228,6 @@ impl Canvas {
         self.preload.get(self.index?)?
     }
 
-    /// `None` when there is no picture to zoom or pan.
     fn current_view(&self) -> Option<View> {
         let loaded = self.ready()?;
         let canvas = Point {
@@ -267,7 +248,6 @@ impl Canvas {
         })
     }
 
-    /// Where the whole picture goes, in window coordinates.
     fn placed(&self) -> Option<Placed> {
         let loaded = self.ready()?;
         let view = self.current_view()?;
@@ -291,7 +271,6 @@ impl Canvas {
         })
     }
 
-    /// Mouse events come in window coordinates.
     fn in_canvas(&self, position: gpui_kit::Point<Pixels>) -> Point {
         let offset = position - self.area.origin;
         Point {
@@ -341,7 +320,6 @@ fn read(path: &Path) -> Option<Item<Loaded>> {
     Some(Item { value, bytes })
 }
 
-/// `image` has to be the one from the file: brightening twice loses detail.
 fn brighten(image: &RenderImage, original: (u32, u32), percent: u16) -> Option<Arc<RenderImage>> {
     let size = image.size(0);
     let picture = Picture {
@@ -361,7 +339,6 @@ struct Placed {
 }
 
 impl Placed {
-    /// Invisible. It tells screen readers and tests where the picture is.
     fn marker(&self, window: &mut Window, cx: &mut App) -> AnyElement {
         let mut marker = div()
             .id("canvas-picture")
@@ -410,8 +387,6 @@ impl Render for Canvas {
                 // Giving `paint_image` smaller bounds than the picture rounds to
                 // whole image pixels, which shifts the picture at a high zoom.
                 window.with_content_mask(Some(ContentMask { bounds: area }), |window| {
-                    // After a failure there is nothing to do but leave this frame
-                    // without the picture.
                     let _ = window.paint_image(
                         placed.bounds,
                         placed.bounds,

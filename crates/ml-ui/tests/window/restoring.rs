@@ -1,5 +1,3 @@
-//! Restoring the image that was deleted last.
-
 use std::fs;
 
 use gpui_kit::TestAppContext;
@@ -72,7 +70,6 @@ fn a_failed_restore_does_not_block_the_others(cx: &mut TestAppContext) {
 fn restoring_never_replaces_files(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = place.known_folder("a", 3);
-    // Both use the same label.
     fs::rename(folder.join("001.bmp"), folder.join("a.bmp")).unwrap();
     fs::copy(folder.join("a.bmp"), folder.join("a.jpg")).unwrap();
     fs::write(folder.join("a.txt"), "always shared").unwrap();

@@ -2,7 +2,6 @@ use super::*;
 
 const IMAGE: (u32, u32) = (100, 80);
 
-/// The edges of the first box are at 10.1, 20.1, 40.1 and 60.1.
 const TEXT: &str = "3 0.251000 0.501250 0.300000 0.500000 0.9\n\
                     4 0.700000 0.500000 0.201000 0.500000 0.8\n\
                     not a box";
@@ -27,7 +26,6 @@ fn a_box_on_the_same_pixels_is_no_edit() {
 #[test]
 fn a_moved_box_loses_only_its_own_extra_column() {
     let labels = BoxLabels::parse(TEXT);
-    // The class of the new shape does not matter.
     let shape = LabelBox {
         class: 9,
         ..moved(&labels.boxes[0], 5.0)

@@ -1,6 +1,5 @@
 use super::*;
 
-/// 100 pixels high, in an image of 1000 × 1000.
 fn label(class: u32, left: f64, right: f64) -> LabelBox {
     LabelBox::from_pixels(class, left, 100.0, right, 200.0, (1000, 1000)).unwrap()
 }

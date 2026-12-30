@@ -1,5 +1,3 @@
-//! A list that does not have every image.
-
 use std::fs;
 
 use gpui_kit::TestAppContext;
@@ -24,7 +22,6 @@ fn only_the_listed_images_are_there(cx: &mut TestAppContext) {
     screen.assert_label("toolbar-position", "2 / 3");
     screen.assert_label("canvas-picture", "003.bmp");
     assert_eq!(screen.log.take_seen(), [[1, 3, 5]]);
-    // The work knows this image already.
     assert!(screen.log.take().is_empty());
 
     for (key, name, position) in [
@@ -79,7 +76,6 @@ fn an_empty_result_says_so(cx: &mut TestAppContext) {
     screen.list_only(None);
     screen.assert_label("fake-panel", ALWAYS);
     screen.assert_label("canvas-picture", "001.bmp");
-    // The panel shows this image, because it was the last one the work heard of.
     assert_eq!(screen.log.take(), ["show 1"]);
 }
 

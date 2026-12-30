@@ -3,15 +3,12 @@ mod tests;
 
 use std::time::Duration;
 
-/// How long the time keeps counting after the user did something.
 const PAUSE: Duration = Duration::from_secs(10);
 
 /// More than the second between two ticks, because a tick can be late, but
 /// little enough that a computer waking up does not count its sleep.
 const MAX_STEP: Duration = Duration::from_secs(2);
 
-/// Finds out how much time the user spends working. Never looks at the time
-/// itself: each `now` is the time since the app started.
 #[derive(Debug, Default)]
 pub struct Clock {
     last_touch: Option<Duration>,
@@ -23,12 +20,10 @@ impl Clock {
         Self::default()
     }
 
-    /// The user did something.
     pub fn touch(&mut self, now: Duration) {
         self.last_touch = Some(now);
     }
 
-    /// Call it every second. Returns the time to count since the last call.
     pub fn tick(&mut self, now: Duration) -> Duration {
         let step = self
             .last_tick

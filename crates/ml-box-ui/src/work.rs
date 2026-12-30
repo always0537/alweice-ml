@@ -19,20 +19,15 @@ use crate::picker::ClassesNotice;
 use crate::tool::BoxTool;
 use crate::toolbar::Toolbar;
 
-/// What typing a letter or a digit does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Characters {
-    /// Nothing more than the other keys.
     None,
-    /// It chooses the class with that name, until the user pauses it.
     Shortcuts,
 }
 
-/// The labeling of one folder with boxes.
 pub struct BoxWork {
     board: Board,
     read_only: bool,
-    /// The thumbnails on the screen.
     visible: RefCell<Vec<usize>>,
     panel: AnyView,
     toolbar: Option<AnyView>,
@@ -45,7 +40,6 @@ impl BoxWork {
         window: &mut Window,
         cx: &mut App,
     ) -> Rc<dyn Work> {
-        // It was about the classes of another folder, or they are read again now.
         window.remove_notification::<ClassesNotice>(cx);
         let character_keys = match characters {
             Characters::None => CharacterKeys::None,
@@ -88,7 +82,6 @@ impl BoxWork {
             .update(cx, |labels, cx| labels.change(cx, change));
     }
 
-    /// What the key does now. `None` leaves it to the main window.
     fn action(&self, key: &Keystroke, cx: &App) -> Option<Action> {
         if self.read_only || !self.board.has_picture(cx) {
             return None;

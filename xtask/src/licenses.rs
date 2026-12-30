@@ -1,6 +1,3 @@
-//! Lists the packages inside the app with the texts of their licenses. The installer
-//! brings the list, because most licenses ask for that.
-
 #[cfg(test)]
 mod tests;
 
@@ -15,13 +12,9 @@ use serde_json::Value;
 use crate::metadata::{array, metadata, text};
 use crate::{cargo, workspace_root};
 
-/// The app shows this file. It has the same name in the folder of the installed app.
 const PACKAGES_FILE: &str = "THIRD-PARTY-LICENSES.txt";
-/// The standard library of Rust comes with its own list.
 const RUST_FILE: &str = "RUST-LICENSES.html";
 
-/// Licenses that allow the app as it is, once their texts are next to it. Read a new one
-/// before you add it.
 const ALLOWED: &[&str] = &[
     "0BSD",
     "Apache-2.0",
@@ -40,13 +33,10 @@ const ALLOWED: &[&str] = &[
     "Zlib",
 ];
 
-/// The only system that the app is made for.
 const TARGET: &str = "x86_64-pc-windows-msvc";
 
 const APACHE: &str = include_str!("../licenses/Apache-2.0.txt");
 
-/// Packages that were published without their license, with the text from their
-/// repository.
 const MISSING: &[(&str, &str)] = &[
     ("rust-i18n-macro", include_str!("../licenses/rust-i18n.txt")),
     (
@@ -74,7 +64,6 @@ pub fn check() -> Result<(), String> {
     rust_file().map(|_| ())
 }
 
-/// Writes the files for the installer into this folder.
 pub fn write(folder: &Path) -> Result<Files, String> {
     let list = list()?;
     let rust = rust_file()?;
@@ -94,9 +83,7 @@ fn list() -> Result<String, String> {
     describe(&packages(&metadata, &tree()?)?)
 }
 
-/// What the app is built from, one package per line. The metadata cannot tell: it also
-/// has what only tests and features that are off need. Procedural macros count too,
-/// though little of them is left in the app.
+/// The metadata cannot tell: it also has what only tests and features that are off need.
 fn tree() -> Result<String, String> {
     let output = cargo()?
         .args(["tree", "--package", "ml-app", "--edges", "normal"])
@@ -131,7 +118,7 @@ fn rust_file() -> Result<PathBuf, String> {
     }
 }
 
-/// The published packages in `tree`, whose lines look like `name v1.2.3 (proc-macro)`.
+/// The lines of `tree` look like `name v1.2.3 (proc-macro)`.
 fn packages(metadata: &Value, tree: &str) -> Result<Vec<Package>, String> {
     let in_tree: HashSet<_> = tree
         .lines()
@@ -168,10 +155,8 @@ fn read_package(package: &Value) -> Result<Package, String> {
     })
 }
 
-/// Fails with everything that a person has to look at.
 fn describe(packages: &[Package]) -> Result<String, String> {
     let mut problems = Vec::new();
-    // Many packages have the same text, only wrapped in another way.
     let mut numbers = HashMap::new();
     let mut texts = Vec::new();
     let mut number_of = |text: String| {
@@ -228,15 +213,13 @@ fn describe(packages: &[Package]) -> Result<String, String> {
     Ok(result)
 }
 
-/// The licenses in an expression like `(MIT OR Apache-2.0) AND Unicode-3.0`. Older
-/// packages write `/` for `OR`.
+/// Older packages write `/` for `OR`.
 fn words(license: &str) -> impl Iterator<Item = &str> {
     license
         .split(|c: char| c.is_whitespace() || "()/".contains(c))
         .filter(|word| !["", "OR", "AND", "WITH"].contains(word))
 }
 
-/// Empty when there is no license among the texts.
 fn own_texts(package: &Package) -> Result<Vec<String>, String> {
     let mut texts = Vec::new();
     for file in license_files(&package.folder)? {
@@ -266,8 +249,6 @@ fn clean(text: &str) -> String {
 
 const APACHE_WORDS: &str = "terms and conditions for use, reproduction, and distribution";
 
-/// Whether it is a license itself. Many files only name one or tell where it is. All the
-/// licenses we allow have some of these words.
 fn is_license(text: &str) -> bool {
     [
         "software is provided",
@@ -279,7 +260,6 @@ fn is_license(text: &str) -> bool {
     .any(|words| has_words(text, words))
 }
 
-/// `words` are in lower case. Lines can break anywhere in the text.
 fn has_words(text: &str, words: &str) -> bool {
     let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
     text.to_lowercase().contains(words)
@@ -292,8 +272,6 @@ fn lower_name(path: &Path) -> String {
         .to_lowercase()
 }
 
-/// Also those of code from elsewhere that is in the source folder, and everything in a
-/// folder for licenses.
 fn license_files(folder: &Path) -> Result<Vec<PathBuf>, String> {
     const STARTS: &[&str] = &["licen", "copying", "notice", "copyright", "unlicense"];
     let mut files = Vec::new();

@@ -9,7 +9,6 @@ use crate::label_set::{
     Lines, Opened, format, label_file, lines, new_set, on_disk, opened, read_all,
 };
 
-/// What the label is after everything is read again.
 fn read_again(set: &mut LabelSet<Lines>, index: usize) -> Lines {
     let read = set.read(vec![index])();
     set.finish_read(read);
@@ -19,7 +18,6 @@ fn read_again(set: &mut LabelSet<Lines>, index: usize) -> Lines {
     content.clone()
 }
 
-/// Moves a label file away like deleting its image does, and says where it is.
 fn move_away(root: &Path, index: usize) -> PathBuf {
     let away = root.join(".deleted");
     fs::create_dir_all(&away).unwrap();
@@ -28,7 +26,6 @@ fn move_away(root: &Path, index: usize) -> PathBuf {
     away
 }
 
-/// Images with a label file each, of which none was read.
 fn unread(labels: &[&str]) -> Opened {
     let labels: Vec<_> = labels.iter().map(|text| Some(*text)).collect();
     let mut opened = opened(&labels, false);
@@ -53,7 +50,6 @@ fn an_old_read_does_not_empty_a_restored_label() {
     let read = opened.set.read(vec![0]);
     opened.set.remove(0);
     let away = move_away(&opened.root, 0);
-    // It finds no file.
     let late = read();
     fs::rename(away, label_file(&opened.root, 0)).unwrap();
     opened.set.put_back(0);
@@ -74,7 +70,6 @@ fn a_failed_removal_keeps_the_label() {
     opened.set.remove(0);
     let away = move_away(&opened.root, 0);
     let late = read();
-    // The image could not be moved, so the label goes back.
     fs::rename(away, label_file(&opened.root, 0)).unwrap();
     opened.set.put_back(0);
     opened.set.finish_read(late);
@@ -224,7 +219,6 @@ fn more_images_go_last() {
 #[test]
 fn removals_need_an_image() {
     let mut opened = unread(&["a"]);
-    // It was not removed, so the read is still good.
     let read = opened.set.read(vec![0]);
     opened.set.put_back(0);
     for index in [1, usize::MAX] {

@@ -1,6 +1,5 @@
 use super::*;
 
-/// The user moves the mouse all the time.
 fn work(time: &mut WorkTime, now: &mut u64, seconds: u64) {
     for _ in 0..seconds {
         time.touch(Duration::from_secs(*now));
@@ -9,7 +8,6 @@ fn work(time: &mut WorkTime, now: &mut u64, seconds: u64) {
     }
 }
 
-/// The first tick only starts the clock.
 fn started() -> (WorkTime, u64) {
     let mut time = WorkTime::default();
     time.tick(Duration::ZERO, true);
@@ -30,7 +28,6 @@ fn the_time_goes_on_from_the_file() {
 
 #[test]
 fn nothing_counts_twice_when_the_file_is_read_late() {
-    // The trash opens, or a long time passes.
     let (mut time, mut now) = started();
     work(&mut time, &mut now, 40);
     assert_eq!(time.take_read(), 0);
@@ -41,7 +38,6 @@ fn nothing_counts_twice_when_the_file_is_read_late() {
     assert_eq!(time.take_all(), 0);
     assert_eq!(time.total(), Duration::from_secs(140));
 
-    // The window should close, but stays. The file is read after the save.
     let (mut time, mut now) = started();
     work(&mut time, &mut now, 3);
     assert_eq!(time.take_all(), 3_000);

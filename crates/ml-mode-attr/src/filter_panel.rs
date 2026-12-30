@@ -1,5 +1,3 @@
-//! The panel where the user sets the conditions of the filter.
-
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::tooltip::Tooltip;
@@ -146,7 +144,6 @@ impl FilterPanel {
         Some(list)
     }
 
-    /// `number` counts the items of all plates.
     fn row(
         &self,
         plates: &[Plate],
@@ -197,7 +194,6 @@ impl FilterPanel {
     }
 }
 
-/// A button of several, one of which is always chosen.
 fn one_of(button: Button, is_chosen: bool) -> Button {
     button
         .xsmall()

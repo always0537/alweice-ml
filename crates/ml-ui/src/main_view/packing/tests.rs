@@ -7,7 +7,6 @@ use super::*;
 use crate::main_view::test_screen::Screen;
 
 impl Screen<'_> {
-    /// As if `a` was being packed, for as long as the test wants.
     pub fn hold_packing(&mut self) {
         let (root, to) = (self.root("a"), self.root("a.zip"));
         self.update(|view, _, cx| {
@@ -24,7 +23,6 @@ impl Screen<'_> {
         self.update(|view, window, cx| view.end_packing(end, window, cx));
     }
 
-    /// Whether the packing was told to stop.
     pub fn is_packing_cancelled(&mut self) -> bool {
         let view = self.view.clone();
         view.read_with(self.cx, |view, _| {
@@ -38,7 +36,6 @@ const NOT_NOW: &str = "打包中不能刪除或還原圖片";
 #[gpui_kit::test]
 fn no_files_move_while_packing(cx: &mut TestAppContext) {
     let mut screen = Screen::start(cx);
-    // Packing cannot start during a move.
     screen.frame(|window, cx| window.press("delete", cx));
     assert!(screen.shows("moving"));
     screen.frame(|window, cx| window.click("toolbar-pack", cx));
@@ -73,7 +70,6 @@ fn no_files_move_while_packing(cx: &mut TestAppContext) {
     assert_eq!(screen.images("a"), images);
 
     screen.end_packing();
-    // The notice is above the button to restore a shown image.
     screen.update(|_, window, cx| notice::clear_pack(window, cx));
     for (id, text) in [
         ("toolbar-delete", "刪除目前圖片 (Delete)"),
@@ -116,7 +112,6 @@ fn another_folder_does_not_stop_the_packing(cx: &mut TestAppContext) {
     assert_ne!(screen.images("b"), images);
 }
 
-/// Opening a folder can ask for its mode at any time.
 #[gpui_kit::test]
 fn only_the_question_about_closing_goes_away(cx: &mut TestAppContext) {
     let mut screen = Screen::start(cx);

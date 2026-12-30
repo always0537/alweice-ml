@@ -13,8 +13,6 @@ const CHUNK: usize = 64 * 1024;
 
 pub struct Timeouts {
     pub connect: Duration,
-    /// How long the server may send nothing. There is no limit for a whole
-    /// download, which may be slow.
     pub silence: Duration,
 }
 
@@ -57,7 +55,6 @@ impl Http {
         Ok(content)
     }
 
-    /// `path` is relative to the address of the source.
     pub fn open(&self, path: &str, limit: u64, cancel: &AtomicBool) -> Result<Body, Problem> {
         stop_if(cancel)?;
         let response = self
@@ -76,7 +73,6 @@ impl Http {
     }
 }
 
-/// An answer that is read piece by piece and never past its limit.
 pub struct Body {
     response: Response,
     length: Option<u64>,
@@ -100,12 +96,10 @@ impl Body {
         })
     }
 
-    /// How long the server says the answer is.
     pub fn length(&self) -> Option<u64> {
         self.length
     }
 
-    /// `None` at the end.
     pub fn next(&mut self, cancel: &AtomicBool) -> Result<Option<&[u8]>, Problem> {
         let count = loop {
             stop_if(cancel)?;

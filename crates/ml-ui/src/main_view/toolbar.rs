@@ -80,7 +80,6 @@ impl MainView {
             )
     }
 
-    /// Only there while a folder is open.
     fn image_tools(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         let folder = self.session.folder()?;
         let total = folder.shown.len();
@@ -149,8 +148,6 @@ impl MainView {
         Some(tools)
     }
 
-    /// What has to do with deleted images. Only there while a folder is open that was
-    /// not opened as one of deleted images.
     fn file_tools(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         self.session.folder()?;
         if self.outside.is_some() {

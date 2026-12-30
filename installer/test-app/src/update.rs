@@ -7,8 +7,6 @@ use std::time::Duration;
 
 use ml_update::{Check, Problem, Source, Version, check, download};
 
-/// The mutex is held for this long after the installer was started. The installer has to
-/// wait for it.
 const STAYS_OPEN: Duration = Duration::from_secs(2);
 
 pub fn run(version: &str) -> io::Result<()> {

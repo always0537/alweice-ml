@@ -1,6 +1,3 @@
-//! Decides which thumbnails to read and which to let go. Knows nothing about
-//! GPUI: the caller does the reading and frees what it gets back.
-
 #[cfg(test)]
 mod tests;
 
@@ -14,15 +11,10 @@ const MAX_KEPT: usize = 500;
 pub struct Queue<T> {
     opened: u64,
     visible: Vec<usize>,
-    /// The next one to read is at the end.
     waiting: Vec<usize>,
-    /// When each was last visible. Includes images of earlier folders: a read
-    /// that has started cannot be stopped.
     reading: HashMap<Key, u64>,
     forgotten: Forgotten,
-    /// `None` for an image that cannot be read, so that it is not read again.
     finished: HashMap<usize, Option<Kept<T>>>,
-    /// Counts the calls of `show`.
     now: u64,
 }
 
@@ -44,7 +36,6 @@ impl<T> Queue<T> {
         }
     }
 
-    /// Starts over with another folder. Returns what is no longer needed.
     pub fn reset(&mut self, opened: u64) -> Vec<T> {
         self.opened = opened;
         self.visible.clear();
@@ -55,12 +46,9 @@ impl<T> Queue<T> {
             .collect()
     }
 
-    /// Asks for the thumbnails that are visible now, instead of those that were
-    /// visible before. The top one comes first.
     pub fn show(&mut self, visible: Vec<usize>) {
         self.now += 1;
         self.waiting.retain(|index| visible.contains(index));
-        // Backwards, so that of those asked for together the top one is first.
         for index in visible.iter().rev().copied() {
             let key = self.forgotten.key(self.opened, index);
             if let Some(kept) = self.finished.get_mut(&index) {
@@ -76,9 +64,6 @@ impl<T> Queue<T> {
         self.visible = visible;
     }
 
-    /// Reads the image again, at once when it is visible: its file is another one
-    /// now, or was away. Also drops the result of a read that is on its way. Returns
-    /// what is no longer needed.
     pub fn forget(&mut self, opened: u64, index: usize) -> Option<T> {
         self.forgotten.add(opened, index);
         if opened != self.opened {
@@ -90,7 +75,6 @@ impl<T> Queue<T> {
         Some(self.finished.remove(&index)??.value)
     }
 
-    /// The images to start reading now. Each one must be passed to `finish`.
     pub fn start(&mut self) -> Vec<Key> {
         let free = MAX_READING.saturating_sub(self.reading.len());
         let keys: Vec<Key> = std::iter::from_fn(|| self.waiting.pop())
@@ -101,8 +85,6 @@ impl<T> Queue<T> {
         keys
     }
 
-    /// `value` is `None` when the image cannot be read. Returns what is not
-    /// needed, which may include `value` itself.
     pub fn finish(&mut self, key: Key, value: Option<T>) -> Vec<T> {
         let last_visible = self.reading.remove(&key).unwrap_or(0);
         let index = key.index;
@@ -126,8 +108,6 @@ impl<T> Queue<T> {
         dropped
     }
 
-    /// `None` when the image was not read yet, `Some(None)` when it cannot be
-    /// read.
     pub fn get(&self, index: usize) -> Option<Option<&T>> {
         let kept = self.finished.get(&index)?;
         Some(kept.as_ref().map(|kept| &kept.value))

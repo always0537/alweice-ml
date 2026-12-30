@@ -1,5 +1,3 @@
-//! What the panel says about labels that cannot be shown or edited.
-
 use std::fs::{self, OpenOptions};
 use std::os::windows::fs::OpenOptionsExt;
 
@@ -44,7 +42,6 @@ fn another_format_is_replaced_only_after_a_choice(cx: &mut TestAppContext) {
     screen.choose(3);
     screen.assert_chosen("0001000");
     screen.assert_saved("0.txt", Some("0001000"));
-    // The text in the other format is gone for good.
     screen.press("ctrl-z");
     screen.close();
     assert!(!folder.join("0.txt").exists());
@@ -57,7 +54,6 @@ fn the_panel_says_why_an_image_is_locked(cx: &mut TestAppContext) {
     let folder = place.image_folder("a", 3, &labels);
     fs::write(folder.join("1.txt"), [0xff, 0xfe, 0x30]).unwrap();
     let before = label_files(&folder);
-    // Nobody else can open the file.
     let held = OpenOptions::new()
         .read(true)
         .share_mode(0)

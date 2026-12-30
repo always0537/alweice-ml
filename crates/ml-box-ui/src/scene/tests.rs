@@ -9,7 +9,6 @@ use crate::gesture::{Action, CharacterKeys};
 const RED: Rgb = [0xe6, 0x19, 0x4b];
 const GREEN: Rgb = [0x3c, 0xb4, 0x4b];
 
-/// The view enlarges the image twice and moves it by 10 pixels.
 const VIEW: View = View {
     scale: 2.0,
     origin: Point { x: 10.0, y: 10.0 },
@@ -19,12 +18,10 @@ fn at(x: f64, y: f64) -> Point {
     Point { x, y }
 }
 
-/// A box of 100 × 100 image pixels at this corner.
 fn label(class: u32, left: f64, top: f64) -> LabelBox {
     LabelBox::from_pixels(class, left, top, left + 100.0, top + 100.0, (1000, 500)).unwrap()
 }
 
-/// Two boxes and a redaction, without the crosshair.
 struct Scene {
     gesture: Gesture,
     boxes: Vec<LabelBox>,
@@ -86,7 +83,6 @@ impl Scene {
     }
 }
 
-/// The way through fractions of the image changes the last digits.
 fn without_noise(mut shape: Shape) -> Shape {
     let round = |value: &mut f64| *value = (*value * 1e6).round() / 1e6;
     match &mut shape {
@@ -183,7 +179,6 @@ fn each_box_is_followed_by_its_tag() {
         outline(FIRST, RED),
         tag(FIRST, "car", RED),
         outline(SECOND, GREEN),
-        // The class has no name.
         tag(SECOND, "1", GREEN),
         redaction(None),
     ]);
@@ -218,7 +213,6 @@ fn a_selected_box_has_handles() {
     let selected = |rect| plain(rect, Some(solid([0x3b, 0x82, 0xf6], 2.5)), None);
     let mut scene = Scene::new();
     scene.act(Action::SelectNext);
-    // The selection wins over the box under the mouse.
     scene.move_to(500.0, 100.0);
     let mut expected = vec![selected(FIRST), tag(FIRST, "car", RED)];
     expected.extend(handles(FIRST));
@@ -230,7 +224,6 @@ fn a_selected_box_has_handles() {
     expected.extend(handles(THIRD));
     scene.assert(&expected);
 
-    // While it is moved, by 20 image pixels.
     let mut scene = Scene::new();
     scene.act(Action::SelectNext);
     scene.down(100.0, 100.0);
@@ -241,7 +234,6 @@ fn a_selected_box_has_handles() {
     expected.push(redaction(None));
     scene.assert(&expected);
 
-    // While it is resized.
     let mut scene = Scene::new();
     scene.act(Action::SelectNext);
     scene.down(210.0, 210.0);
@@ -285,7 +277,6 @@ fn a_new_box_is_dashed() {
     scene.move_to(300.0, 200.0);
     scene.assert(&[band(300.0)]);
 
-    // After the first click.
     scene.with(|gesture, _| gesture.cancel());
     scene.down(100.0, 100.0);
     scene.up(100.0, 100.0);
@@ -303,7 +294,6 @@ fn tags_and_boxes_can_be_hidden() {
     scene.act(Action::SelectNext);
     scene.assert(&[]);
 
-    // What is being drawn and the crosshair stay.
     scene.act(Action::ToggleCrosshair);
     scene.down(100.0, 100.0);
     scene.move_to(300.0, 200.0);

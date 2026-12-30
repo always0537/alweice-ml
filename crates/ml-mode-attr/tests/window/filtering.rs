@@ -1,5 +1,3 @@
-//! The panel that filters the images by their attributes.
-
 use std::fs;
 
 use gpui_kit::test::TestWindowExt;
@@ -16,11 +14,9 @@ const ANY_STATUS: &str = "attributes-status-any";
 const LABELED: &str = "attributes-status-labeled";
 const UNLABELED: &str = "attributes-status-unlabeled";
 
-/// More labels than are read at once.
 const MANY: usize = 100;
 
 impl Screen<'_> {
-    /// Like a key that is held down: the system repeats it.
     fn repeat(&mut self, key: &'static str) {
         let event = KeyDownEvent {
             keystroke: Keystroke::parse(key).unwrap(),
@@ -36,7 +32,6 @@ impl Screen<'_> {
         self.frame(|window, _| window.find(id).checked()) == Some(true)
     }
 
-    /// The numbers of the images in the list of thumbnails.
     fn listed(&mut self) -> Vec<usize> {
         self.frame(|window, _| {
             (0..MANY)
@@ -73,7 +68,6 @@ fn the_filter_panel_opens_and_closes(cx: &mut TestAppContext) {
     assert!(!screen.shows(PANEL));
     assert_eq!(screen.bounds("canvas").size.width, wide);
 
-    // The condition stays when the panel is closed.
     screen.click(TOGGLE);
     screen.click(LABELED);
     screen.click(TOGGLE);
@@ -112,7 +106,6 @@ fn images_are_filtered_by_attributes(cx: &mut TestAppContext) {
         ("1.txt", "1001000"),
         ("3.txt", "0100000"),
         ("4.txt", "1000010"),
-        // Too short.
         ("5.txt", "10"),
     ];
     let folder = place.image_folder("a", 6, &files);
@@ -142,7 +135,6 @@ fn images_are_filtered_by_attributes(cx: &mut TestAppContext) {
     assert!(screen.is_enabled(has_male));
     assert_eq!(screen.listed(), [0, 4]);
 
-    // Nothing matches, and the panel is still there to change that.
     screen.click(("attributes-has", 1_usize));
     screen.assert_label("main-message", "篩選結果為空");
     screen.click(("attributes-any", 1_usize));

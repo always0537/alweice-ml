@@ -1,7 +1,3 @@
-//! What the mouse and the commands of the user mean. It knows what is selected
-//! and what is going on, but not the labels: it asks for edits, and whoever
-//! makes them tells it how they went.
-
 #[cfg(test)]
 mod tests;
 
@@ -16,25 +12,18 @@ use crate::edit::Edit;
 use crate::shape::{Handle, ROUNDING, Rect, box_at};
 use crate::tag::{tag_area, tag_text};
 
-/// In canvas pixels. A mouse that moved further is dragging, not clicking.
 const CLICK_DISTANCE: f64 = 5.0;
 
-/// In canvas pixels. A hand shakes this much during a click on a box or a handle.
-/// It is less than `CLICK_DISTANCE`, so that small corrections stay possible.
 const SHAKE_DISTANCE: f64 = 2.0;
 
-/// The mouse comes in `f32` window coordinates, so distances are less exact than
-/// the ones that only go through the view.
+/// GPUI gives the mouse in `f32`, which is less exact than the view.
 const MOUSE_ROUNDING: f64 = 1e-3;
 
-/// In canvas pixels. A smaller box is an accident.
 const MIN_SIZE: f64 = 6.0;
 
-/// The image as it is now.
 pub struct Picture<'a> {
     pub place: &'a Place,
     pub boxes: &'a [LabelBox],
-    /// The names of the classes.
     pub names: &'a [String],
     pub can_edit: bool,
 }
@@ -49,27 +38,17 @@ impl Picture<'_> {
     }
 }
 
-/// What the user wants to happen.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Wish {
     Edit(Edit),
     Undo,
     Redo,
-    /// Give this box another class. `at` is the mouse, in canvas coordinates.
-    ChooseBoxClass {
-        index: usize,
-        at: Point,
-    },
-    /// Choose the class of the boxes to come.
-    ChooseDrawingClass {
-        at: Point,
-    },
+    ChooseBoxClass { index: usize, at: Point },
+    ChooseDrawingClass { at: Point },
 }
 
-/// What a key or a button does.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Action {
-    /// One step back: out of what is going on, the erasing or the selection.
     Leave,
     Undo,
     Redo,
@@ -81,16 +60,12 @@ pub enum Action {
     SelectNext,
     ToggleErasing,
     SetClass(u32),
-    /// Pauses the keys of the characters, or goes on with them.
     ToggleCharacters,
-    /// For a key that nobody else may use either.
     Nothing,
 }
 
-/// Whether typing a character chooses the class with that name.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum CharacterKeys {
-    /// The mode does not have them.
     None,
     On,
     Paused,
@@ -100,7 +75,6 @@ pub enum CharacterKeys {
 pub enum Visibility {
     All,
     WithoutTags,
-    /// The boxes cannot be reached with the mouse either.
     Hidden,
 }
 
@@ -114,10 +88,8 @@ impl Visibility {
     }
 }
 
-/// Where the left button went down.
 #[derive(Debug, Clone, Copy)]
 struct Start {
-    /// The view may change before the button is released.
     image: Point,
     canvas: Point,
 }
@@ -127,15 +99,12 @@ impl Start {
         is_within(CLICK_DISTANCE, self.canvas, at)
     }
 
-    /// In image pixels.
     fn rect_to(self, at: Point, picture: &Picture) -> Rect {
         Rect::between(self.image, picture.to_image(at))
     }
 }
 
-/// Tells a drag of a box or a handle from a shaky click on it.
 struct Drag {
-    /// Where the button went down, in canvas coordinates.
     start: Point,
     has_begun: bool,
 }
@@ -148,7 +117,6 @@ impl Drag {
         }
     }
 
-    /// Once it has begun, it goes on also when the mouse comes back.
     fn reaches(&mut self, at: Point) -> bool {
         self.has_begun |= !is_within(SHAKE_DISTANCE, self.start, at);
         self.has_begun
@@ -157,14 +125,11 @@ impl Drag {
 
 enum State {
     Idle,
-    /// The button is down, and it is still open whether this is a click.
     Pressed(Start),
     Drawing(Start),
-    /// The first corner was clicked.
     Placed(Start),
     Moving {
         index: usize,
-        /// From the center of the box to the mouse, in image pixels.
         grab: Point,
         moved: LabelBox,
         drag: Drag,
@@ -172,7 +137,6 @@ enum State {
     Resizing {
         index: usize,
         handle: Handle,
-        /// In image pixels.
         before: Rect,
         resized: Rect,
         drag: Drag,
@@ -184,7 +148,6 @@ pub struct Gesture {
     state: State,
     selected: Option<usize>,
     hovered: Option<usize>,
-    /// In canvas coordinates. `None` while it is somewhere else.
     mouse: Option<Point>,
     visibility: Visibility,
     crosshair: bool,
@@ -240,7 +203,6 @@ impl Gesture {
         self.mouse
     }
 
-    /// The left button.
     pub fn mouse_down(&mut self, at: Point, ctrl: bool, picture: &Picture) -> Option<Wish> {
         self.mouse = Some(at);
         if !picture.can_edit {
@@ -317,7 +279,6 @@ impl Gesture {
         }
     }
 
-    /// Whether the right button is used up.
     pub fn right_down(&mut self) -> bool {
         let erases = matches!(self.state, State::Erasing(_));
         if erases {
@@ -348,17 +309,14 @@ impl Gesture {
         Some(Wish::Edit(Edit::Remove(vec![index])))
     }
 
-    /// The mouse came to a box, or left it, somewhere else than on the canvas.
     pub fn hover(&mut self, index: usize, is_over: bool) {
         if is_over && matches!(self.state, State::Idle | State::Placed(_)) {
             self.hovered = Some(index);
         } else if !is_over && self.hovered == Some(index) {
-            // Not when the mouse is over another one already.
             self.hovered = None;
         }
     }
 
-    /// Forgets what is going on.
     pub fn cancel(&mut self) {
         self.state = State::Idle;
     }
@@ -374,7 +332,6 @@ impl Gesture {
         self.hovered = None;
     }
 
-    /// `boxes` are the ones of the current image.
     pub fn act(&mut self, action: Action, boxes: &[LabelBox]) -> Option<Wish> {
         match action {
             Action::Leave => {
@@ -450,8 +407,6 @@ impl Gesture {
         self.drawing_class = class;
     }
 
-    /// Of the selected box, or else of the boxes to come. A box that is being
-    /// drawn gets it too.
     pub fn set_class(&mut self, class: u32) -> Option<Wish> {
         if let Some(index) = self.selected {
             return Some(Wish::Edit(Edit::SetClass(index, class)));
@@ -460,7 +415,6 @@ impl Gesture {
         None
     }
 
-    /// The edit was made, and there are `count` boxes now.
     pub fn edited(&mut self, edit: &Edit, count: usize) {
         self.hovered = None;
         match edit {
@@ -470,7 +424,6 @@ impl Gesture {
         }
     }
 
-    /// An edit was undone or redone.
     pub fn restored(&mut self) {
         self.hovered = None;
         self.selected = None;
@@ -501,7 +454,6 @@ impl Gesture {
         }
     }
 
-    /// In image pixels, where the box is while it is moved or resized.
     pub fn rect_of(&self, index: usize, label: &LabelBox, image: (u32, u32)) -> Rect {
         match &self.state {
             State::Moving {
@@ -518,7 +470,6 @@ impl Gesture {
         }
     }
 
-    /// The box that is being drawn, in canvas pixels.
     pub fn drawn(&self, picture: &Picture) -> Option<Rect> {
         let (State::Drawing(start) | State::Placed(start)) = self.state else {
             return None;
@@ -527,7 +478,6 @@ impl Gesture {
         Some(rect.to_canvas(picture.place.view))
     }
 
-    /// The part of the canvas that is being erased.
     pub fn erased(&self, picture: &Picture) -> Option<Rect> {
         let State::Erasing(start) = self.state else {
             return None;
@@ -536,7 +486,6 @@ impl Gesture {
         Some(start.rect_to(at, picture).to_canvas(picture.place.view))
     }
 
-    /// The boxes that are erased when the button is released now.
     pub fn touched(&self, picture: &Picture) -> Vec<usize> {
         let Some(erased) = self.erased(picture).filter(|_| !self.is_hidden()) else {
             return Vec::new();
@@ -550,7 +499,6 @@ impl Gesture {
             .collect()
     }
 
-    /// Lets the box follow the mouse.
     fn follow(&mut self, at: Point, picture: &Picture) {
         let mouse = picture.to_image(at);
         match &mut self.state {
@@ -603,7 +551,6 @@ impl Gesture {
         self.visibility == Visibility::Hidden
     }
 
-    /// Only the selected box has handles.
     fn handle_at(&self, at: Point, picture: &Picture) -> Option<(usize, Handle)> {
         let index = self.selected.filter(|_| !self.is_hidden())?;
         let rect = Rect::of(picture.boxes.get(index)?, picture.place.image);
@@ -638,16 +585,13 @@ fn is_within(distance: f64, a: Point, b: Point) -> bool {
     (a.x - b.x).hypot(a.y - b.y) <= distance + MOUSE_ROUNDING
 }
 
-/// `center` is in pixels, `length` and the result are fractions of `size`. Not
-/// `f64::clamp`: a box in a file may be slightly larger than the image, and
-/// `clamp` panics when the limits cross.
+/// Not `f64::clamp`: it panics when the limits cross, as for a box larger than the image.
 fn keep_inside(center: f64, length: f64, size: u32) -> f64 {
     let size = f64::from(size);
     let half = length * size / 2.0;
     center.min(size - half).max(half) / size
 }
 
-/// `rect` is in image pixels.
 fn large_enough(rect: Rect, class: u32, picture: &Picture) -> Option<LabelBox> {
     let scale = picture.place.view.scale;
     let shown = rect.width().min(rect.height()) * scale;

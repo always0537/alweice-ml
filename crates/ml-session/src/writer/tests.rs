@@ -13,15 +13,12 @@ fn elapsed(milliseconds: u64) -> Write {
     }
 }
 
-/// What the writing thread does. No such thread runs in these tests, so they say
-/// when each part happens.
 struct Fake {
     shared: Shared,
     file: AtomicU64,
 }
 
 impl Fake {
-    /// 5 ms wait to be written.
     fn new() -> Self {
         let shared = Shared::default();
         shared.push(elapsed(5));
@@ -46,8 +43,6 @@ impl Fake {
         self.shared.changed.notify_all();
     }
 
-    /// Reads the time, and calls `meanwhile` just after the file was read for the
-    /// first time. Returns how often the file was read too.
     fn read(&self, meanwhile: impl Fn()) -> (u64, usize) {
         let reads = Cell::new(0);
         let total = self.shared.read_elapsed("a", || {

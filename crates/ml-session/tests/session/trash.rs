@@ -26,8 +26,6 @@ fn opened(session: &Session) -> u64 {
     session.folder().unwrap().opened
 }
 
-/// What `leave_trash` returns when nothing came back to a folder of `count`
-/// images.
 fn nothing(count: usize) -> Back {
     Back {
         returned: Vec::new(),
@@ -158,7 +156,6 @@ fn an_image_removed_now_gets_its_index_back() {
         let restored = ImageFile {
             path,
             name: "1.jpg".to_string(),
-            // An image deleted before can have had the same name.
             bytes: 7,
         };
         let back = session.leave_trash(vec![restored.clone()]);
@@ -191,7 +188,6 @@ fn images_removed_before_go_last_but_are_listed_in_order() {
     open_images(&mut session, &root, old.clone());
     session.go_to(1);
 
-    // Before all, between `a-b` and `a`, and in the middle.
     let new = [r"a-a\1.jpg", r"a-c\1.jpg", r"b\1.jpg"].map(|name| image(&root, name));
     session.enter_trash(Vec::new());
     let back = session.leave_trash(new.to_vec());
@@ -210,7 +206,6 @@ fn images_removed_before_go_last_but_are_listed_in_order() {
     assert_position_is_saved(&mut session);
     assert_eq!(read_last_index(&root), 3);
 
-    // All kinds at once.
     session.remove(2);
     session.remove(1);
     let [first, second] = ["e.jpg", "0.jpg"].map(|name| image(&root, name));
@@ -344,7 +339,6 @@ fn the_trash_is_only_entered_once() {
     assert!(session.is_trash());
     assert_eq!(index(&session), None);
 
-    // Opening another folder forgets the one that was kept.
     let deleted = place.image_folder(".deleted");
     open(&mut session, &deleted, 3);
     let direct = session.folder().unwrap().clone();

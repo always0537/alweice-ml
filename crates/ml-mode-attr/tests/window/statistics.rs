@@ -1,5 +1,3 @@
-//! The number of images in the toolbar and what is behind it.
-
 use std::fs;
 use std::path::Path;
 

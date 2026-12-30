@@ -1,5 +1,3 @@
-//! Counting the time that the user works.
-
 use std::fs;
 use std::path::Path;
 use std::time::Duration;
@@ -23,7 +21,6 @@ impl Screen<'_> {
         }
     }
 
-    /// The mouse moves often enough.
     fn work(&mut self, seconds: u64) {
         for _ in 0..seconds {
             self.move_mouse();
@@ -31,13 +28,11 @@ impl Screen<'_> {
         }
     }
 
-    /// What the mode is told, in milliseconds.
     fn elapsed(&mut self) -> u128 {
         let seat = self.log.seat();
         self.cx.read(|cx| seat.read(cx).elapsed(cx)).as_millis()
     }
 
-    /// What is in the file, once everything is written.
     fn saved(&mut self, folder: &Path) -> u64 {
         let seat = self.log.seat();
         self.cx.read(|cx| seat.read(cx).saver.settle_all());
@@ -56,7 +51,6 @@ fn time_goes_on_after_reopening(cx: &mut TestAppContext) {
     screen.move_mouse();
     screen.pass(8);
     let first = screen.elapsed();
-    // Nobody knows how much of the first second was work.
     assert!((107_000..=108_000).contains(&first), "{first}");
     assert_eq!(read_elapsed(&folder).unwrap(), 100_000);
 
@@ -93,7 +87,6 @@ fn any_input_counts(cx: &mut TestAppContext) {
         });
     });
     check("a button", &|screen| {
-        // Where the mouse is already, so that it does not move.
         let at = screen.bounds("canvas").center();
         screen.frame(|window, cx| window.pointer_down(at, MouseButton::Left, cx));
     });
@@ -115,7 +108,6 @@ fn time_is_saved_at_the_right_moments(cx: &mut TestAppContext) {
     place.remember_mode(&trash, ALWAYS);
     let mut screen = Screen::start(&place, cx);
     screen.open(&a);
-    // Starts the clock.
     screen.pass(1);
 
     screen.work(29);

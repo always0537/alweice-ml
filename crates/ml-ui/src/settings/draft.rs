@@ -1,5 +1,3 @@
-//! The keys while the user chooses them.
-
 #[cfg(test)]
 mod tests;
 
@@ -13,10 +11,8 @@ pub struct Draft {
     keys: BTreeMap<Command, String>,
 }
 
-/// What came of a key that was pressed for a command.
 #[derive(Debug, PartialEq, Eq)]
 pub enum Pressed {
-    /// It was only a modifier, so the key is still to come.
     Nothing,
     Refused(KeyProblem),
     Chosen,
@@ -32,8 +28,6 @@ impl Draft {
         &self.keys[&command]
     }
 
-    /// A key that another command has is not refused: the user may want to give that
-    /// one another key next.
     pub fn press(&mut self, command: Command, key: &Keystroke) -> Pressed {
         let key = &without_alt_gr(key);
         if key.is_modifier_key() || key.key.is_empty() {
@@ -68,7 +62,6 @@ impl Draft {
         check(&self.keys).into_iter().collect()
     }
 
-    /// `now` are the keys in use.
     pub fn is_changed(&self, now: &Keys) -> bool {
         self.keys
             .iter()
@@ -79,7 +72,6 @@ impl Draft {
         self.is_changed(now) && check(&self.keys).is_empty()
     }
 
-    /// What the settings file has to say. Leaves out the default keys.
     pub fn shortcuts(&self) -> BTreeMap<String, String> {
         self.keys
             .iter()

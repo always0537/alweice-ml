@@ -1,5 +1,3 @@
-//! Checks that a program is the right one to put into an installer.
-
 #[cfg(test)]
 mod tests;
 
@@ -23,7 +21,6 @@ pub(crate) fn check_version_format(version: &str) -> Result<(), String> {
     // The version information of a Windows file has 16 bits for each number.
     let numbers: Option<Vec<u16>> = version.split('.').map(|part| part.parse().ok()).collect();
     match numbers.as_deref() {
-        // Writing it again finds what `parse` accepts but is not plain, like `+1` or `01`.
         Some([x, y, z]) if format!("{x}.{y}.{z}") == version => Ok(()),
         _ => Err(format!(
             "the version `{version}` does not have the form X.Y.Z"
@@ -46,7 +43,6 @@ fn version_output(exe: &Path) -> Result<String, String> {
     Ok(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
-/// Exactly one line: a build that prints more is not meant for users.
 fn check_version_output(output: &str, version: &str) -> Result<(), String> {
     let expected = format!("alweice-ml {version}");
     if output.lines().eq([expected.as_str()]) {

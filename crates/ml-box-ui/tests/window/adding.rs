@@ -1,5 +1,3 @@
-//! Adding a class from the window for choosing one.
-
 use std::fs;
 
 use gpui_kit::component::WindowExt;
@@ -10,11 +8,9 @@ use crate::common::{Place, Screen, modified, text};
 
 const A: [f64; 4] = [10.0, 10.0, 30.0, 30.0];
 
-/// On the tag of `A`, and on nothing.
 const TAG: (f64, f64) = (11.0, 11.0);
 const NOTHING: (f64, f64) = (45.0, 60.0);
 
-/// With an empty line and without a line break at the end.
 const NAMES: &str = " car\r\n\r\nbus";
 
 impl Screen<'_> {
@@ -25,7 +21,6 @@ impl Screen<'_> {
         assert!(!self.shows("class-picker"));
     }
 
-    /// What an input method does with the text field that has the focus.
     fn compose(&mut self, act: impl FnOnce(&mut TestInput, &mut gpui_kit::App)) {
         self.frame(|window, cx| {
             let input = window.focused_input(cx).unwrap();
@@ -173,7 +168,6 @@ fn nothing_is_added_to_unreadable_classes(cx: &mut TestAppContext) {
     assert_eq!(modified(&file), before);
 }
 
-/// It could be read at first.
 #[gpui_kit::test]
 fn nothing_is_added_when_the_classes_cannot_be_read_any_more(cx: &mut TestAppContext) {
     let place = Place::new();

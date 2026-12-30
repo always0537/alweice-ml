@@ -64,11 +64,9 @@ const RIGHT_WIDTH: Pixels = px(200.0);
 const MIN_PANEL_WIDTH: Pixels = px(150.0);
 const MAX_PANEL_WIDTH: Pixels = px(600.0);
 
-/// Where the app keeps what it remembers, and what was installed with it.
 pub struct Files {
     pub state: PathBuf,
     pub settings: PathBuf,
-    /// The licenses of the packages in the app. Only an installed app has them.
     pub licenses: PathBuf,
 }
 
@@ -79,26 +77,18 @@ pub struct MainView {
     licenses_file: PathBuf,
     canvas: Entity<Canvas>,
     thumbnails: Entity<Thumbnails>,
-    /// `None` without images.
     working: Option<Working>,
-    /// The folder to go back to, while its deleted images are shown.
     outside: Option<Outside>,
     focus: FocusHandle,
     left_open: bool,
     right_open: bool,
     system_dialog_open: bool,
-    /// Whether the dialog about files that could not be saved is open.
     asking_to_close: bool,
     scanning: Option<Scanning>,
     moving: Option<Moving>,
     packing: Option<Packing>,
     updating: Updating,
-    /// What was deleted since the folder was opened and can be restored, the last one
-    /// at the end.
     deleted: Vec<Deleted>,
-    /// Images whose label went to `.deleted` without them and could not be moved
-    /// back. Reading it again would find none, and the next edit would make a second
-    /// one. So nobody can edit these until the folder is opened again.
     lost_labels: Vec<(u64, usize)>,
     time: WorkTime,
     window_opened: Instant,
@@ -114,8 +104,6 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
-        // Before anything asks for a text. The app works without the settings, so the
-        // user is not told when they cannot be read.
         let settings = load_settings(&files.settings).unwrap_or_default();
         set_language(Language::from_code(settings.language.as_deref()), cx);
         set_keys(Keys::new(&settings.shortcuts), cx);
@@ -154,7 +142,6 @@ impl MainView {
         });
         // Logging off does not close the window first, and nobody can be asked then.
         let quit = cx.on_app_quit(|this, cx| {
-            // Nothing waits for it to stop. What it may leave behind is never packed.
             this.cancel_packing(cx);
             this.updating.cancel_download();
             this.save_place_outside();
@@ -196,9 +183,6 @@ impl MainView {
         this
     }
 
-    /// Whether a folder is on its way, files are being moved or an update installs.
-    /// Nothing else may happen meanwhile: the position of the new folder is read before
-    /// it opens, so moving in the same folder now would be undone.
     fn is_busy(&self) -> bool {
         self.system_dialog_open
             || self.scanning.is_some()
@@ -206,8 +190,6 @@ impl MainView {
             || self.updating.is_installing()
     }
 
-    /// A listener for a button or a key that does nothing while the window is busy.
-    /// What covers it then stops the mouse, but not a focused button.
     fn on_free<E: 'static>(
         cx: &Context<Self>,
         act: impl Fn(&mut Self, &mut Window, &mut Context<Self>) + 'static,
@@ -219,7 +201,6 @@ impl MainView {
         })
     }
 
-    /// The window gets the focus, and not the button that opened the dialog.
     fn close_dialog(&self, window: &mut Window, cx: &mut App) {
         dialog::close(Some(&self.focus), window, cx);
     }
@@ -244,7 +225,6 @@ impl MainView {
         );
     }
 
-    /// The version of the app that runs.
     pub fn version(&self) -> String {
         self.updating.current().to_string()
     }
@@ -254,7 +234,6 @@ impl MainView {
         self.modes.iter().find(|mode| mode.id() == id)
     }
 
-    /// Shows the current image of the session everywhere.
     fn show_current(&mut self, cx: &mut Context<Self>) {
         let Some(folder) = self.session.folder() else {
             return;
@@ -285,7 +264,6 @@ impl MainView {
         }
     }
 
-    /// Why no image is listed, when none is.
     fn empty(&self) -> Empty {
         if self.session.is_trash() {
             Empty::Trash
@@ -296,7 +274,6 @@ impl MainView {
         }
     }
 
-    /// How many images are not deleted, listed or not.
     fn image_count(&self) -> usize {
         let count = self
             .session
@@ -378,7 +355,6 @@ impl MainView {
             .as_ref()
             .filter(|_| self.current().is_some())
             .map(|working| working.right_panel.clone());
-        // Also without an image: the user needs it to find some again.
         let filter_panel = self
             .working
             .as_ref()

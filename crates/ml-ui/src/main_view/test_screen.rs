@@ -1,5 +1,3 @@
-//! The main window for the tests of its parts, which can look inside.
-
 #[path = "../../tests/window/fake_updates.rs"]
 pub mod fake_updates;
 
@@ -30,7 +28,6 @@ use crate::tool::Tool;
 
 const MODE: ModeId = "plain";
 
-/// Does nothing: these tests are about the main window.
 struct PlainMode;
 
 impl Mode for PlainMode {
@@ -111,8 +108,6 @@ impl Work for PlainWork {
     }
 }
 
-/// The main window with the folders `a` and `b`, of which `a` is open. Each has the
-/// images `0.bmp`, `1.bmp` and `2.bmp`.
 pub struct Screen<'a> {
     pub cx: &'a mut TestAppContext,
     window: AnyWindowHandle,
@@ -209,7 +204,6 @@ impl<'a> Screen<'a> {
         self.frame(|window, _| window.find(id).disabled()) == Some(true)
     }
 
-    /// The images of a folder and the ones in its `.deleted`.
     pub fn images(&self, name: &str) -> [Vec<String>; 2] {
         let root = self.root(name);
         [root.join(".deleted"), root].map(|folder| {

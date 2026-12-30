@@ -35,7 +35,6 @@ fn asks_for_the_mode(cx: &mut TestAppContext) {
     screen.assert_label("mode-reason-needs-file", "建議：has mode.txt");
     assert!(!screen.shows("mode-reason-always"));
 
-    // The old folder stays, and nothing can be done with it.
     for key in ["ctrl-o", "right"] {
         screen.press(key);
     }
@@ -49,7 +48,6 @@ fn asks_for_the_mode(cx: &mut TestAppContext) {
     assert!(!screen.shows("mode-picker"));
     screen.assert_label("toolbar-position", "1 / 3");
     screen.assert_label("fake-panel", NEEDS_FILE);
-    // The keys work again at once.
     screen.press("ctrl-o");
     assert!(screen.cx.did_prompt_for_paths());
 }
@@ -65,7 +63,6 @@ fn enter_accepts_the_suggested_mode_at_once(cx: &mut TestAppContext) {
             fs::write(folder.join(MODE_FILE), "").unwrap();
         }
         screen.open(&folder);
-        // Nothing touches the dialog before this.
         screen.press("enter");
         assert!(!screen.shows("mode-picker"));
         screen.assert_label("fake-panel", mode);
@@ -84,7 +81,6 @@ fn uses_the_chosen_mode(cx: &mut TestAppContext) {
         screen.click("mode-always");
         assert!(is_chosen(&mut screen, "mode-always"));
         if by_key {
-            // The chosen radio button has the focus.
             screen.press("tab");
             screen.press("enter");
         } else {
@@ -204,7 +200,6 @@ fn the_mode_menu_opens_once(cx: &mut TestAppContext) {
     screen.click("toolbar-mode");
     screen.press("escape");
     assert!(!screen.shows("mode-picker"));
-    // A folder on its way is more important.
     screen.click_without_waiting("toolbar-mode");
     screen.press("ctrl-o");
     assert!(!screen.shows("mode-picker"));

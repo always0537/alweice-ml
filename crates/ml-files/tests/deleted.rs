@@ -6,8 +6,6 @@ use std::path::{Path, PathBuf};
 use ml_files::{Deleted, MoveProblem, Restored, delete_image, restore_image};
 use tempfile::tempdir;
 
-/// Creates the files and their folders. The content of each file is its path,
-/// so a file that was replaced shows.
 fn add(root: &Path, files: &[&str]) {
     for file in files {
         let path = root.join(file);
@@ -16,7 +14,6 @@ fn add(root: &Path, files: &[&str]) {
     }
 }
 
-/// Every file with its content.
 fn files(root: &Path) -> BTreeMap<String, String> {
     fn collect(root: &Path, folder: &Path, found: &mut BTreeMap<String, String>) {
         for entry in fs::read_dir(folder).unwrap() {
@@ -34,7 +31,6 @@ fn files(root: &Path) -> BTreeMap<String, String> {
     found
 }
 
-/// Each entry is where a file is and what is in it.
 fn expect_files(root: &Path, expected: &[(&str, &str)]) {
     let expected = expected
         .iter()
@@ -43,7 +39,6 @@ fn expect_files(root: &Path, expected: &[(&str, &str)]) {
     assert_eq!(files(root), expected);
 }
 
-/// The file can be read and copied, but not moved, until this is dropped.
 fn lock(path: &Path) -> File {
     const FILE_SHARE_READ: u32 = 1;
     OpenOptions::new()
@@ -307,7 +302,6 @@ fn an_image_that_cannot_move_is_reported() {
 
 #[test]
 fn restoring_undoes_deleting() {
-    // Each entry is what is in `.deleted` before, and what is deleted.
     for (in_deleted, deleted) in [
         (&[][..], &[r"sub\deep\a.jpg", r"sub\deep\a.txt"][..]),
         (&[], &[r"sub\b.PNG"]),

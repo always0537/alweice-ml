@@ -37,7 +37,6 @@ fn opens_the_folder_picker(cx: &mut TestAppContext) {
                 screen.click("toolbar-open");
             }
             assert!(screen.cx.did_prompt_for_paths());
-            // Only one dialog at a time.
             screen.press("ctrl-o");
             screen.cx.simulate_path_prompt_response(|options| {
                 assert!(options.directories && !options.files && !options.multiple);
@@ -80,7 +79,6 @@ fn shows_the_scan_progress(cx: &mut TestAppContext) {
     let new = place.known_folder("new", 300);
     let mut screen = Screen::start(&place, cx);
     screen.open(&old);
-    // The first button has the focus from here on.
     screen.press("tab");
 
     screen.choose(&new);
@@ -105,7 +103,6 @@ fn shows_the_scan_progress(cx: &mut TestAppContext) {
     assert_eq!(found.last().unwrap(), "已找到 300 張圖片");
     screen.assert_label("toolbar-position", "1 / 300");
 
-    // The same keys work again.
     screen.press("space");
     assert!(!screen.shows("left-panel"));
 }
@@ -119,7 +116,6 @@ fn cancelling_a_scan_keeps_the_folder(cx: &mut TestAppContext) {
     let mut screen = Screen::start(&place, cx);
     screen.open(&old);
 
-    // Cancels at every step of the way.
     for by_key in [true, false] {
         for step in 0.. {
             screen.choose(&new);
@@ -137,7 +133,6 @@ fn cancelling_a_scan_keeps_the_folder(cx: &mut TestAppContext) {
             } else {
                 screen.click_without_waiting("scan-cancel");
             }
-            // At once, however long the scan still takes to stop.
             assert!(!screen.shows("scan"));
             screen.cx.run_until_parked();
             assert!(!screen.shows("scan"));
@@ -187,7 +182,6 @@ fn explains_a_folder_that_cannot_be_opened(cx: &mut TestAppContext) {
         assert!(!screen.shows("scan"));
         let expected = format!("{problem}：{}", path.display());
         screen.assert_label("notice-folder", &expected);
-        // Notices do not disappear by themselves.
         screen.let_animations_end();
         screen.assert_label("notice-folder", &expected);
         screen.assert_label("canvas-picture", "000.bmp");

@@ -1,6 +1,5 @@
 use super::*;
 
-/// The default keys with these changes.
 fn keys(changes: &[(Command, &str)]) -> BTreeMap<Command, String> {
     let mut keys = Keys::default().0;
     for (command, key) in changes {
@@ -24,7 +23,6 @@ fn only_keys_that_work_have_no_problem() {
     for (changes, expected) in [
         (&[][..], vec![]),
         (&[(Next, "d"), (Previous, "-")], vec![]),
-        // They can change places.
         (&[(Next, "left"), (Previous, "right")], vec![]),
         (
             &[(Next, "u")],

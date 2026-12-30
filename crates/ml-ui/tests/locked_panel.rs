@@ -1,5 +1,3 @@
-//! Draws the panel in a window of its own, without showing it.
-
 use std::cell::Cell;
 use std::rc::Rc;
 
@@ -12,7 +10,6 @@ use ml_ui::LockedPanel;
 const REASON: &str = "some reason";
 
 struct Host {
-    /// How often it was started over. `None` when that is not offered.
     started_over: Option<Rc<Cell<usize>>>,
 }
 

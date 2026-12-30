@@ -1,5 +1,3 @@
-//! The tab where the user chooses keys.
-
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{ActiveTheme, Disableable, Sizable};
 use gpui_kit::prelude::*;
@@ -17,16 +15,13 @@ use crate::texts;
 
 const KEY_WIDTH: Pixels = px(112.0);
 
-/// Waits for the key of a command.
 pub struct Recording {
     command: Command,
-    /// What is wrong with the last key.
     refused: Option<KeyProblem>,
     _keys: Subscription,
 }
 
 impl Settings {
-    /// Calls off the recording when the focus leaves the key.
     pub(super) fn watch_focus(
         focuses: &[FocusHandle; Command::ALL.len()],
         window: &mut Window,
@@ -48,7 +43,6 @@ impl Settings {
         recording.is_some_and(|recording| recording.command == command)
     }
 
-    /// Starts to wait for the key of the command, or stops.
     fn toggle_recording(&mut self, command: Command, window: &mut Window, cx: &mut Context<Self>) {
         cx.notify();
         if self.is_recording(command) {
@@ -75,8 +69,6 @@ impl Settings {
         });
     }
 
-    /// Goes on after a key that cannot be used. It may be held down, and when it is
-    /// Enter, the next one would save.
     fn record(&mut self, key: &Keystroke, cx: &mut Context<Self>) {
         let Some(recording) = &mut self.recording else {
             return;
@@ -108,7 +100,6 @@ impl Settings {
         !self.draft.problems().is_empty()
     }
 
-    /// Returns whether the keys were saved, and are in use now.
     pub(super) fn save(&mut self, cx: &mut Context<Self>) -> bool {
         if !self.can_save(cx) {
             return false;
@@ -284,8 +275,6 @@ impl Settings {
         self.modes_with(|mode| mode.commands().contains(&command))
     }
 
-    /// The names of the modes that have something. `None` when that makes no
-    /// difference: all of them have it, or it belongs to the main window.
     fn modes_with(&self, has: impl Fn(&dyn ModeView) -> bool) -> Option<String> {
         let names: Vec<_> = self
             .modes

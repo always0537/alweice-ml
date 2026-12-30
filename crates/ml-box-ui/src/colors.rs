@@ -1,5 +1,3 @@
-//! The colors of the classes, and of the redaction.
-
 #[cfg(test)]
 mod tests;
 

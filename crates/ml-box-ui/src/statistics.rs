@@ -1,5 +1,3 @@
-//! What the statistics of a folder tell about its boxes.
-
 #[cfg(test)]
 mod tests;
 
@@ -38,10 +36,8 @@ pub fn statistics(totals: &Totals<u32>, classes: &Classes) -> Statistics {
     }
 }
 
-/// The class with the most boxes comes first.
 fn rows(totals: &Totals<u32>, classes: &Classes) -> Vec<Row> {
     let mut counts: Vec<_> = totals.kinds.iter().collect();
-    // Classes with the same count stay in the order of their numbers.
     counts.sort_by_key(|(_, count)| Reverse(**count));
     counts
         .into_iter()

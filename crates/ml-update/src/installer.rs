@@ -15,8 +15,6 @@ use crate::Problem;
 /// change, rename or delete it. The standard library allows all of these.
 const ONLY_READ: u32 = 1;
 
-/// A downloaded installer with the hash that we signed. Nobody can change or
-/// delete the file as long as this exists.
 #[derive(Debug)]
 pub struct Installer {
     path: PathBuf,
@@ -33,15 +31,11 @@ impl Installer {
         Ok(Self { path, file, hash })
     }
 
-    /// Checks the file once more and starts it, without waiting for it to end.
-    /// The file stays, because the installer is still using it; the next
-    /// download removes it.
     pub fn start(mut self) -> Result<(), Problem> {
         let hash = hash_of(&mut self.file).map_err(|error| Problem::file(&error))?;
         if hash != self.hash {
             return Err(Problem::Invalid);
         }
-        // `self.file` is still open here, so what runs is what was checked.
         command(&self.path)
             .spawn()
             .map_err(|error| Problem::file(&error))?;

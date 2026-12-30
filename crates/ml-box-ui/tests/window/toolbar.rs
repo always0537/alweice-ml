@@ -11,7 +11,6 @@ const SETTINGS: &str = "labels-class-settings";
 const CLASS: &str = "labels-class";
 
 impl Screen<'_> {
-    /// Whether undo and redo can be pressed.
     fn steps(&mut self) -> (bool, bool) {
         (self.is_enabled(UNDO), self.is_enabled(REDO))
     }
@@ -61,7 +60,6 @@ fn the_toolbar_and_the_keys_agree(cx: &mut TestAppContext) {
         }
     }
 
-    // The steps belong to the image, the rest to the folder.
     for key in ["h", "g", "e", "right"] {
         screen.press(key);
     }

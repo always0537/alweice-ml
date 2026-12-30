@@ -91,7 +91,6 @@ fn the_chosen_keys_decide_what_is_taken() {
         assert_eq!(draft.problem(0), Some(refused), "{key}");
         assert_eq!(draft.shortcut(0), None, "{key}");
     }
-    // `f` only does something in a mode without classes.
     for key in ['u', 'f'] {
         draft.press(0, &keystroke(key));
         assert_eq!(draft.shortcut(0), Some(key));

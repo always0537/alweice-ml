@@ -22,23 +22,11 @@ const BUFFER_BYTES: usize = 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PackEnd {
-    /// With the number of files in the zip.
     Done(usize),
     Cancelled,
-    Failed {
-        /// The file or folder that cannot be read, or the zip when it cannot be
-        /// written.
-        file: PathBuf,
-        /// In the language of the system.
-        reason: String,
-    },
+    Failed { file: PathBuf, reason: String },
 }
 
-/// Packs all files in `root` and its subfolders into the zip `to`, and calls
-/// `progress` with the files done and the files in total: once before the first
-/// file and once after each. Leaves out `to` itself, the settings of the folder
-/// and temporary files of this app. Links to folders are not followed. Unless
-/// it ends with `Done`, `to` stays as it was. Slow on large folders.
 pub fn pack(
     root: &Path,
     to: &Path,
@@ -83,7 +71,6 @@ fn list_files(root: &Path, to: &Path, cancel: &AtomicBool) -> Result<Vec<PathBuf
     let real_to = match fs::canonicalize(to) {
         Ok(path) => Some(path),
         Err(error) if error.kind() == io::ErrorKind::NotFound => None,
-        // Going on could pack the old zip into the new one.
         Err(error) => return Err(failed(to, &error)),
     };
 
@@ -108,7 +95,6 @@ fn list_files(root: &Path, to: &Path, cancel: &AtomicBool) -> Result<Vec<PathBuf
     Ok(files)
 }
 
-/// The settings are about the work on this folder, not about its images.
 fn is_own_file(entry: &DirEntry) -> bool {
     let name = entry.file_name();
     if entry.depth() == 1 && name.eq_ignore_ascii_case(conf::FILE_NAME) {
@@ -119,13 +105,10 @@ fn is_own_file(entry: &DirEntry) -> bool {
         || (name.starts_with(".ml-files-") && name.ends_with(".tmp"))
 }
 
-/// `None` for a broken link.
 fn real_path(entry: &DirEntry, root: &Path, real_root: &Path) -> Option<PathBuf> {
     if entry.file_type().is_symlink() {
         return fs::canonicalize(entry.path()).ok();
     }
-    // The walk follows no links, so only the root can differ. Asking the system
-    // about every file would be slow.
     let relative = entry.path().strip_prefix(root).ok()?;
     Some(real_root.join(relative))
 }
@@ -152,8 +135,6 @@ fn write_zip(
     let mut total = files.len();
     for path in files {
         stop_if_cancelled(cancel)?;
-        // Before `start_file`, or a label that is gone would leave an empty
-        // file in the zip.
         match File::open(path) {
             Ok(mut file) => {
                 zip.start_file(name_in_zip(root, path), options(path))
@@ -180,8 +161,6 @@ fn write_zip(
     Ok(done)
 }
 
-/// A label goes away when the user removes its last box, which may happen while
-/// the folder is packed. When its folder is gone too, it was something else.
 fn is_removed_label(path: &Path) -> bool {
     let is_label = path
         .extension()
@@ -224,7 +203,6 @@ enum CopyStop {
     Write(io::Error),
 }
 
-/// Unlike `io::copy`, tells reading from writing errors and can be cancelled.
 fn copy(
     from: &mut impl Read,
     to: &mut impl Write,

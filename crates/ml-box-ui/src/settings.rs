@@ -1,5 +1,3 @@
-//! The class settings while the user changes them.
-
 #[cfg(test)]
 mod tests;
 
@@ -11,31 +9,21 @@ use ml_ui::keys::{Command, Keys, fixed_key, without_alt_gr};
 use crate::keys::is_free;
 
 pub struct Draft {
-    /// The classes in the order of their numbers.
     names: Vec<String>,
-    /// Also what belongs to classes that are not in the list. It stays.
     settings: ClassSettings,
-    /// The keys of the commands.
     keys: Keys,
-    /// The class that did not get the last key, and that key.
     refused: Option<(u32, char)>,
 }
 
-/// What the user should know about the shortcut of a class.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Problem {
-    /// The class did not get the key.
     Refused(User),
-    /// The key is in the file, but it does not choose the class.
     NoEffect(User),
-    /// The class has the key, so the command does not have it any more.
     Replaces(Command),
 }
 
-/// What else a key is for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum User {
-    /// One of the keys that are always the same.
     Fixed(&'static str),
     Command(Command),
 }
@@ -102,7 +90,6 @@ impl Draft {
         fixed_key(&name).map(User::Fixed)
     }
 
-    /// Returns whether the key was one for the shortcut of the class.
     pub fn press(&mut self, class: u32, key: &Keystroke) -> bool {
         let key = &without_alt_gr(key);
         let modifiers = key.modifiers;
@@ -133,8 +120,6 @@ impl Draft {
     }
 }
 
-/// The class for new boxes once the settings were read or changed. A disabled class is
-/// replaced by the first one that is not, or by 0 when there is none.
 pub fn drawing_class(class: u32, names: &[String], settings: &ClassSettings) -> u32 {
     let is_enabled = |name: &String| !settings.disabled.contains(name);
     if names.get(class as usize).is_none_or(is_enabled) {

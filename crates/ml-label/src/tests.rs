@@ -122,7 +122,6 @@ fn bit_strings_are_only_zeros_and_ones() {
     }
 }
 
-/// The class list before and after adding `truck`.
 const WITH_TRUCK: &[(&str, &str)] = &[
     ("", "truck"),
     ("\u{feff}", "\u{feff}truck"),

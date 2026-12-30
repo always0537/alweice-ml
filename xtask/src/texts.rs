@@ -1,5 +1,3 @@
-//! Every Chinese text of the app needs an English one next to it.
-
 #[cfg(test)]
 mod tests;
 
@@ -102,8 +100,6 @@ fn look(tokens: TokenStream, problems: &mut Vec<Problem>) {
     }
 }
 
-/// The brackets of the attribute that starts here, and where it ends. An attribute
-/// with a `!` is one token longer.
 fn attribute(tokens: &[TokenTree], at: usize) -> Option<(Group, usize)> {
     if !is_punct(tokens.get(at), '#') {
         return None;
@@ -126,9 +122,6 @@ fn is_cfg_test(attribute: &Group) -> bool {
         })
 }
 
-/// Where the item ends that starts here, with its other attributes. `None` when it is
-/// not an item, such as a field or an arm of a `match`: what comes after one of those
-/// would be left out too.
 fn item_end(tokens: &[TokenTree], mut at: usize) -> Option<usize> {
     while let Some((_, end)) = attribute(tokens, at) {
         at = end;
@@ -145,12 +138,10 @@ fn item_end(tokens: &[TokenTree], mut at: usize) -> Option<usize> {
     let next = tokens.get(at + 1);
     let has_body = match keyword.to_string().as_str() {
         "async" | "enum" | "extern" | "fn" | "impl" | "mod" | "struct" | "trait" | "unsafe" => true,
-        // Can have braces before the end.
         "static" | "type" | "use" => false,
         "const" => ["async", "extern", "fn", "unsafe"]
             .iter()
             .any(|keyword| is_ident(next, keyword)),
-        // These two are also names.
         "macro_rules" if is_punct(next, '!') => true,
         "union" if matches!(next, Some(TokenTree::Ident(_))) => true,
         _ => return None,
@@ -162,8 +153,6 @@ fn item_end(tokens: &[TokenTree], mut at: usize) -> Option<usize> {
     Some(at + length + 1)
 }
 
-/// What is between the parentheses of the `text` or the `text_format!` that starts
-/// here, and where it ends.
 fn text_call(tokens: &[TokenTree], at: usize) -> Option<(Group, usize)> {
     let arguments = if is_ident(tokens.get(at), "text") {
         at + 1
@@ -179,8 +168,6 @@ fn text_call(tokens: &[TokenTree], at: usize) -> Option<(Group, usize)> {
     (is_call && is_ours(&tokens[..at])).then(|| (group.clone(), arguments + 1))
 }
 
-/// Whether a name after these tokens is the one of ml-ui, and not a method, a new
-/// function or something from another place.
 fn is_ours(before: &[TokenTree]) -> bool {
     match before {
         [.., path, first, second] if is_punct(Some(first), ':') && is_punct(Some(second), ':') => {
@@ -210,7 +197,6 @@ fn look_at_call(arguments: Group, problems: &mut Vec<Problem>) {
     }
 }
 
-/// The first argument, when it is a string and nothing else.
 fn string_argument(arguments: &[TokenTree]) -> Option<&Literal> {
     let TokenTree::Literal(literal) = arguments.first()? else {
         return None;
@@ -226,12 +212,10 @@ fn chinese(literal: &Literal) -> Option<Problem> {
     })
 }
 
-/// On one line.
 fn shown(literal: &Literal) -> String {
     format!("{:?}", value(literal))
 }
 
-/// What the literal means: `\u{4e2d}` is a Chinese character too.
 fn value(literal: &Literal) -> String {
     match Lit::new(literal.clone()) {
         Lit::Str(text) => text.value(),
@@ -242,7 +226,6 @@ fn value(literal: &Literal) -> String {
     }
 }
 
-/// Also the punctuation. `…`, `—`, `×` and the like are in English texts too.
 fn is_chinese(character: char) -> bool {
     matches!(character,
         '\u{3000}'..='\u{303f}'

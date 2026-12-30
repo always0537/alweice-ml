@@ -8,7 +8,6 @@ use image::RgbImage;
 use crate::common::{Place, Screen};
 use crate::fake_mode::MARK_BOX;
 
-/// The images whose thumbnails are at least partly on the screen.
 fn visible(screen: &mut Screen, total: usize) -> Vec<usize> {
     screen.frame(|window, _| {
         (0..total)
@@ -21,7 +20,6 @@ fn visible(screen: &mut Screen, total: usize) -> Vec<usize> {
     })
 }
 
-/// Down is positive.
 fn scroll(screen: &mut Screen, pixels: f32) {
     screen.frame(|window, cx| {
         let delta = ScrollDelta::Pixels(point(px(0.0), px(-pixels)));
@@ -43,7 +41,6 @@ fn is_current(screen: &mut Screen, index: usize) -> bool {
     screen.frame(|window, _| window.find(("thumbnail", index)).selected()) == Some(true)
 }
 
-/// The file name is below the picture, inside the same item.
 #[gpui_kit::test]
 fn a_tall_picture_leaves_room_for_the_name(cx: &mut TestAppContext) {
     let place = Place::new();
@@ -93,7 +90,6 @@ fn the_list_follows_the_image(cx: &mut TestAppContext) {
         assert!(is_current(&mut screen, index));
     }
 
-    // Moving to an image that is already there does not scroll.
     let before = screen.bounds(("thumbnail", 3_usize));
     screen.click(("thumbnail", 3_usize));
     assert_eq!(screen.bounds(("thumbnail", 3_usize)), before);
@@ -102,7 +98,6 @@ fn the_list_follows_the_image(cx: &mut TestAppContext) {
     assert!(is_current(&mut screen, 3));
     assert!(!is_current(&mut screen, 0));
 
-    // The user can look at another part of the list.
     scroll(&mut screen, 9600.0);
     screen.press("i");
     assert!(!visible(&mut screen, 200).contains(&3));
@@ -160,18 +155,13 @@ fn a_thumbnail_tells_its_details(cx: &mut TestAppContext) {
     while screen.shows("scan") {
         assert!(screen.cx.executor().tick(), "the scan did not end");
     }
-    // 40 × 20 pixels of 3 bytes and a header of 54 bytes.
     assert_eq!(description(&mut screen, 0), "000.bmp\n2.4 KB");
     screen.cx.run_until_parked();
 
     let hover = |screen: &mut Screen, id: &'static str| {
         screen.frame(|window, cx| window.hover(id, cx));
     };
-    for (index, expected) in [
-        (0, "000.bmp\n40 × 20\n2.4 KB"),
-        // Its size will never be known.
-        (1, "001.bmp\n12 B"),
-    ] {
+    for (index, expected) in [(0, "000.bmp\n40 × 20\n2.4 KB"), (1, "001.bmp\n12 B")] {
         assert_eq!(description(&mut screen, index), expected);
         assert!(!screen.shows("thumbnail-tooltip"));
         screen.frame(|window, cx| window.hover(("thumbnail", index), cx));
@@ -196,12 +186,10 @@ fn thumbnails_show_the_marks(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = place.known_folder("a", 3);
     fs::write(folder.join("000.txt"), "always\nmore").unwrap();
-    // Not text, so there is nothing to show.
     fs::write(folder.join("002.txt"), [0xff, 0xfe]).unwrap();
     let mut screen = Screen::start(&place, cx);
     screen.open(&folder);
 
-    // The images are twice as wide as high.
     let area = screen.bounds(("thumbnail-picture", 0_usize));
     let picture_width = area.size.height * 2.0;
     assert!(picture_width < area.size.width);
@@ -247,7 +235,6 @@ fn the_marks_follow_the_labels(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = place.known_folder("a", 3);
     fs::write(folder.join("001.txt"), "always").unwrap();
-    // A count does not need a picture.
     fs::write(folder.join("001.bmp"), "not an image").unwrap();
     let mut screen = Screen::start(&place, cx);
 
@@ -278,7 +265,6 @@ fn the_work_hears_which_thumbnails_are_visible(cx: &mut TestAppContext) {
     scroll(&mut screen, 9600.0);
     let visible = visible(&mut screen, 200);
     let seen = screen.log.take_seen();
-    // Once, however often the list is drawn.
     assert_eq!(seen.len(), 1, "{seen:?}");
     assert!(!seen[0].contains(&0));
     for index in visible {

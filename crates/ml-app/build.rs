@@ -1,5 +1,3 @@
-//! Puts the icon and the version information into the program.
-
 fn main() {
     println!("cargo::rerun-if-changed=assets/icon.ico");
 

@@ -1,6 +1,5 @@
 use super::*;
 
-/// Never ends, and cancels during the second read.
 struct Endless<'a> {
     reads: usize,
     cancel: &'a AtomicBool,

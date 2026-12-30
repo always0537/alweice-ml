@@ -1,15 +1,12 @@
 #[cfg(test)]
 mod tests;
 
-/// The class of boxes that hide a part of the image. It is not in the class
-/// list.
 pub const REDACT: u32 = 9999;
 
 /// Other labeling tools round the numbers they write, so a box at the edge of
 /// the image can end slightly outside it.
 const EDGE_TOLERANCE: f64 = 1e-6;
 
-/// The numbers are fractions of the image size, from 0 to 1.
 #[derive(Debug, Clone, PartialEq)]
 pub struct LabelBox {
     pub class: u32,
@@ -19,15 +16,13 @@ pub struct LabelBox {
     pub y: f64,
     pub width: f64,
     pub height: f64,
-    /// The sixth column as it was written, usually a confidence. Clear it when
-    /// the user changes the box, because it no longer describes that box.
+    /// The sixth column as it was written, usually a confidence.
     pub extra: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct BoxLabels {
     pub boxes: Vec<LabelBox>,
-    /// Lines that are not boxes, kept so that saving does not lose them.
     pub kept: Vec<String>,
 }
 
@@ -48,7 +43,6 @@ impl BoxLabels {
         labels
     }
 
-    /// `None` when nothing is left to write: the caller deletes the file.
     pub fn to_text(&self) -> Option<String> {
         if self.boxes.is_empty() && self.kept.is_empty() {
             return None;
@@ -62,9 +56,6 @@ impl BoxLabels {
         Some(lines.join("\n"))
     }
 
-    /// Moves every box to whole pixels and cuts it at the edges of the image. A
-    /// box that would become empty keeps its numbers instead: a width of 0 is not
-    /// read as a box again.
     pub fn aligned(mut self, image: (u32, u32)) -> Self {
         for label in &mut self.boxes {
             label.align(image);
@@ -74,8 +65,6 @@ impl BoxLabels {
 }
 
 impl LabelBox {
-    /// Takes the edges in pixels. `None` when less than one pixel is left of the
-    /// box inside the image.
     pub fn from_pixels(
         class: u32,
         left: f64,
@@ -97,8 +86,6 @@ impl LabelBox {
         label.align(image).then_some(label)
     }
 
-    /// Whether the box still covers a pixel in both directions; it does not
-    /// change otherwise.
     fn align(&mut self, image: (u32, u32)) -> bool {
         let horizontal = align_side(self.x, self.width, image.0);
         let vertical = align_side(self.y, self.height, image.1);
@@ -109,9 +96,6 @@ impl LabelBox {
         true
     }
 
-    /// How much two boxes overlap, from 0 to 1: the shared area divided by the
-    /// area they cover together. A box compared with itself can give slightly less
-    /// than 1.
     pub fn iou(&self, other: &Self) -> f64 {
         let (left, right) = shared_side(self.x, self.width, other.x, other.width);
         let (top, bottom) = shared_side(self.y, self.height, other.y, other.height);
@@ -177,7 +161,6 @@ fn box_line(label: &LabelBox) -> String {
     }
 }
 
-/// The center and the length, as fractions of `size`.
 fn ratio_from_pixels(low: f64, high: f64, size: u32) -> (f64, f64) {
     let size = f64::from(size);
     let low = low.max(0.0) / size;
@@ -202,8 +185,6 @@ fn align_side(center: f64, length: f64, size: u32) -> Option<(f64, f64)> {
     (length * size >= 0.5).then_some((center, length))
 }
 
-/// The low and high edge that two sides have in common; high is not above low
-/// when they do not overlap.
 fn shared_side(center: f64, length: f64, other_center: f64, other_length: f64) -> (f64, f64) {
     let low = (center - length / 2.0).max(other_center - other_length / 2.0);
     let high = (center + length / 2.0).min(other_center + other_length / 2.0);

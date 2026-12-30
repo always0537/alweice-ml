@@ -1,5 +1,3 @@
-//! The dialog with the numbers of a whole folder. What is counted is up to the mode.
-
 use std::rc::Rc;
 use std::time::Duration;
 
@@ -23,36 +21,26 @@ use crate::totals::{Count, Totals};
 const WIDTH: Pixels = px(640.0);
 const MAX_GROUPS_HEIGHT: Pixels = px(420.0);
 const PIE: Pixels = px(168.0);
-/// Leaves room for the slice under the mouse, which moves out.
 const PIE_RADIUS: f32 = 76.0;
 const PIE_HOLE: f32 = 0.6;
 const DOT: Pixels = px(10.0);
 const SWATCH: Pixels = px(20.0);
 const GRAY: u32 = 0x71717a;
 const SECOND: Duration = Duration::from_secs(1);
-/// Of the ids of the rows, for each group.
 const ROWS: usize = 1000;
 
-/// What the dialog shows, except for what is the same in every mode.
 pub struct Statistics {
     pub title: &'static str,
-    /// The name of the number, and the number.
     pub total: (&'static str, usize),
-    /// The name of the rate, and what to divide by the hours.
     pub per_hour: (&'static str, usize),
     pub groups: Vec<Group>,
     pub uncounted: usize,
-    /// Shown instead of the groups when all of their rows are 0. With `None` the
-    /// groups are shown anyway.
     pub empty: Option<&'static str>,
 }
 
-/// Rows whose shares add up to 100%.
 pub struct Group {
     pub heading: Option<Heading>,
-    /// The names of the columns: what the rows are, and their numbers.
     pub columns: Option<(&'static str, &'static str)>,
-    /// In the middle of the pie.
     pub center: Option<SharedString>,
     pub rows: Vec<Row>,
 }
@@ -60,33 +48,24 @@ pub struct Group {
 pub struct Heading {
     pub name: SharedString,
     pub kind: &'static str,
-    /// The name of the sum of the rows.
     pub total: &'static str,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Row {
     pub name: SharedString,
-    /// `None` when it is not known.
     pub color: Option<Rgb>,
-    /// Shows the color instead of the name.
     pub swatch: bool,
     pub count: usize,
 }
 
-/// The totals of the labels, calculated once after each change of them and not while
-/// something is drawn.
 pub struct Summary<K> {
     pub totals: Totals<K>,
-    /// How many labels are read.
     pub read: usize,
-    /// How many images there are, without the deleted ones.
     pub images: usize,
 }
 
 impl<K: Ord + 'static> Summary<K> {
-    /// Everything is added up again each time. Adding only the difference would keep
-    /// a number wrong forever after one mistake.
     pub fn watch<D: Clone + PartialEq + Default + Send + 'static>(
         labels: &Entity<Labels<D>>,
         count: impl Fn(&D) -> Count<K> + 'static,
@@ -121,8 +100,6 @@ impl<K: Ord + 'static> Summary<K> {
     }
 }
 
-/// Opens the dialog, which stays up to date. `elapsed` is the one of the `Desk`, so
-/// nothing of the main window may be updated during the call.
 pub fn open<K: Ord + 'static>(
     summary: Entity<Summary<K>>,
     elapsed: Rc<dyn Fn(&App) -> Duration>,
@@ -175,7 +152,6 @@ struct Content<K> {
     elapsed: Rc<dyn Fn(&App) -> Duration>,
     statistics: Box<dyn Fn(&Summary<K>, &App) -> Statistics>,
     _summary_changed: Subscription,
-    /// Shows the time that goes on. Ends with the dialog.
     _ticking: Task<()>,
 }
 
@@ -452,7 +428,6 @@ fn row_view(id: usize, row: Row, sum: usize, cx: &App) -> impl IntoElement {
         .test_support()
 }
 
-/// Gray when it is not known.
 fn color(color: Option<Rgb>) -> Hsla {
     let color = color.map_or(GRAY, |[red, green, blue]| {
         u32::from_be_bytes([0, red, green, blue])

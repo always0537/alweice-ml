@@ -10,7 +10,6 @@ use super::*;
 use crate::main_view::notice;
 use crate::main_view::test_screen::Screen;
 
-/// A test of the whole window cannot stop between the start and the end of this check.
 #[gpui_kit::test]
 fn asking_waits_for_the_check_that_runs(cx: &mut TestAppContext) {
     let mut screen = Screen::start(cx);
@@ -31,7 +30,6 @@ fn asking_waits_for_the_check_that_runs(cx: &mut TestAppContext) {
 }
 
 impl Screen<'_> {
-    /// As if a download was going on, for as long as the test wants.
     fn hold_download(&mut self) -> Arc<AtomicBool> {
         let cancel = Arc::new(AtomicBool::new(false));
         let download = Download::held(cancel.clone());
@@ -80,7 +78,6 @@ fn the_notice_of_a_download_cannot_be_closed(cx: &mut TestAppContext) {
     assert!(screen.shows("notice-update"));
 }
 
-/// A download that waits for the network only looks at this.
 #[gpui_kit::test]
 fn a_download_is_told_to_stop(cx: &mut TestAppContext) {
     type Way = fn(&mut Screen);
@@ -104,7 +101,6 @@ const FOUND: &str = "有新版本 1.3.0";
 const DOWNLOADED: &str = "已下載 1.3.0，關掉開著的視窗、等目前的工作做完就會安裝";
 
 impl Screen<'_> {
-    /// A newer version was found, and its installer can be started.
     fn find_update(&mut self) {
         self.updates.on_start(|| Ok(()));
         let release = Release {
@@ -114,7 +110,6 @@ impl Screen<'_> {
         assert_eq!(self.label("notice-update"), FOUND);
     }
 
-    /// Downloads it while the system dialog keeps it from being installed.
     fn download_and_wait(&mut self) {
         self.update(|view, _, _| view.system_dialog_open = true);
         self.click("update-now");
@@ -126,13 +121,11 @@ impl Screen<'_> {
         self.wait();
     }
 
-    /// Longer than between two looks, and than the screen needs to be drawn.
     fn wait(&mut self) {
         self.cx.executor().advance_clock(Duration::from_millis(300));
         self.cx.run_until_parked();
     }
 
-    /// Its notice would cover the one of the update.
     fn finish_packing(&mut self) {
         self.end_packing_with(PackEnd::Done(12));
         self.update(|_, window, cx| notice::clear_pack(window, cx));
@@ -144,18 +137,15 @@ impl Screen<'_> {
     }
 }
 
-/// While a zip is being made, for as long as each step needs.
 #[gpui_kit::test]
 fn packing_is_asked_about(cx: &mut TestAppContext) {
     let mut screen = Screen::start(cx);
     screen.find_update();
 
-    // Before the download.
     screen.hold_packing();
     screen.click("update-now");
     let warning = "更新要先取消打包，不會留下沒做完的檔案。";
     assert_eq!(screen.label("update-packing"), warning);
-    // It is being asked already.
     screen.click("update-now");
     screen.press("escape");
     assert!(!screen.shows("update-packing"));
@@ -166,14 +156,12 @@ fn packing_is_asked_about(cx: &mut TestAppContext) {
     assert!(!screen.is_packing_cancelled());
     assert_eq!(screen.updates.downloads(), 0);
 
-    // The packing ends before the answer, so nothing is in the way any more.
     screen.click("update-now");
     screen.update(|view, _, _| view.system_dialog_open = true);
     screen.finish_packing();
     assert!(!screen.shows("update-packing"));
     assert_eq!(screen.updates.downloads(), 1);
 
-    // After the download.
     screen.hold_packing();
     screen.let_it_look();
     assert!(screen.shows("update-packing"));
@@ -182,7 +170,6 @@ fn packing_is_asked_about(cx: &mut TestAppContext) {
     assert!(!screen.is_packing_cancelled());
     screen.finish_packing();
 
-    // The button of the notice also calls off the question.
     screen.download_and_wait();
     screen.hold_packing();
     screen.let_it_look();
@@ -237,7 +224,6 @@ fn closing_goes_before_updating(cx: &mut TestAppContext) {
         screen.update(|view, window, cx| assert!(!view.may_close(window, cx)));
     };
     screen.hold_packing();
-    // One question replaces the other.
     screen.click("update-now");
     may_close(&mut screen);
     assert!(!screen.shows("update-packing"));

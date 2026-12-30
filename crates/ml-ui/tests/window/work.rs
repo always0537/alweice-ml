@@ -1,5 +1,3 @@
-//! What the work of a mode hears from the main window.
-
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -42,7 +40,6 @@ fn each_folder_and_mode_gets_its_own_work(cx: &mut TestAppContext) {
     screen.click("mode-needs-file");
     screen.click("mode-confirm");
     check(&mut screen, NEEDS_FILE, "a", 1);
-    // The same mode again is no change.
     screen.click("toolbar-mode");
     screen.click("mode-confirm");
     assert!(screen.log.take().is_empty());
@@ -162,7 +159,6 @@ fn typing_does_not_reach_the_work(cx: &mut TestAppContext) {
     assert!(screen.log.take_keys().is_empty());
 
     screen.choose(&folder);
-    // The key that opened the dialog.
     assert_eq!(screen.log.take_keys(), ["ctrl-o"]);
     screen.press_without_waiting("x");
     assert!(screen.shows("scan"));
@@ -193,7 +189,6 @@ fn every_label_is_read(cx: &mut TestAppContext) {
         assert!(screen.cx.executor().tick(), "no label was read");
         labels = screen.cx.read(|cx| log.labels(cx));
     }
-    // The first batch knows which image the window shows.
     assert_eq!(labels.iter().flatten().count(), 64);
     assert_eq!(labels[150], Some(vec!["150".to_string()]));
 
@@ -205,7 +200,6 @@ fn every_label_is_read(cx: &mut TestAppContext) {
     assert_eq!(labels, expected);
 }
 
-/// The content and the time of the last change of each file.
 fn files(folder: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
     fs::read_dir(folder)
         .unwrap()
@@ -222,7 +216,6 @@ fn files(folder: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
 fn reading_in_the_background_writes_nothing(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = place.known_folder("a", 100);
-    // Not the way the fake mode would write it.
     fs::write(folder.join("000.txt"), "always\r\n\r\n").unwrap();
     fs::write(folder.join("001.txt"), "").unwrap();
     fs::write(folder.join("002.txt"), [0xff, 0xfe]).unwrap();

@@ -1,6 +1,3 @@
-//! Drives the canvas in a window that is never shown. Each test writes its own
-//! images into a temporary folder.
-
 use std::cell::{Cell, RefCell};
 use std::fs;
 use std::path::PathBuf;
@@ -24,8 +21,6 @@ use tempfile::TempDir;
 
 const LOADING: &str = "正在載入圖片…";
 
-/// Leaves room at the left and the top, so that window coordinates and canvas
-/// coordinates differ.
 struct Host(Entity<Canvas>);
 
 const LEFT: f32 = 100.0;
@@ -48,7 +43,6 @@ struct Screen<'a> {
 }
 
 impl<'a> Screen<'a> {
-    /// The canvas is 800 × 600.
     fn open(cx: &'a mut TestAppContext) -> Self {
         cx.update(gpui_kit::init);
         cx.update(|cx| cx.set_reduce_motion(true));
@@ -71,7 +65,6 @@ impl<'a> Screen<'a> {
         self.canvas.update(self.cx, act);
     }
 
-    /// Does not wait for background work.
     fn show(&mut self, images: &Arc<[ImageFile]>, opened: u64, index: Option<usize>) {
         self.show_only(images, (0..images.len()).collect(), opened, index);
     }
@@ -112,14 +105,12 @@ impl<'a> Screen<'a> {
         self.label("canvas-info")
     }
 
-    /// The last line of the info.
     #[track_caller]
     fn assert_brightness(&mut self, percent: u16) {
         let info = self.info().unwrap();
         assert_eq!(info.lines().last(), Some(&*format!("亮度 {percent}%")));
     }
 
-    /// The name of the picture on the screen.
     fn picture(&mut self) -> Option<String> {
         self.label("canvas-picture")
     }
@@ -128,7 +119,6 @@ impl<'a> Screen<'a> {
         self.frame(|window, _| window.find("canvas-picture").bounds())
     }
 
-    /// One event of a mouse wheel; up is positive.
     fn scroll(&mut self, at: Point<Pixels>, lines: f32) {
         self.scroll_by(at, ScrollDelta::Lines(point(0.0, lines)));
     }
@@ -145,7 +135,6 @@ impl<'a> Screen<'a> {
         });
     }
 
-    /// Left, top, width and height, inside the canvas.
     #[track_caller]
     fn assert_picture_at(&mut self, expected: [f32; 4]) {
         let bounds = self.picture_bounds();
@@ -164,7 +153,6 @@ impl<'a> Screen<'a> {
     }
 }
 
-/// Where a 1000 × 500 image goes when it is fitted.
 const FITTED: [f32; 4] = [16.0, 108.0, 768.0, 384.0];
 
 fn image_file(path: PathBuf) -> ImageFile {
@@ -183,7 +171,6 @@ fn save(folder: &TempDir, name: &str, width: u32, height: u32) -> ImageFile {
     image_file(path)
 }
 
-/// Images of 1000 × 500, named `0.bmp`, `1.bmp` and so on.
 fn save_many(folder: &TempDir, count: usize) -> Arc<[ImageFile]> {
     (0..count)
         .map(|index| save(folder, &format!("{index}.bmp"), 1000, 500))
@@ -256,17 +243,13 @@ fn no_index_shows_nothing(cx: &mut TestAppContext) {
     }
 }
 
-/// A position inside the canvas, in window coordinates.
 fn at(x: f32, y: f32) -> Point<Pixels> {
     point(px(LEFT + x), px(TOP + y))
 }
 
-/// Zooming around (216, 208), which is 200 and 100 away from the corner of a
-/// fitted picture.
 fn check_wheel(screen: &mut Screen) {
     let mouse = at(216.0, 208.0);
     screen.assert_picture_at(FITTED);
-    // How far it scrolls does not matter.
     screen.scroll(mouse, 3.0);
     screen.assert_picture_at([-8.0, 96.0, 860.16, 430.08]);
     screen.scroll(mouse, -1.0);
@@ -321,7 +304,6 @@ fn the_right_and_middle_buttons_drag_the_picture(cx: &mut TestAppContext) {
             window.pointer_move(at(340.0, 280.0), Some(button), cx);
         });
         screen.assert_picture_at([left + 40.0, top - 20.0, width, height]);
-        // Outside the canvas, but inside the window.
         screen.frame(|window, cx| window.pointer_move(at(-50.0, -30.0), Some(button), cx));
         screen.assert_picture_at([left - 350.0, top - 330.0, width, height]);
         screen.frame(|window, cx| {
@@ -486,7 +468,6 @@ fn info_can_be_turned_on_and_off(cx: &mut TestAppContext) {
     screen.show_and_wait(&images, 1, Some(0));
     assert_eq!(screen.info(), None);
 
-    // 1000 × 500 pixels of 3 bytes and a header of 54 bytes.
     let info = |name: &str| Some(format!("{name}\n1000 × 500 px\n1.4 MB\n亮度 100%"));
     screen.canvas(|canvas, cx| canvas.toggle_info(cx));
     assert_eq!(screen.info(), info("0.bmp"));
@@ -532,7 +513,6 @@ fn sizes_are_the_upright_ones_from_the_file(cx: &mut TestAppContext) {
     fs::write(&turned, bytes).unwrap();
     let images: Arc<[ImageFile]> = Arc::new([
         image_file(turned),
-        // One more than the graphics card can hold.
         save(&folder, "wide.bmp", 16385, 200),
         save(&folder, "a.tiff", 1000, 500),
     ]);
@@ -559,7 +539,6 @@ fn the_next_images_show_at_once(cx: &mut TestAppContext) {
     screen.show_and_wait(&images, 1, Some(0));
 
     for index in 1..=4 {
-        // No background work runs in this loop.
         screen.show(&images, 1, Some(index));
         assert_eq!(screen.message(), None);
         assert_eq!(screen.picture(), Some(format!("{index}.bmp")));
@@ -582,12 +561,9 @@ fn a_late_image_of_the_previous_folder_is_dropped(cx: &mut TestAppContext) {
     screen.assert_picture_at([112.0, 12.0, 576.0, 576.0]);
 }
 
-/// Writes down what it is asked to do. Each call also reads the canvas and asks
-/// for a new frame, which panics when the canvas is being updated.
 struct Recorder {
     canvas: Entity<Canvas>,
     calls: RefCell<Vec<String>>,
-    /// Of each call that gets a place.
     views: RefCell<Vec<View>>,
     draws: Cell<usize>,
     keeps_right_button: Cell<bool>,
@@ -595,7 +571,6 @@ struct Recorder {
 
 impl Recorder {
     fn record(&self, call: String, cx: &mut App) {
-        // `cancel` comes when the canvas is already at the next picture.
         let size = self.canvas.read(cx).image_size();
         assert!(size == Some((1000, 500)) || call == "cancel");
         cx.notify(self.canvas.entity_id());
@@ -609,7 +584,6 @@ impl Recorder {
         self.record(format!("{name} {} {}", at.x, at.y), cx);
     }
 
-    /// What was called since the last time.
     fn calls(&self) -> Vec<String> {
         self.calls.take()
     }
@@ -699,7 +673,6 @@ impl Screen<'_> {
         self.frame(|window, cx| window.pointer_up(at, button, cx));
     }
 
-    /// The press that makes a double click of the click before it.
     fn press_again(&mut self, at: Point<Pixels>) {
         self.frame(|window, cx| {
             let event = MouseDownEvent {
@@ -754,7 +727,6 @@ fn the_tool_knows_when_the_mouse_leaves(cx: &mut TestAppContext) {
     screen.move_to(at(-60.0, 300.0), None);
     assert!(tool.calls().is_empty());
 
-    // It leaves while the next picture is not ready.
     screen.move_to(at(300.0, 300.0), None);
     let other = TempDir::new().unwrap();
     let other = save_many(&other, 1);
@@ -868,7 +840,6 @@ fn the_middle_button_only_pans(cx: &mut TestAppContext) {
     assert!(tool.calls().is_empty());
 }
 
-/// Zooms in and clicks twice. The second release is at `end`.
 fn click_twice(screen: &mut Screen, end: Point<Pixels>) {
     screen.scroll(at(216.0, 208.0), 1.0);
     let start = at(300.0, 300.0);
@@ -932,7 +903,6 @@ fn another_image_or_tool_cancels(cx: &mut TestAppContext) {
     assert!(new_tool.calls().is_empty());
 }
 
-/// Another image can disappear from the list while the user works on this one.
 #[gpui_kit::test]
 fn another_list_changes_nothing_about_the_image(cx: &mut TestAppContext) {
     let folder = TempDir::new().unwrap();

@@ -22,8 +22,6 @@ fn a_drawn_box_is_saved(cx: &mut TestAppContext) {
     assert!(!folder.join("1.txt").exists());
 }
 
-/// The edges are at 20.1, 16.1, 60.2 and 48.1, so that moving it by one pixel of
-/// the canvas leaves it on the same pixels of the image.
 #[gpui_kit::test]
 fn a_shaky_double_click_changes_nothing(cx: &mut TestAppContext) {
     let place = Place::new();
@@ -43,9 +41,6 @@ fn a_shaky_double_click_changes_nothing(cx: &mut TestAppContext) {
     assert_eq!(label_files(&folder), before);
 }
 
-/// One pixel of the canvas is about five of the image, as with a photo in a
-/// window of the usual size. Reading a photo takes many seconds without
-/// optimizations, so both are smaller here.
 #[gpui_kit::test]
 fn shaky_clicks_on_a_large_image_change_nothing(cx: &mut TestAppContext) {
     let place = Place::new();
@@ -55,9 +50,6 @@ fn shaky_clicks_on_a_large_image_change_nothing(cx: &mut TestAppContext) {
     let mut screen = Screen::open_with(image, (700.0, 500.0), &place, &folder, cx);
 
     screen.click_at(750.0, 600.0);
-    // Any save would write shorter numbers, so the text also shows that there was
-    // none.
-    // Inside the box, and on a handle but not at its center.
     for (x, y) in [(750.0, 600.0), (1060.0, 830.0)] {
         for shake in [1.0, 2.0] {
             screen.shaky_click_at(x, y, shake);
@@ -66,7 +58,6 @@ fn shaky_clicks_on_a_large_image_change_nothing(cx: &mut TestAppContext) {
             screen.assert_saved("0.txt", Some(labels));
         }
     }
-    // The box was selected all the time.
     screen.press("delete");
     screen.assert_saved("0.txt", None);
     screen.close();
@@ -84,7 +75,6 @@ fn another_image_drops_the_drawing(cx: &mut TestAppContext) {
     screen.drag_to(60.0, 50.0);
     screen.up(60.0, 50.0);
 
-    // The first corner of a box, and then the first corner of another one.
     screen.click_at(20.0, 10.0);
     screen.press("left");
     screen.click_at(60.0, 50.0);
@@ -130,7 +120,6 @@ fn clearing_deletes_the_file(cx: &mut TestAppContext) {
 
     screen.press("u");
     screen.assert_saved("0.txt", None);
-    // This is no step, or it would be the one that is undone.
     screen.press("u");
     screen.press("ctrl-z");
     screen.assert_saved("0.txt", Some(&labels));
@@ -156,7 +145,6 @@ fn erasing_goes_on_at_the_next_image(cx: &mut TestAppContext) {
 #[gpui_kit::test]
 fn saving_keeps_what_it_does_not_understand(cx: &mut TestAppContext) {
     let place = Place::new();
-    // The boxes are close to 10-30 and 50-70, and at 80-90 in both directions.
     let labels = "0 0.200000 0.250000 0.200000 0.250000 0.9\n\
                   polygon 1 2 3 4 5 6 7\n\
                   1 0.601000 0.251000 0.201000 0.251000 0.8\n\
@@ -218,8 +206,6 @@ fn locked_images_cannot_be_edited(cx: &mut TestAppContext) {
     assert_eq!((label_files(&folder), label_files(&deleted)), before);
 }
 
-/// The tag is as wide as the name, and a click with the right button deletes a
-/// box anywhere but on its tag.
 #[gpui_kit::test]
 fn the_names_of_the_classes_are_read(cx: &mut TestAppContext) {
     let place = Place::new();
@@ -228,7 +214,6 @@ fn the_names_of_the_classes_are_read(cx: &mut TestAppContext) {
     let folder = place.image_folder("a", 1, &[("0.txt", &labels), ("class.name", names)]);
     let mut screen = Screen::open(&place, &folder, cx);
 
-    // About 60 canvas pixels from the left edge.
     screen.right_click_at(17.5, 11.0);
     screen.assert_saved("0.txt", Some(&labels));
     screen.press("escape");

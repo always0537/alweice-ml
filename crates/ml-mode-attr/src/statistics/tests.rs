@@ -3,7 +3,6 @@ use ml_session::Label;
 
 use super::*;
 
-/// The second plate has the same item twice.
 const PLATES: &str = "single text GENDER Male Female
 multiple text HAT Yes No Yes
 multiple color TOP 255,0,0 Other Transparent Blue";
@@ -20,7 +19,6 @@ fn every_chosen_item_counts() {
         ("000000000", vec![]),
         ("010000000", vec![(0, 1)]),
         ("100101001", vec![(0, 0), (1, 1), (2, 0), (2, 3)]),
-        // Only one of the items with the same name is in the file.
         ("001000000", vec![(1, 0), (1, 2)]),
     ] {
         let expected = Count {
@@ -109,6 +107,5 @@ fn the_rate_is_about_all_images() {
     };
     let statistics = statistics(&summary, &plates);
     assert_eq!(statistics.per_hour, ("圖片 / 小時", 3));
-    // The items with the same name are two.
     assert_eq!(statistics.total, ("紀錄總數", 3));
 }

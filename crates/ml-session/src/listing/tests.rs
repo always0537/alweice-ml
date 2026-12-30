@@ -10,7 +10,6 @@ enum Step {
     GoToPlace(usize),
     ListOnly(&'static [usize]),
     ListAll,
-    /// Brings an image back that was removed before the folder was opened.
     RestoreNew,
 }
 
@@ -31,7 +30,6 @@ const STEPS: &[Step] = &[
     Step::RestoreNew,
 ];
 
-/// The first three are there at first, the others are added in this order.
 const PATHS: &[&str] = &["b", "d", "f", "e", "a", "g", "c"];
 
 fn images(count: usize) -> Vec<ImageFile> {
@@ -136,7 +134,6 @@ fn a_removed_image_can_come_back_without_being_the_current_one() {
 #[test]
 fn new_images_are_listed_by_the_text_of_their_path() {
     let mut listing = Listing::new(3, 2);
-    // Two of them go to the same gap.
     listing.bring_back(&[], &images(7));
     assert_eq!(listing.shown()[..], [4, 0, 6, 1, 3, 2, 5]);
     assert_eq!(listing.index(), Some(2));

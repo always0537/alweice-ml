@@ -2,7 +2,6 @@ use ml_files::ClassSettings;
 
 use super::*;
 
-/// `car`, `Big Car`, `bus` and `van`, which is turned off.
 fn classes() -> Classes {
     Classes {
         names: ["car", "Big Car", "bus", "van"].map(String::from).to_vec(),
@@ -41,7 +40,6 @@ fn the_search_narrows_the_list_down() {
     for (search, expected) in [
         ("", all.clone()),
         ("  ", all),
-        // Without upper and lower case, and the same name is not added again.
         (
             " CAR ",
             vec![class(0, "car"), class(1, "Big Car"), Line::Redact],
@@ -123,7 +121,6 @@ fn the_name_of_the_redaction_is_not_a_new_class() {
         let next = next_choice(&lines, None, true);
         assert_eq!(next, Some(Choice::Class(REDACT)), "{search}");
     }
-    // It is no longer the whole name.
     assert!(lines(&classes(), "redacted").contains(&add("redacted")));
 }
 
@@ -136,12 +133,10 @@ fn enter_prefers_the_class_with_exactly_this_name() {
     for (search, expected) in [
         (" cAR ", Choice::Class(2)),
         ("ca", Choice::Class(0)),
-        // The one with exactly this name is turned off.
         ("van", Choice::Class(1)),
     ] {
         let lines = lines(&classes, search);
         assert_eq!(first_choice(&lines, search), Some(expected), "{search}");
-        // The order stays.
         assert_eq!(lines[0].choice(), first_choice(&lines, ""), "{search}");
     }
 }

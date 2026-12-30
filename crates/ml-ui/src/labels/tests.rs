@@ -16,13 +16,11 @@ fn a_batch_starts_with_what_the_user_sees() {
     assert_eq!(batch.len(), 64);
     assert_eq!(batch[..7], [150, 148, 149, 151, 152, 0, 1]);
 
-    // Nothing is read twice, and nothing outside the folder.
     let batch = next_batch(5, 4, &[3, 4, 5, 6, 7, 8], |index| index != 3);
     assert_eq!(batch, [4, 0, 1, 2]);
     assert!(next_batch(5, 4, &[3, 4, 5, 6, 7, 8], |_| false).is_empty());
 }
 
-/// Images that all have a label file with their index in it.
 fn images_in(folder: &TempDir, count: usize) -> Arc<[ImageFile]> {
     (0..count)
         .map(|index| {
@@ -50,7 +48,6 @@ fn labels(folder: &TempDir, count: usize, cx: &mut TestAppContext) -> Entity<Lab
         }),
         to_text: |text| Some(text.clone()),
     };
-    // Only what is saved needs the session.
     let saver = Session::new(Vec::new(), folder.path().join("state.json")).saver();
     cx.new(|cx| Labels::new(LabelSet::new(images, saver, format, false), cx))
 }
@@ -67,7 +64,6 @@ fn read(labels: &Entity<Labels<String>>, cx: &mut TestAppContext) -> Vec<usize> 
 fn the_next_batch_follows_the_user(cx: &mut TestAppContext) {
     let folder = TempDir::new().unwrap();
     let labels = labels(&folder, 200, cx);
-    // Starts the first batch.
     cx.executor().tick();
     labels.update(cx, |labels, _| labels.first(190, (188..192).collect()));
 
@@ -124,12 +120,10 @@ fn labels_that_become_unread_are_read(cx: &mut TestAppContext) {
     cx.update(|cx| cx.observe(&labels, move |_, _| count.set(count.get() + 1)))
         .detach();
     labels.update(cx, |labels, cx| labels.change(cx, |set| set.put_back(1)));
-    // Starts the batch with that label.
     cx.executor().tick();
     labels.update(cx, |labels, cx| labels.change(cx, |set| set.add(more)));
     cx.run_until_parked();
     assert_eq!(read(&labels, cx), [0, 1, 2, 3, 4]);
-    // Two changes and two batches. Reading twice at once would make it more.
     assert_eq!(heard.take(), 4);
 }
 
@@ -141,7 +135,6 @@ fn progress_leaves_out_deleted_images(cx: &mut TestAppContext) {
     cx.executor().tick();
     labels.update(cx, |labels, cx| {
         labels.change(cx, |set| {
-            // One of the first batch, and one of the second.
             set.remove(0);
             set.remove(101);
         });
