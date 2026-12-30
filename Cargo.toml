@@ -15,11 +15,13 @@ getrandom = "0.4"
 gpui-kit = "=1.2.0"
 image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "bmp", "webp", "tiff"] }
 object = { version = "0.40", default-features = false, features = ["read_core", "pe"] }
+proc-macro2 = "1"
 reqwest = { version = "0.13.6", default-features = false, features = ["blocking", "native-tls", "system-proxy"] }
 semver = "1"
 serde_json = "1"
 sha2 = "0.11.3"
 svgtypes = "0.16"
+syn = { version = "3", default-features = false, features = ["parsing"] }
 tempfile = "3"
 url = "2.5"
 walkdir = "3"
