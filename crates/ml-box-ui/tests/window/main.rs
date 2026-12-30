@@ -7,6 +7,7 @@ mod classes;
 mod common;
 mod deleting;
 mod editing;
+mod filtering;
 mod locked;
 mod panel;
 mod picker;

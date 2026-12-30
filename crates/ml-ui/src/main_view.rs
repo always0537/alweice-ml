@@ -30,7 +30,7 @@ use crate::canvas::Canvas;
 use crate::dialog::{self, Act};
 use crate::mode_view::ModeView;
 use crate::texts;
-use crate::thumbnails::{Picked, Thumbnails};
+use crate::thumbnails::{List, Picked, Thumbnails};
 
 pub use notice::show as show_notice;
 
@@ -214,10 +214,16 @@ impl MainView {
         self.canvas.update(cx, |canvas, cx| {
             canvas.show(images.clone(), shown.clone(), opened, index, cx);
         });
-        let empty = self.empty_text();
-        self.thumbnails.update(cx, |thumbnails, cx| {
-            thumbnails.show(images, shown, opened, index, empty, cx);
-        });
+        let list = List {
+            images,
+            shown,
+            all: self.image_count(),
+            opened,
+            current: index,
+            empty: self.empty_text(),
+        };
+        self.thumbnails
+            .update(cx, |thumbnails, cx| thumbnails.show(list, cx));
         cx.notify();
     }
 
@@ -232,9 +238,22 @@ impl MainView {
     fn empty_text(&self) -> &'static str {
         if self.session.is_trash() {
             texts::NO_DELETED_IMAGES
+        } else if self.image_count() > 0 {
+            texts::NO_MATCHES
         } else {
             texts::NO_IMAGES
         }
+    }
+
+    /// How many images are not deleted, listed or not.
+    fn image_count(&self) -> usize {
+        let count = self
+            .session
+            .folder()
+            .map_or(0, |folder| folder.images.len());
+        (0..count)
+            .filter(|index| !self.session.is_removed(*index))
+            .count()
     }
 
     fn change_brightness(&mut self, steps: i32, cx: &mut Context<Self>) {
@@ -308,6 +327,11 @@ impl MainView {
             .as_ref()
             .filter(|_| self.current().is_some())
             .map(|working| working.right_panel.clone());
+        // Also without an image: the user needs it to find some again.
+        let filter_panel = self
+            .working
+            .as_ref()
+            .and_then(|working| working.filter_panel.clone());
         let side_panel = |width: Pixels| {
             resizable_panel()
                 .fixed()
@@ -324,7 +348,15 @@ impl MainView {
                         .test_support(),
                 ),
             )
-            .child(resizable_panel().child(self.center(cx)))
+            .child(
+                resizable_panel().child(
+                    div()
+                        .size_full()
+                        .flex()
+                        .child(div().flex_1().min_w_0().h_full().child(self.center(cx)))
+                        .children(filter_panel),
+                ),
+            )
             .child(
                 side_panel(RIGHT_WIDTH).visible(self.right_open).child(
                     div()
@@ -388,6 +420,7 @@ impl Render for MainView {
             }))
             .on_action(Self::on_free::<ToggleInfo>(cx, Self::toggle_info))
             .on_key_down(cx.listener(Self::delete_by_key))
+            .on_key_down(Self::filter_by_key(cx))
             .relative()
             .size_full()
             .flex()

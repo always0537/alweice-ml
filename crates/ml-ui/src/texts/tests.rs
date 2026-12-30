@@ -14,3 +14,18 @@ fn file_size_picks_the_unit() {
         assert_eq!(file_size(bytes), expected);
     }
 }
+
+#[test]
+fn the_list_tells_when_images_are_left_out() {
+    for (listed, all, title, count) in [
+        (10, 10, "圖片列表", "10 張"),
+        (3, 10, "篩選結果", "3 張 / 10 張"),
+        (0, 10, "篩選結果", "0 張 / 10 張"),
+        // Two were deleted.
+        (8, 8, "圖片列表", "8 張"),
+        (0, 0, "圖片列表", "0 張"),
+    ] {
+        assert_eq!(list_title(listed, all), title);
+        assert_eq!(image_count(listed, all), count);
+    }
+}

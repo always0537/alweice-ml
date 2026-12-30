@@ -61,6 +61,11 @@ impl<D: Clone + PartialEq + Default + Send + 'static> Labels<D> {
         &self.set
     }
 
+    /// How many labels are read, and how many there are. Deleted images do not count.
+    pub fn progress(&self) -> (usize, usize) {
+        progress(&self.set)
+    }
+
     /// Also starts reading again when a label is `Unread` after that.
     pub fn change<R>(
         &mut self,
@@ -85,6 +90,25 @@ impl<D: Clone + PartialEq + Default + Send + 'static> Labels<D> {
             matches!(self.set.get(index), Label::Unread)
         })
     }
+}
+
+/// See `Labels::progress`.
+pub fn progress<D: Clone + PartialEq + Default + Send + 'static>(
+    set: &LabelSet<D>,
+) -> (usize, usize) {
+    let mut read = 0;
+    let mut all = 0;
+    for index in 0..set.count() {
+        match set.get(index) {
+            Label::Removed => {}
+            Label::Unread => all += 1,
+            Label::Unreadable(_) | Label::Foreign(_) | Label::Ready(_) => {
+                read += 1;
+                all += 1;
+            }
+        }
+    }
+    (read, all)
 }
 
 /// The current image, then the visible ones, then the others in their order.

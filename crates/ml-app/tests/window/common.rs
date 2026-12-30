@@ -4,8 +4,10 @@ use std::time::Duration;
 
 use gpui_kit::base::Root;
 use gpui_kit::prelude::*;
-use gpui_kit::test::TestWindowExt;
-use gpui_kit::{AnyWindowHandle, App, TestAppContext, VisualTestContext, Window, px, size};
+use gpui_kit::test::{TestEventExt, TestQueryExt, TestWindowExt};
+use gpui_kit::{
+    AnyWindowHandle, App, MouseButton, TestAppContext, VisualTestContext, Window, px, size,
+};
 use image::{Rgb, RgbImage};
 use serde_json::Value;
 use tempfile::TempDir;
@@ -95,6 +97,18 @@ impl<'a> Screen<'a> {
 
     pub fn click(&mut self, id: &'static str) {
         self.frame(|window, cx| window.click(id, cx));
+        self.cx.run_until_parked();
+    }
+
+    /// Clicks an item of the open list. The button that opens it can have the same
+    /// text and is above it.
+    pub fn pick(&mut self, title: &str) {
+        self.frame(|window, cx| {
+            let at = window.find_all_by_label(title).last().unwrap().bounds();
+            window.pointer_move(at.center(), None, cx);
+            window.pointer_down(at.center(), MouseButton::Left, cx);
+            window.pointer_up(at.center(), MouseButton::Left, cx);
+        });
         self.cx.run_until_parked();
     }
 

@@ -3,6 +3,8 @@
 mod attributes;
 mod board;
 mod color;
+mod filter;
+mod filter_panel;
 mod keys;
 mod option;
 mod panel;

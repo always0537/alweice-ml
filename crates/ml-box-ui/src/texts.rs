@@ -49,6 +49,10 @@ pub const CHARACTERS_ON: &str = "字元快捷鍵 (Ctrl+T)：開啟";
 pub const CHARACTERS_PAUSED: &str = "字元快捷鍵 (Ctrl+T)：暫停";
 pub const DRAWING_CLASS: &str = "點擊更改繪製類別";
 
+pub const FILTER: &str = "依類別篩選";
+pub const ALL_IMAGES: &str = "全部";
+pub const UNLABELED: &str = "無標註";
+
 pub fn object_count(count: usize) -> String {
     format!("{count} 個物件")
 }
@@ -63,6 +67,15 @@ pub fn add_class(name: &str) -> String {
 
 pub fn class_number(class: u32) -> String {
     format!("#{class}")
+}
+
+/// How many items of the filter are chosen.
+pub fn chosen(count: usize) -> String {
+    format!("已選 {count} 項")
+}
+
+pub fn reading_labels(read: usize, all: usize) -> String {
+    format!("正在讀取標註 {read} / {all}")
 }
 
 /// For a class that is not in the list.

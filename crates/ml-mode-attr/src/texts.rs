@@ -19,6 +19,26 @@ pub const UNDO: &str = "復原 (Ctrl+Z)";
 pub const REDO: &str = "重做 (Ctrl+Y)";
 pub const CLEAR: &str = "清除屬性選擇 (U)";
 
+pub const OPEN_FILTER: &str = "開啟屬性篩選面板 (F)";
+pub const CLOSE_FILTER: &str = "關閉屬性篩選面板 (F)";
+pub const FILTER: &str = "屬性篩選";
+pub const CLEAR_FILTER: &str = "清除全部篩選條件";
+pub const STATUS: &str = "標註狀態";
+pub const ANY_STATUS: &str = "不限";
+pub const LABELED: &str = "已標註";
+pub const UNLABELED: &str = "未標註";
+pub const ANY: &str = "不指定";
+pub const HAS: &str = "必須有此屬性";
+pub const HAS_NOT: &str = "必須沒有此屬性";
+
+pub fn found(count: usize) -> String {
+    format!("命中 {count}")
+}
+
+pub fn reading_labels(read: usize, all: usize) -> String {
+    format!("正在讀取標註 {read} / {all}")
+}
+
 pub fn broken_plates_do_not_fit(line: usize) -> String {
     format!("plate.names 第 {line} 行的格式不對")
 }

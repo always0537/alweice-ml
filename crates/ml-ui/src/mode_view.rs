@@ -69,6 +69,13 @@ pub trait Work {
 
     fn toolbar(&self) -> Option<AnyView>;
 
+    /// Between the canvas and the right panel, for a mode with a filter that needs the
+    /// room. The view draws nothing and takes no width while the panel is closed. Also
+    /// called once after the start.
+    fn filter_panel(&self) -> Option<AnyView> {
+        None
+    }
+
     fn tool(&self) -> Option<Rc<dyn Tool>>;
 
     /// Called while the thumbnails are drawn.
@@ -76,6 +83,11 @@ pub trait Work {
 
     /// Whether the key was for the mode. Otherwise the main window gets it.
     fn key(&self, key: &Keystroke, window: &mut Window, cx: &mut App) -> bool;
+
+    /// Opens or closes the filter panel. Returns whether there is one.
+    fn toggle_filter(&self, _: &mut App) -> bool {
+        false
+    }
 }
 
 /// What a thumbnail shows of the label.

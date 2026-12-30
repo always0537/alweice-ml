@@ -2,7 +2,7 @@
 
 use std::rc::Rc;
 
-use gpui_kit::{AnyView, App, Context, KeyContext, Subscription, Window};
+use gpui_kit::{AnyView, App, Context, KeyContext, KeyDownEvent, Subscription, Window};
 use ml_session::is_deleted_folder;
 
 use super::{KEY_CONTEXT, MainView};
@@ -15,6 +15,7 @@ pub struct Working {
     pub work: Rc<dyn Work>,
     pub right_panel: AnyView,
     pub toolbar: Option<AnyView>,
+    pub filter_panel: Option<AnyView>,
     pub tool: Option<Rc<dyn Tool>>,
 }
 
@@ -68,6 +69,7 @@ impl MainView {
             let working = Working {
                 right_panel: work.right_panel(),
                 toolbar: work.toolbar(),
+                filter_panel: work.filter_panel(),
                 tool: work.tool(),
                 work: work.clone(),
             };
@@ -171,6 +173,44 @@ impl MainView {
                 cx.stop_propagation();
             }
         })
+    }
+
+    /// Whether a key that acts on the image on the screen may do that now. The work did
+    /// not want it.
+    pub(super) fn is_key_for_image(&self, event: &KeyDownEvent, window: &Window, cx: &App) -> bool {
+        !event.is_held
+            && !self.is_busy()
+            && has_focus(&window.context_stack())
+            // The user has to see what happens.
+            && self.canvas.read(cx).image_size().is_some()
+    }
+
+    /// Opens or closes the filter panel of the work with a key.
+    pub(super) fn filter_by_key(
+        cx: &Context<Self>,
+    ) -> impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static {
+        let this = cx.weak_entity();
+        move |event, window, cx| {
+            let key = &event.keystroke;
+            let modifiers = key.modifiers;
+            if !key.key.eq_ignore_ascii_case("f")
+                || modifiers.control
+                || modifiers.alt
+                || modifiers.platform
+            {
+                return;
+            }
+            let work = this.read_with(cx, |this, cx| {
+                let working = this.working.as_ref()?;
+                this.is_key_for_image(event, window, cx)
+                    .then(|| working.work.clone())
+            });
+            if let Ok(Some(work)) = work
+                && work.toggle_filter(cx)
+            {
+                cx.stop_propagation();
+            }
+        }
     }
 }
 

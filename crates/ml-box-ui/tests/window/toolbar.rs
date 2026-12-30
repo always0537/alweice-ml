@@ -1,5 +1,4 @@
 use gpui_kit::TestAppContext;
-use gpui_kit::test::TestWindowExt;
 
 use crate::common::{Place, Screen};
 
@@ -12,10 +11,6 @@ const SETTINGS: &str = "labels-class-settings";
 const CLASS: &str = "labels-class";
 
 impl Screen<'_> {
-    fn is_on(&mut self, id: &'static str) -> bool {
-        self.frame(|window, _| window.find(id).checked()) == Some(true)
-    }
-
     /// Whether undo and redo can be pressed.
     fn steps(&mut self) -> (bool, bool) {
         (self.is_enabled(UNDO), self.is_enabled(REDO))
