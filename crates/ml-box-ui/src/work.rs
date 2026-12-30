@@ -11,8 +11,8 @@ use ml_session::{Format, LabelSet, Parsed};
 use ml_ui::{Desk, Labels, Mark, Tool, Work};
 
 use crate::board::{Board, State};
-use crate::gesture::CharacterKeys;
-use crate::keys::action;
+use crate::gesture::{Action, CharacterKeys};
+use crate::keys::keystroke;
 use crate::marks::mark;
 use crate::panel::Panel;
 use crate::picker::ClassesNotice;
@@ -88,6 +88,14 @@ impl BoxWork {
             .update(cx, |labels, cx| labels.change(cx, change));
     }
 
+    /// What the key does now. `None` leaves it to the main window.
+    fn action(&self, key: &Keystroke, cx: &App) -> Option<Action> {
+        if self.read_only || !self.board.has_picture(cx) {
+            return None;
+        }
+        self.board.state.read(cx).action(key, cx)
+    }
+
     fn read_first(&self, cx: &mut App) {
         let current = self.board.state.read(cx).index;
         let visible = self.visible.borrow().clone();
@@ -154,11 +162,11 @@ impl Work for BoxWork {
     }
 
     fn key(&self, key: &Keystroke, _: &mut Window, cx: &mut App) -> bool {
-        if self.read_only || !self.board.has_picture(cx) {
-            return false;
-        }
-        let state = self.board.state.read(cx);
-        let action = action(key, &state.classes, state.gesture.character_keys());
-        action.is_some_and(|action| self.board.act(action, cx))
+        self.action(key, cx)
+            .is_some_and(|action| self.board.act(action, cx))
+    }
+
+    fn takes_key(&self, key: &str, cx: &App) -> bool {
+        self.action(&keystroke(key), cx).is_some()
     }
 }

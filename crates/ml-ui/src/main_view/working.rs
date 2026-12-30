@@ -3,9 +3,10 @@
 use std::rc::Rc;
 
 use gpui_kit::{AnyView, App, Context, KeyContext, KeyDownEvent, Subscription, Window};
-use ml_session::is_deleted_folder;
+use ml_session::{Session, is_deleted_folder};
 
 use super::{KEY_CONTEXT, MainView};
+use crate::keys::{Command, Keys, key_text};
 use crate::mode_view::{Desk, Work};
 use crate::tool::Tool;
 
@@ -173,6 +174,39 @@ impl MainView {
                 cx.stop_propagation();
             }
         })
+    }
+
+    /// Does what the user chose the key for, as far as that is up to the main window.
+    /// Unlike the other keys, these may be held down, and work before the image is on
+    /// the screen: the user has to get past one that cannot be shown.
+    pub(super) fn obey_key(
+        &mut self,
+        event: &KeyDownEvent,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        if self.is_busy() || !has_focus(&window.context_stack()) {
+            return;
+        }
+        match Keys::current(cx).command(&event.keystroke) {
+            Some(Command::Previous) => self.go(Session::previous, window, cx),
+            Some(Command::Next) => self.go(Session::next, window, cx),
+            Some(Command::Brighter) => self.change_brightness(1, cx),
+            Some(Command::Darker) => self.change_brightness(-1, cx),
+            _ => return,
+        }
+        cx.stop_propagation();
+    }
+
+    /// The key of the command for the text of a button. `None` while the work keeps
+    /// that key for itself.
+    pub(super) fn shown_key(&self, command: Command, cx: &App) -> Option<String> {
+        let key = Keys::current(cx).key(command);
+        let is_taken = self
+            .working
+            .as_ref()
+            .is_some_and(|working| working.work.takes_key(key, cx));
+        (!is_taken).then(|| key_text(key))
     }
 
     /// Whether a key that acts on the image on the screen may do that now. The work did

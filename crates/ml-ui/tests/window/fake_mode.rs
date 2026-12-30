@@ -12,6 +12,7 @@ use gpui_kit::{
     WeakEntity, Window, div,
 };
 use ml_session::{Fit, Format, Label, LabelSet, Mode, ModeId, Parsed, Saver};
+use ml_ui::keys::Command;
 use ml_ui::view::Point;
 use ml_ui::{
     Badge, Canvas, Desk, ImageFile, Labels, MainView, Mark, MarkBox, ModeView, Place, Tool, Work,
@@ -189,6 +190,14 @@ impl Mode for FakeMode {
 }
 
 impl ModeView for FakeMode {
+    fn commands(&self) -> &'static [Command] {
+        &Command::ALL
+    }
+
+    fn fixed_keys(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     fn start(&self, desk: Desk, _: &mut Window, cx: &mut App) -> Rc<dyn Work> {
         let folder = desk.root.file_name().unwrap().to_string_lossy();
         let read_only = if desk.read_only { " read-only" } else { "" };

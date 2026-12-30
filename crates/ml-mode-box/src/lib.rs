@@ -6,9 +6,10 @@ mod tests;
 use std::rc::Rc;
 
 use gpui_kit::{App, Window};
-use ml_box_ui::{BoxWork, Characters};
+use ml_box_ui::{BoxWork, COMMANDS, Characters, FIXED_KEYS};
 use ml_label::is_yolo;
 use ml_session::{Fit, Mode, ModeId};
+use ml_ui::keys::Command;
 use ml_ui::{Desk, ModeView, Work, text};
 
 pub struct BoxMode;
@@ -42,5 +43,13 @@ impl Mode for BoxMode {
 impl ModeView for BoxMode {
     fn start(&self, desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work> {
         BoxWork::start(desk, Characters::None, window, cx)
+    }
+
+    fn commands(&self) -> &'static [Command] {
+        COMMANDS
+    }
+
+    fn fixed_keys(&self) -> &'static [&'static str] {
+        FIXED_KEYS
     }
 }

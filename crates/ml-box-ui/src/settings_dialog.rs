@@ -7,10 +7,12 @@ use gpui_kit::component::checkbox::Checkbox;
 use gpui_kit::component::{ActiveTheme, Disableable, Sizable, WindowExt};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, Context, Entity, FocusHandle, KeyDownEvent, Pixels, TestSupportExt, Window, div, px,
+    App, Context, Entity, FocusHandle, KeyDownEvent, Pixels, SharedString, TestSupportExt, Window,
+    div, px,
 };
 use ml_label::REDACT;
 use ml_ui::dialog::{Act, Buttons, closer, on_enter};
+use ml_ui::keys::Keys;
 
 use crate::board::Board;
 use crate::colors::class_color;
@@ -25,7 +27,11 @@ const MAX_LIST_HEIGHT: Pixels = px(400.0);
 pub fn open(board: &Board, window: &mut Window, cx: &mut App) {
     let list = cx.new(|cx| {
         let classes = &board.state.read(cx).classes;
-        let draft = Draft::new(classes.names.clone(), classes.settings.clone());
+        let draft = Draft::new(
+            classes.names.clone(),
+            classes.settings.clone(),
+            Keys::current(cx).clone(),
+        );
         List::new(draft, cx)
     });
     let close = closer(window, cx);
@@ -154,13 +160,14 @@ impl List {
                     )
                     .child(self.shortcut(class, focus, cx)),
             )
-            .children(self.draft.is_taken(class).then(|| {
+            .children(self.draft.problem(class).map(|problem| {
+                let text = SharedString::from(texts::shortcut_problem(problem));
                 div()
                     .id(("class-shortcut-problem", class))
-                    .aria_label(texts::key_taken())
+                    .aria_label(text.clone())
                     .text_xs()
                     .text_color(cx.theme().danger)
-                    .child(texts::key_taken())
+                    .child(text)
                     .test_support()
             }))
     }

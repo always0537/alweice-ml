@@ -2,7 +2,8 @@ use super::*;
 
 #[track_caller]
 fn assert_action(key: &'static str, expected: Option<Action>) {
-    assert_eq!(action(&Keystroke::parse(key).unwrap()), expected, "{key}");
+    let action = action(&Keystroke::parse(key).unwrap(), &Keys::default());
+    assert_eq!(action, expected, "{key}");
 }
 
 #[test]
@@ -36,5 +37,14 @@ fn other_keys_are_for_the_main_window() {
         "right",
     ] {
         assert_action(key, None);
+    }
+}
+
+#[test]
+fn another_key_can_clear() {
+    let keys = Keys::new(&[("clear".to_string(), "d".to_string())].into());
+    for (key, expected) in [("d", Some(Action::Clear)), ("u", None)] {
+        let action = action(&Keystroke::parse(key).unwrap(), &keys);
+        assert_eq!(action, expected, "{key}");
     }
 }

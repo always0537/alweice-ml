@@ -15,6 +15,7 @@ use gpui_kit::{
 use image::{Rgb, RgbImage};
 use ml_mode_attr::AttrMode;
 use ml_session::{Fit, Mode, ModeId, Saver};
+use ml_ui::keys::Command;
 use ml_ui::{Desk, Files, Language, MainView, ModeView, Work, set_language};
 use tempfile::TempDir;
 
@@ -100,6 +101,14 @@ impl Mode for TestMode {
 }
 
 impl ModeView for TestMode {
+    fn commands(&self) -> &'static [Command] {
+        AttrMode.commands()
+    }
+
+    fn fixed_keys(&self) -> &'static [&'static str] {
+        AttrMode.fixed_keys()
+    }
+
     fn start(&self, desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work> {
         (self.before_start)(&desk.root);
         *self.saver.lock().unwrap() = Some(desk.saver.clone());

@@ -38,3 +38,9 @@ fn says_what_is_wrong_with_the_classes() {
         assert_eq!(fit_with(classes), Fit::Missing(reason.to_string()));
     }
 }
+
+#[test]
+fn pausing_the_characters_is_one_more_fixed_key() {
+    let expected = [FIXED_KEYS, &["ctrl-t"]].concat();
+    assert_eq!(CharMode.fixed_keys(), expected);
+}

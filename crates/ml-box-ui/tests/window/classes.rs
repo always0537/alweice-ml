@@ -155,17 +155,26 @@ fn a_taken_key_is_no_shortcut(cx: &mut TestAppContext) {
     let conf = r#"{"classShortcuts": {"1": "u"}}"#;
     let labels = text(&[(0, A)]);
     let folder = place.image_folder("a", 1, &[("0.txt", &labels), NAMES, (CONF, conf)]);
+    place.choose_keys(r#"{"next": "d"}"#);
     let mut screen = Screen::open(&place, &folder, cx);
 
     screen.open_settings();
     // It is in the file already.
     screen.assert_label(shortcut(1), "u");
-    screen.assert_label(problem(1), "這個按鍵已經有別的功能");
+    screen.assert_label(
+        problem(1),
+        "這個按鍵已經是「清除標註」，這個類別的快捷鍵沒有作用",
+    );
     assert!(!screen.shows(problem(0)));
 
     screen.set_shortcut(0, "g");
     screen.assert_label(shortcut(0), "—");
-    screen.assert_label(problem(0), "這個按鍵已經有別的功能");
+    screen.assert_label(problem(0), "這個按鍵固定是「十字準線」");
+    screen.press("d");
+    screen.assert_label(problem(0), "這個按鍵已經是「下一張」");
+    screen.press("e");
+    screen.assert_label(shortcut(0), "e");
+    screen.assert_label(problem(0), "「範圍刪除」會沒有作用");
     screen.press("a");
     screen.assert_label(shortcut(0), "a");
     assert!(!screen.shows(problem(0)));

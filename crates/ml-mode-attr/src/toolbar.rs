@@ -3,6 +3,7 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{Disableable, Selectable, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, SharedString, TestSupportExt, Window, div};
+use ml_ui::keys::{Command, Keys, key_text};
 use ml_ui::statistics::{self, Summary};
 
 use crate::board::{Action, Board, FilterResult, Stage};
@@ -121,7 +122,7 @@ impl Render for Toolbar {
             .child(self.button(
                 "attributes-clear",
                 IconName::BrushCleaning,
-                texts::clear(Some("U")),
+                texts::clear(Some(&key_text(Keys::current(cx).key(Command::Clear)))),
                 Action::Clear,
                 cx,
             ))

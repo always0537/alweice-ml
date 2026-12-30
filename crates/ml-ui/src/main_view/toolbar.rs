@@ -6,6 +6,7 @@ use gpui_kit::{Context, SharedString, TestSupportExt, div};
 use ml_session::Session;
 
 use super::MainView;
+use crate::keys::Command;
 use crate::texts;
 
 impl MainView {
@@ -77,6 +78,8 @@ impl MainView {
         let position: SharedString = texts::position(place, total).into();
         let at_start = place.is_none_or(|place| place == 1);
         let at_end = place.is_none_or(|place| place == total);
+        let previous = self.shown_key(Command::Previous, cx);
+        let next = self.shown_key(Command::Next, cx);
         let tools = div()
             .flex()
             .items_center()
@@ -90,7 +93,7 @@ impl MainView {
                     })),
             )
             .child(
-                tool("toolbar-previous", texts::previous(Some("←")))
+                tool("toolbar-previous", texts::previous(previous.as_deref()))
                     .label("‹")
                     .disabled(at_start)
                     .on_click(Self::on_free(cx, |this, window, cx| {
@@ -107,7 +110,7 @@ impl MainView {
                     .test_support(),
             )
             .child(
-                tool("toolbar-next", texts::next(Some("→")))
+                tool("toolbar-next", texts::next(next.as_deref()))
                     .label("›")
                     .disabled(at_end)
                     .on_click(Self::on_free(cx, |this, window, cx| {

@@ -26,4 +26,12 @@ mod tool;
 mod toolbar;
 mod work;
 
+use ml_ui::keys::Command;
+
 pub use work::{BoxWork, Characters};
+
+/// What the user can do in every mode with boxes.
+pub const COMMANDS: &[Command] = &Command::ALL;
+
+/// The fixed keys that every mode with boxes has.
+pub const FIXED_KEYS: &[&str] = &["g", "h"];

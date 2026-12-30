@@ -29,6 +29,7 @@ use ml_session::{Mode, Session};
 
 use crate::canvas::Canvas;
 use crate::dialog::{self, Act};
+use crate::keys::{Keys, set_keys};
 use crate::language::{Language, set_language};
 use crate::mode_view::ModeView;
 use crate::texts;
@@ -46,9 +47,7 @@ use working::Working;
 
 actions!(
     main_view,
-    [
-        CancelScan, OpenFolder, First, Previous, Next, Last, GoTo, Brighter, Darker, ToggleInfo
-    ]
+    [CancelScan, OpenFolder, First, Last, GoTo, ToggleInfo]
 );
 
 const KEY_CONTEXT: &str = "MainView";
@@ -106,6 +105,7 @@ impl MainView {
         // user is not told when they cannot be read.
         let settings = load_settings(&files.settings).unwrap_or_default();
         set_language(Language::from_code(settings.language.as_deref()), cx);
+        set_keys(Keys::new(&settings.shortcuts), cx);
         Theme::change(ThemeMode::Dark, Some(window), cx);
         bind_keys(cx);
         let focus = cx.focus_handle();
@@ -384,21 +384,15 @@ impl MainView {
 
 fn bind_keys(cx: &mut App) {
     // A mode can put a text field into this window. It is further in, but it
-    // leaves letters and the arrow keys at its ends to the bindings out here.
+    // leaves letters to the bindings out here.
     let context = format!("{KEY_CONTEXT} && !Input");
     let context = Some(context.as_str());
     cx.bind_keys([
         KeyBinding::new("escape", CancelScan, context),
         KeyBinding::new("ctrl-o", OpenFolder, context),
         KeyBinding::new("home", First, context),
-        KeyBinding::new("left", Previous, context),
-        KeyBinding::new("shift-left", Previous, context),
-        KeyBinding::new("right", Next, context),
-        KeyBinding::new("shift-right", Next, context),
         KeyBinding::new("end", Last, context),
         KeyBinding::new("ctrl-f", GoTo, context),
-        KeyBinding::new("]", Brighter, context),
-        KeyBinding::new("[", Darker, context),
         KeyBinding::new("i", ToggleInfo, context),
         KeyBinding::new("shift-i", ToggleInfo, context),
     ]);
@@ -415,23 +409,12 @@ impl Render for MainView {
             .on_action(Self::on_free::<First>(cx, |this, window, cx| {
                 this.go(Session::first, window, cx)
             }))
-            .on_action(Self::on_free::<Previous>(cx, |this, window, cx| {
-                this.go(Session::previous, window, cx)
-            }))
-            .on_action(Self::on_free::<Next>(cx, |this, window, cx| {
-                this.go(Session::next, window, cx)
-            }))
             .on_action(Self::on_free::<Last>(cx, |this, window, cx| {
                 this.go(Session::last, window, cx)
             }))
             .on_action(Self::on_free::<GoTo>(cx, Self::ask_for_image))
-            .on_action(Self::on_free::<Brighter>(cx, |this, _, cx| {
-                this.change_brightness(1, cx)
-            }))
-            .on_action(Self::on_free::<Darker>(cx, |this, _, cx| {
-                this.change_brightness(-1, cx)
-            }))
             .on_action(Self::on_free::<ToggleInfo>(cx, Self::toggle_info))
+            .on_key_down(cx.listener(Self::obey_key))
             .on_key_down(cx.listener(Self::delete_by_key))
             .on_key_down(Self::filter_by_key(cx))
             .relative()

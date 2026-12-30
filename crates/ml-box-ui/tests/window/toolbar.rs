@@ -91,3 +91,38 @@ fn deleted_images_have_no_box_tools(cx: &mut TestAppContext) {
     }
     screen.close();
 }
+
+#[gpui_kit::test]
+fn tooltips_only_show_keys_that_work(cx: &mut TestAppContext) {
+    const CLEAR: &str = "labels-clear";
+    const NEXT: &str = "toolbar-next";
+    let place = Place::new();
+    let chosen = place.image_folder("a", 2, &[("class.name", "car\n")]);
+    let typed = place.image_folder("b", 2, &[("class.name", "car\nE\nD\nX\n")]);
+    let conf = (".labeler.conf", r#"{"classShortcuts": {"0": "e"}}"#);
+    let shortcut = place.image_folder("c", 2, &[conf]);
+    place.choose_keys(r#"{"next": "d", "clear": "x"}"#);
+
+    let mut screen = Screen::open(&place, &chosen, cx);
+    screen.assert_label(NEXT, "下一張 (D)");
+    screen.assert_label(CLEAR, "清除全部標註 (X)");
+    screen.assert_label(ERASE, "範圍刪除模式 (E)");
+    screen.open_folder(&shortcut);
+    screen.click("mode-confirm");
+    screen.assert_label(ERASE, "範圍刪除模式");
+    screen.close();
+
+    let mut screen = Screen::open_typing(&place, &typed, cx);
+    screen.assert_label(NEXT, "下一張");
+    screen.assert_label(CLEAR, "清除全部標註");
+    screen.assert_label(ERASE, "範圍刪除模式");
+    screen.press("d");
+    screen.assert_label("canvas-picture", "0.bmp");
+    screen.press("ctrl-t");
+    screen.assert_drawn(NEXT, "下一張 (D)");
+    screen.assert_drawn(CLEAR, "清除全部標註 (X)");
+    screen.assert_drawn(ERASE, "範圍刪除模式 (E)");
+    screen.press("d");
+    screen.assert_label("canvas-picture", "1.bmp");
+    screen.close();
+}

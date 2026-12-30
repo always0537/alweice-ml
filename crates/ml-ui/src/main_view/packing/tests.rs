@@ -11,6 +11,7 @@ use ml_session::{Fit, Mode, ModeId};
 use tempfile::TempDir;
 
 use super::*;
+use crate::keys::Command;
 use crate::main_view::Files;
 use crate::mode_view::{Desk, Mark, ModeView, Work};
 use crate::tool::Tool;
@@ -43,6 +44,14 @@ impl Mode for PlainMode {
 }
 
 impl ModeView for PlainMode {
+    fn commands(&self) -> &'static [Command] {
+        &Command::ALL
+    }
+
+    fn fixed_keys(&self) -> &'static [&'static str] {
+        &[]
+    }
+
     fn start(&self, _: Desk, _: &mut Window, cx: &mut App) -> Rc<dyn Work> {
         Rc::new(PlainWork(cx.new(|_| NoPanel).into()))
     }
