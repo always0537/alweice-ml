@@ -8,6 +8,7 @@ use std::time::Duration;
 
 use ml_files::ImageFile;
 
+use crate::keys::Command;
 use crate::language::{plural, text, with_key};
 use crate::text_format;
 
@@ -40,11 +41,11 @@ pub fn first() -> &'static str {
 }
 
 pub fn previous(key: Option<&str>) -> String {
-    with_key(text("上一張", "Previous image"), key)
+    with_key(command(Command::Previous), key)
 }
 
 pub fn next(key: Option<&str>) -> String {
-    with_key(text("下一張", "Next image"), key)
+    with_key(command(Command::Next), key)
 }
 
 pub fn last() -> &'static str {
@@ -259,6 +260,43 @@ pub fn start_over_warning() -> &'static str {
         "標註檔原本的內容會被換掉，而且不能用復原救回。還沒編輯之前，檔案不會變。",
         "The current content of the label file will be replaced, and undo cannot bring it back. The file does not change before you edit.",
     )
+}
+
+pub fn command(command: Command) -> &'static str {
+    match command {
+        Command::Previous => text("上一張", "Previous image"),
+        Command::Next => text("下一張", "Next image"),
+        Command::Brighter => text("增亮", "Brighter"),
+        Command::Darker => text("減暗", "Darker"),
+        Command::PreviousBox => text("上一個框", "Previous box"),
+        Command::NextBox => text("下一個框", "Next box"),
+        Command::Clear => text("清除標註", "Clear the labels"),
+        Command::Erase => text("範圍刪除", "Delete in an area"),
+    }
+}
+
+/// What a key does that nobody can change. `None` for the other keys.
+pub fn fixed_key(key: &str) -> Option<&'static str> {
+    let text = match key {
+        "home" => text("第一張", "First image"),
+        "end" => text("最後一張", "Last image"),
+        "delete" | "backspace" => delete(),
+        "escape" => cancel(),
+        "enter" => confirm(),
+        "tab" => text("移動焦點", "Move the focus"),
+        "space" => text("按下按鈕", "Press the button"),
+        "g" => text("十字準線", "Crosshair"),
+        "h" => text("標籤可見性", "Label visibility"),
+        "i" => text("圖片資訊", "Image details"),
+        "f" => text("屬性篩選面板", "Attribute filter"),
+        "ctrl-z" => text("復原", "Undo"),
+        "ctrl-y" => text("重做", "Redo"),
+        "ctrl-f" => go_to(),
+        "ctrl-o" => text("開啟資料夾", "Open a folder"),
+        "ctrl-t" => text("字元快捷鍵", "Character shortcuts"),
+        _ => return None,
+    };
+    Some(text)
 }
 
 /// `listed` of `all` images are in the list. A filter is on when that is not all.

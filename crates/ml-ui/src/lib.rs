@@ -4,6 +4,7 @@ mod canvas;
 pub mod colors;
 pub mod dialog;
 mod filter;
+pub mod keys;
 mod labels;
 mod language;
 mod loaded;
