@@ -46,3 +46,18 @@ fn the_icon_has_every_size_and_clear_corners() {
     sizes.sort();
     assert_eq!(sizes, SIZES);
 }
+
+#[test]
+fn a_white_logo_is_drawn_on_a_teal_square() {
+    for size in SIZES {
+        let picture = draw(size).unwrap();
+        let (pixels, _) = picture.as_chunks::<4>();
+
+        let top_middle = pixels[(size + size / 2) as usize];
+        assert_eq!(top_middle, [0x2F, 0x8F, 0x83, 0xFF], "size {size}");
+        assert!(
+            pixels.iter().any(|pixel| pixel[0] > 0xC0),
+            "size {size} has no white line"
+        );
+    }
+}
