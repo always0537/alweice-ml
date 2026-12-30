@@ -242,22 +242,26 @@ fn own_texts(package: &Package) -> Result<Vec<String>, String> {
     for file in license_files(&package.folder)? {
         let bytes =
             fs::read(&file).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
-        let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
-        texts.push(text.trim_end().to_string());
+        texts.push(clean(&String::from_utf8_lossy(&bytes)));
     }
     if let Some((_, text)) = MISSING.iter().find(|(name, _)| *name == package.name) {
-        texts.push(text.trim_end().to_string());
+        texts.push(clean(text));
     }
     // This license is the same for everyone, so any copy will do. A package can come
     // with the license of something in it, but without its own.
     let has_apache = texts.iter().any(|text| has_words(text, APACHE_WORDS));
     if words(&package.license).any(|word| word == "Apache-2.0") && !has_apache {
-        texts.push(APACHE.trim_end().to_string());
+        texts.push(clean(APACHE));
     }
     if !texts.iter().any(|text| is_license(text)) {
         texts.clear();
     }
     Ok(texts)
+}
+
+/// Git can also give our own copies the line ends of Windows.
+fn clean(text: &str) -> String {
+    text.replace("\r\n", "\n").trim_end().to_string()
 }
 
 const APACHE_WORDS: &str = "terms and conditions for use, reproduction, and distribution";

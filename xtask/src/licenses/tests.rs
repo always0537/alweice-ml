@@ -118,7 +118,7 @@ fn texts_come_from_the_package_and_its_source() {
 
 #[test]
 fn the_apache_license_is_added_when_it_is_missing() {
-    let apache = APACHE.trim_end();
+    let apache = &*clean(APACHE);
     assert_eq!(texts("Apache-2.0", &[]), [apache]);
     // Icons with their own license, in a package without its own.
     assert_eq!(
