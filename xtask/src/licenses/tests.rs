@@ -3,7 +3,7 @@ use tempfile::TempDir;
 
 use super::*;
 
-const MIT: &str = "MIT License\n\nCopyright (c) Someone\n";
+const MIT: &str = "MIT License\n\nCopyright (c) Someone\n\nTHE SOFTWARE IS\nPROVIDED \"AS IS\".\n";
 
 /// A published package with these files.
 fn package(name: &str, license: &str, files: &[(&str, &str)]) -> (TempDir, Package) {
@@ -28,39 +28,28 @@ fn texts(license: &str, files: &[(&str, &str)]) -> Vec<String> {
 }
 
 #[test]
-fn only_what_the_program_is_made_of_is_listed() {
-    let package = |name: &str, source: Option<&str>| {
+fn only_what_the_app_is_built_from_is_listed() {
+    let package = |name: &str, version: &str, source: Option<&str>| {
         json!({
-            "id": name, "name": name, "version": "1.0.0", "license": "MIT",
-            "source": source, "manifest_path": format!("C:/packages/{name}/Cargo.toml"),
+            "name": name, "version": version, "license": "MIT", "source": source,
+            "manifest_path": format!("C:/packages/{name}/Cargo.toml"),
         })
     };
-    let node = |name: &str, dependencies: &[(&str, Option<&str>)]| {
-        let dependencies: Vec<_> = dependencies
-            .iter()
-            .map(|(name, kind)| json!({ "pkg": name, "dep_kinds": [{ "kind": kind }] }))
-            .collect();
-        json!({ "id": name, "deps": dependencies })
-    };
     let registry = Some("registry");
-    let metadata = json!({
-        "packages": [
-            package("app", None), package("own", None), package("b", registry),
-            package("a", registry), package("build", registry), package("test", registry),
-            package("other", registry),
-        ],
-        "resolve": { "nodes": [
-            node("app", &[("own", None), ("build", Some("build")), ("test", Some("dev"))]),
-            node("own", &[("b", None)]),
-            node("b", &[("a", None)]),
-            // Two packages can need each other in tests.
-            node("a", &[("b", None)]),
-            node("build", &[]), node("test", &[]), node("other", &[]),
-        ] },
-    });
-    let found = packages(&metadata, "app").unwrap();
-    let names: Vec<_> = found.iter().map(|package| &*package.name).collect();
-    assert_eq!(names, ["a", "b"]);
+    let metadata = json!({ "packages": [
+        package("app", "0.1.0", None),
+        package("b", "1.0.0", registry),
+        package("b", "2.0.0", registry),
+        package("a", "1.0.0", registry),
+        package("only-for-tests", "1.0.0", registry),
+    ] });
+    let tree = "app v0.1.0 (C:\\repo\\app)\nb v2.0.0\na v1.0.0 (proc-macro)\nb v2.0.0 (*)\n";
+    let found = packages(&metadata, tree).unwrap();
+    let names: Vec<_> = found
+        .iter()
+        .map(|package| (&*package.name, &*package.version))
+        .collect();
+    assert_eq!(names, [("a", "1.0.0"), ("b", "2.0.0")]);
     assert_eq!(found[0].folder, Path::new("C:/packages/a"));
 }
 
@@ -71,7 +60,11 @@ fn a_text_is_only_there_once() {
         .replace("License\n", "License\r\n")
         .replace("(c) ", "(c)\n");
     let (_b, b) = package("b", "MIT", &[("LICENSE.md", &wrapped)]);
-    let (_c, c) = package("c", "Zlib", &[("LICENSE", "zlib License")]);
+    let (_c, c) = package(
+        "c",
+        "Zlib",
+        &[("LICENSE", "This software is provided 'as-is'")],
+    );
     let list = describe(&[a, b, c]).unwrap();
     assert_eq!(list.matches("Someone").count(), 1);
     let numbers: Vec<_> = list
@@ -105,16 +98,21 @@ fn expressions_are_split_into_licenses() {
 #[test]
 fn texts_come_from_the_package_and_its_source() {
     let files = [
-        ("LICENSE-MIT", "mit"),
+        ("LICENSE-MIT", MIT),
         ("LICENSE.other", "other"),
         ("COPYING", "copying"),
         ("src/unicode/LICENSE-UNICODE", "unicode"),
+        (".licenses/Someone", "in the folder for licenses"),
         ("src/license.rs", "code"),
         ("tests/LICENSE", "not in the app"),
     ];
     let mut found = texts("MIT", &files);
     found.sort();
-    assert_eq!(found, ["copying", "mit", "other", "unicode"]);
+    let expected = ["MIT", "copying", "in the folder", "other", "unicode"];
+    assert_eq!(found.len(), expected.len(), "{found:?}");
+    for (text, start) in found.iter().zip(expected) {
+        assert!(text.starts_with(start), "{text}");
+    }
 }
 
 #[test]
@@ -123,16 +121,22 @@ fn the_apache_license_is_added_when_it_is_missing() {
     assert_eq!(texts("Apache-2.0", &[]), [apache]);
     // Icons with their own license, in a package without its own.
     assert_eq!(
-        texts("Apache-2.0", &[("LICENSE-ICONS", "icons")]),
-        ["icons", apache]
+        texts("Apache-2.0", &[("LICENSE", MIT)]),
+        [MIT.trim_end(), apache]
     );
-    let own = "Apache License, copyright Someone";
-    assert_eq!(texts("Apache-2.0", &[("LICENSE", own)]), [own]);
+    let named = "Licensed under the Apache License, Version 2.0";
+    assert_eq!(
+        texts("Apache-2.0", &[("COPYRIGHT", named)]),
+        [named, apache]
+    );
+    assert_eq!(texts("Apache-2.0", &[("LICENSE", APACHE)]), [apache]);
 }
 
 #[test]
-fn a_notice_is_kept_but_is_no_license() {
-    assert!(texts("MIT", &[("NOTICE", "by Someone")]).is_empty());
+fn a_file_that_only_names_a_license_is_kept_but_is_not_enough() {
+    for text in ["../LICENSE", "MIT", "Licensed under the MIT license"] {
+        assert!(texts("MIT", &[("LICENSE", text)]).is_empty(), "{text}");
+    }
     assert_eq!(
         texts("MIT", &[("NOTICE", "by Someone"), ("LICENSE", MIT)]),
         [MIT.trim_end(), "by Someone"]

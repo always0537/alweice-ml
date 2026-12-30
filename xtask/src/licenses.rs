@@ -13,7 +13,7 @@ use std::process::Command;
 use serde_json::Value;
 
 use crate::metadata::{array, metadata, text};
-use crate::workspace_root;
+use crate::{cargo, workspace_root};
 
 /// The app shows this file. It has the same name in the folder of the installed app.
 const PACKAGES_FILE: &str = "THIRD-PARTY-LICENSES.txt";
@@ -39,6 +39,9 @@ const ALLOWED: &[&str] = &[
     "Unlicense",
     "Zlib",
 ];
+
+/// The only system that the app is made for.
+const TARGET: &str = "x86_64-pc-windows-msvc";
 
 const APACHE: &str = include_str!("../licenses/Apache-2.0.txt");
 
@@ -87,9 +90,27 @@ pub fn write(folder: &Path) -> Result<Files, String> {
 }
 
 fn list() -> Result<String, String> {
-    // Packages for other systems are not in the app.
-    let metadata = metadata(&["--filter-platform", "x86_64-pc-windows-msvc"])?;
-    describe(&packages(&metadata, "ml-app")?)
+    let metadata = metadata(&["--filter-platform", TARGET])?;
+    describe(&packages(&metadata, &tree()?)?)
+}
+
+/// What the app is built from, one package per line. The metadata cannot tell: it also
+/// has what only tests and features that are off need. Procedural macros count too,
+/// though little of them is left in the app.
+fn tree() -> Result<String, String> {
+    let output = cargo()?
+        .args(["tree", "--package", "ml-app", "--edges", "normal"])
+        .args(["--target", TARGET, "--prefix", "none", "--format", "{p}"])
+        .output()
+        .map_err(|error| format!("cannot start cargo: {error}"))?;
+    if output.status.success() {
+        Ok(String::from_utf8_lossy(&output.stdout).into_owned())
+    } else {
+        Err(format!(
+            "cargo tree failed:\n{}",
+            String::from_utf8_lossy(&output.stderr)
+        ))
+    }
 }
 
 fn rust_file() -> Result<PathBuf, String> {
@@ -110,48 +131,22 @@ fn rust_file() -> Result<PathBuf, String> {
     }
 }
 
-/// The published packages that `program` is made of. Procedural macros count too, though
-/// little of them is left in the program; what only build scripts and tests use does not.
-fn packages(metadata: &Value, program: &str) -> Result<Vec<Package>, String> {
-    let resolve = metadata
-        .get("resolve")
-        .ok_or("cargo metadata has no `resolve`")?;
-    let mut nodes = HashMap::new();
-    for node in array(resolve, "nodes")? {
-        nodes.insert(text(node, "id")?, node);
-    }
-    let mut by_id = HashMap::new();
-    for package in array(metadata, "packages")? {
-        by_id.insert(text(package, "id")?, package);
-    }
-    let start = by_id
-        .iter()
-        .find(|(_, package)| text(package, "name") == Ok(program))
-        .map(|(id, _)| *id)
-        .ok_or_else(|| format!("there is no package `{program}`"))?;
-
-    let mut seen = HashSet::from([start]);
-    let mut waiting = vec![start];
+/// The published packages in `tree`, whose lines look like `name v1.2.3 (proc-macro)`.
+fn packages(metadata: &Value, tree: &str) -> Result<Vec<Package>, String> {
+    let in_tree: HashSet<_> = tree
+        .lines()
+        .filter_map(|line| {
+            let mut words = line.split(' ');
+            Some((words.next()?, words.next()?.strip_prefix('v')?))
+        })
+        .collect();
     let mut found = Vec::new();
-    while let Some(id) = waiting.pop() {
-        let package = by_id
-            .get(id)
-            .ok_or_else(|| format!("cargo metadata has no package {id}"))?;
+    for package in array(metadata, "packages")? {
         // Our own crates have no source.
-        if package.get("source").is_some_and(Value::is_string) {
+        let is_published = package.get("source").is_some_and(Value::is_string);
+        let id = (text(package, "name")?, text(package, "version")?);
+        if is_published && in_tree.contains(&id) {
             found.push(read_package(package)?);
-        }
-        let node = nodes
-            .get(id)
-            .ok_or_else(|| format!("cargo metadata has no node {id}"))?;
-        for dependency in array(node, "deps")? {
-            let is_normal = array(dependency, "dep_kinds")?
-                .iter()
-                .any(|kind| kind.get("kind").is_some_and(Value::is_null));
-            let target = text(dependency, "pkg")?;
-            if is_normal && seen.insert(target) {
-                waiting.push(target);
-            }
         }
     }
     found.sort_by(|a, b| (&a.name, &a.version).cmp(&(&b.name, &b.version)));
@@ -221,7 +216,7 @@ fn describe(packages: &[Package]) -> Result<String, String> {
     }
 
     let mut result = format!(
-        "Alweice-ML contains the open-source packages in this list. The numbers after\n\
+        "Alweice-ML is built from the open-source packages in this list. The numbers after\n\
          \"Texts\" lead to the texts of their licenses below. The standard library of Rust\n\
          has its own list, {RUST_FILE}, in the same folder.\n\n\n{list}"
     );
@@ -241,37 +236,49 @@ fn words(license: &str) -> impl Iterator<Item = &str> {
         .filter(|word| !["", "OR", "AND", "WITH"].contains(word))
 }
 
-/// Empty when a text is needed that nobody has.
+/// Empty when there is no license among the texts.
 fn own_texts(package: &Package) -> Result<Vec<String>, String> {
     let mut texts = Vec::new();
-    let mut has_license = false;
     for file in license_files(&package.folder)? {
         let bytes =
             fs::read(&file).map_err(|error| format!("cannot read {}: {error}", file.display()))?;
         let text = String::from_utf8_lossy(&bytes).replace("\r\n", "\n");
         texts.push(text.trim_end().to_string());
-        has_license |= !is_notice(&file);
     }
     if let Some((_, text)) = MISSING.iter().find(|(name, _)| *name == package.name) {
         texts.push(text.trim_end().to_string());
-        has_license = true;
     }
     // This license is the same for everyone, so any copy will do. A package can come
     // with the license of something in it, but without its own.
-    let has_apache = texts.iter().any(|text| text.contains("Apache License"));
+    let has_apache = texts.iter().any(|text| has_words(text, APACHE_WORDS));
     if words(&package.license).any(|word| word == "Apache-2.0") && !has_apache {
         texts.push(APACHE.trim_end().to_string());
-        has_license = true;
     }
-    if !has_license {
+    if !texts.iter().any(|text| is_license(text)) {
         texts.clear();
     }
     Ok(texts)
 }
 
-fn is_notice(file: &Path) -> bool {
-    let name = lower_name(file);
-    name.starts_with("notice") || name.starts_with("copyright")
+const APACHE_WORDS: &str = "terms and conditions for use, reproduction, and distribution";
+
+/// Whether it is a license itself. Many files only name one or tell where it is. All the
+/// licenses we allow have some of these words.
+fn is_license(text: &str) -> bool {
+    [
+        "software is provided",
+        "software are provided",
+        "a work made available under cc0",
+        APACHE_WORDS,
+    ]
+    .iter()
+    .any(|words| has_words(text, words))
+}
+
+/// `words` are in lower case. Lines can break anywhere in the text.
+fn has_words(text: &str, words: &str) -> bool {
+    let text = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    text.to_lowercase().contains(words)
 }
 
 fn lower_name(path: &Path) -> String {
@@ -281,35 +288,37 @@ fn lower_name(path: &Path) -> String {
         .to_lowercase()
 }
 
-/// Also those of code from elsewhere that is in the source folder.
+/// Also those of code from elsewhere that is in the source folder, and everything in a
+/// folder for licenses.
 fn license_files(folder: &Path) -> Result<Vec<PathBuf>, String> {
+    const STARTS: &[&str] = &["licen", "copying", "notice", "copyright", "unlicense"];
     let mut files = Vec::new();
-    let mut folders = vec![(folder.to_path_buf(), true)];
-    while let Some((folder, is_top)) = folders.pop() {
-        let entries = fs::read_dir(&folder)
+    let mut folders = vec![folder.to_path_buf()];
+    while let Some(current) = folders.pop() {
+        let is_top = current == folder;
+        let is_for_licenses = !is_top && is_license_folder(&current);
+        let entries = fs::read_dir(&current)
             .and_then(|entries| entries.collect::<Result<Vec<_>, _>>())
-            .map_err(|error| format!("cannot read {}: {error}", folder.display()))?;
+            .map_err(|error| format!("cannot read {}: {error}", current.display()))?;
         for entry in entries {
             let path = entry.path();
             let name = lower_name(&path);
             if path.is_dir() {
-                if !is_top || name == "src" {
-                    folders.push((path, false));
+                if !is_top || name == "src" || is_license_folder(&path) {
+                    folders.push(path);
                 }
-                continue;
-            }
-            let is_text = [None, Some("txt"), Some("md")]
-                .contains(&path.extension().and_then(|extension| extension.to_str()))
-                // For example LICENSE-APACHE-2.0 and LICENSE.MIT.
-                || name.starts_with("licen") && !name.ends_with(".rs");
-            let is_license = ["licen", "copying", "notice", "copyright", "unlicense"]
-                .iter()
-                .any(|start| name.starts_with(start));
-            if is_license && is_text {
+            } else if is_for_licenses
+                || STARTS.iter().any(|start| name.starts_with(start)) && !name.ends_with(".rs")
+            {
                 files.push(path);
             }
         }
     }
     files.sort();
     Ok(files)
+}
+
+fn is_license_folder(folder: &Path) -> bool {
+    let name = lower_name(folder);
+    name.trim_start_matches('.').starts_with("licen")
 }
