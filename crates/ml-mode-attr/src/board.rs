@@ -1,17 +1,21 @@
 //! What the panel, the toolbar and the keys share.
 
+use std::collections::BTreeSet;
 use std::mem;
 use std::rc::Rc;
 use std::sync::Arc;
+use std::time::Duration;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity};
 use ml_label::{Choices, Plate, parse_plates};
 use ml_session::{Label, LabelSet};
+use ml_ui::statistics::Summary;
 use ml_ui::{Canvas, Desk, Filter, ImageFile, Labels, Matches};
 
 use crate::attributes::{Attributes, format};
 use crate::filter::Conditions;
+use crate::statistics::{Kind, count};
 use crate::{PLATES_FILE, texts};
 
 /// Makes the edits of the current image.
@@ -33,6 +37,10 @@ pub enum Action {
 pub struct State {
     /// Of the current image.
     pub index: usize,
+    /// How many images there are, with the removed ones.
+    images: usize,
+    /// Not in the labels, because there are none without plates.
+    removed: BTreeSet<usize>,
     /// The thumbnails on the screen.
     visible: Vec<usize>,
     pub stage: Stage,
@@ -41,6 +49,7 @@ pub struct State {
     filter: Filter<Attributes>,
     #[allow(clippy::type_complexity)]
     list_only: Rc<dyn Fn(Option<Vec<usize>>, &mut App)>,
+    pub elapsed: Rc<dyn Fn(&App) -> Duration>,
 }
 
 pub enum Stage {
@@ -85,11 +94,14 @@ impl Change {
 pub struct Sheet {
     pub plates: Arc<[Plate]>,
     pub labels: Entity<Labels<Attributes>>,
+    pub summary: Entity<Summary<Kind>>,
 }
 
 impl State {
     fn new(desk: Desk, cx: &mut Context<Self>) -> Self {
-        let list_only = desk.list_only.clone();
+        let (list_only, elapsed) = (desk.list_only.clone(), desk.elapsed.clone());
+        let images = desk.images.len();
+        let removed = desk.removed.iter().copied().collect();
         let reading = cx.background_spawn({
             let file = desk.root.join(PLATES_FILE);
             let saver = desk.saver.clone();
@@ -121,12 +133,15 @@ impl State {
         .detach();
         Self {
             index: 0,
+            images,
+            removed,
             visible: Vec::new(),
             stage: Stage::Reading(Vec::new()),
             is_filter_open: false,
             conditions: Conditions::default(),
             filter: Filter::default(),
             list_only,
+            elapsed,
         }
     }
 
@@ -142,6 +157,16 @@ impl State {
     }
 
     pub fn change(&mut self, change: Change, cx: &mut Context<Self>) {
+        match &change {
+            Change::Removed(index) => {
+                self.removed.insert(*index);
+            }
+            Change::Returned(index) => {
+                self.removed.remove(index);
+            }
+            Change::Added(images) => self.images = images.len(),
+        }
+        cx.notify();
         match &mut self.stage {
             Stage::Reading(changes) => changes.push(change),
             // There are no labels, and there will be none.
@@ -150,6 +175,11 @@ impl State {
                 labels.change(cx, |set| change.apply(set));
             }),
         }
+    }
+
+    /// How many images there are, without the removed ones.
+    pub fn image_count(&self) -> usize {
+        self.images - self.removed.len()
     }
 
     pub fn conditions(&self) -> &Conditions {
@@ -172,7 +202,7 @@ impl State {
         change: impl FnOnce(&mut Conditions, &[Plate]),
         cx: &mut Context<Self>,
     ) {
-        let Stage::Ready(Sheet { plates, labels }) = &self.stage else {
+        let Stage::Ready(Sheet { plates, labels, .. }) = &self.stage else {
             return;
         };
         let before = self.conditions.clone();
@@ -218,7 +248,19 @@ impl Sheet {
         }
         let labels = cx.new(|cx| Labels::new(set, cx));
         cx.observe(&labels, State::labels_changed).detach();
-        Self { plates, labels }
+        let summary = Summary::watch(
+            &labels,
+            {
+                let plates = plates.clone();
+                move |attributes| count(&plates, attributes)
+            },
+            cx,
+        );
+        Self {
+            plates,
+            labels,
+            summary,
+        }
     }
 }
 
@@ -318,7 +360,7 @@ impl Board {
         cx: &mut App,
         change: impl FnOnce(&mut LabelSet<Attributes>, usize, &[Plate]),
     ) -> bool {
-        let Some((index, Sheet { plates, labels })) = self.editable(cx) else {
+        let Some((index, Sheet { plates, labels, .. })) = self.editable(cx) else {
             return false;
         };
         labels.update(cx, |labels, cx| {

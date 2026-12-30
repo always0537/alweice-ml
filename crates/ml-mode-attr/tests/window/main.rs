@@ -8,3 +8,4 @@ mod deleting;
 mod filtering;
 mod locked;
 mod panel;
+mod statistics;

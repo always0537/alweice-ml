@@ -8,6 +8,7 @@ mod filter_panel;
 mod keys;
 mod option;
 mod panel;
+mod statistics;
 #[cfg(test)]
 mod tests;
 mod texts;

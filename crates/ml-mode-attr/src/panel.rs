@@ -119,7 +119,7 @@ impl Panel {
     /// shorter.
     fn plates(&self, cx: &Context<Self>) -> Option<impl IntoElement + use<>> {
         let state = self.board.state.read(cx);
-        let Stage::Ready(Sheet { plates, labels }) = &state.stage else {
+        let Stage::Ready(Sheet { plates, labels, .. }) = &state.stage else {
             return None;
         };
         let nothing = Choices::default();

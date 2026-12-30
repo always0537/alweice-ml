@@ -2,9 +2,11 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{Disableable, Selectable, Sizable};
 use gpui_kit::prelude::*;
-use gpui_kit::{Context, TestSupportExt, Window, div};
+use gpui_kit::{App, Context, TestSupportExt, Window, div};
+use ml_ui::statistics::{self, Summary};
 
-use crate::board::{Action, Board, FilterResult};
+use crate::board::{Action, Board, FilterResult, Stage};
+use crate::statistics::{Kind, statistics};
 use crate::texts;
 
 /// The buttons do the same as the keys.
@@ -72,6 +74,27 @@ impl Toolbar {
             }))
             .on_click(move |_, _, cx| board.toggle_filter(cx))
     }
+
+    /// Without plates there is nothing to count, but the images are still there.
+    fn total_button(&self, cx: &Context<Self>) -> Button {
+        let state = self.board.state.read(cx);
+        let text = texts::image_total(state.image_count());
+        let button = Button::new("attributes-total")
+            .small()
+            .ghost()
+            .tooltip(texts::STATISTICS)
+            .accessibility_label(text.clone())
+            .label(text);
+        let Stage::Ready(sheet) = &state.stage else {
+            return button.disabled(true);
+        };
+        let (sheet, elapsed) = (sheet.clone(), state.elapsed.clone());
+        button.on_click(move |_, window, cx| {
+            let plates = sheet.plates.clone();
+            let content = move |summary: &Summary<Kind>, _: &App| statistics(summary, &plates);
+            statistics::open(sheet.summary.clone(), elapsed.clone(), content, window, cx);
+        })
+    }
 }
 
 impl Render for Toolbar {
@@ -102,5 +125,6 @@ impl Render for Toolbar {
                 cx,
             ))
             .child(self.filter_button(cx))
+            .child(self.total_button(cx))
     }
 }
