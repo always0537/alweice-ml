@@ -1,6 +1,7 @@
 //! What the app draws.
 
 mod canvas;
+pub mod colors;
 pub mod dialog;
 mod filter;
 mod labels;
