@@ -33,7 +33,8 @@ const MAX_HEIGHT: Pixels = px(480.0);
 const NAME: &str = "Alweice-ML";
 const GITHUB: &str = "https://github.com/always0537/alweice-ml";
 
-/// `file` is where the settings are saved. `main_view` knows about updates. `close` has to close the dialog.
+/// `file` is where the settings are saved. `main_view` knows about updates. `close` has
+/// to close the dialog.
 pub fn open(
     modes: Vec<Arc<dyn ModeView>>,
     file: PathBuf,

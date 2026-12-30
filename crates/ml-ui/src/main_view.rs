@@ -192,9 +192,9 @@ impl MainView {
         this
     }
 
-    /// Whether a folder is on its way, files are being moved or an update installs. Nothing else may
-    /// happen meanwhile: the position of the new folder is read before it opens, so
-    /// moving in the same folder now would be undone.
+    /// Whether a folder is on its way, files are being moved or an update installs.
+    /// Nothing else may happen meanwhile: the position of the new folder is read before
+    /// it opens, so moving in the same folder now would be undone.
     fn is_busy(&self) -> bool {
         self.system_dialog_open
             || self.scanning.is_some()

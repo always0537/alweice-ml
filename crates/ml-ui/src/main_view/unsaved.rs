@@ -50,9 +50,9 @@ impl MainView {
         notice::show_failed_saves(text, window, cx);
     }
 
-    /// Whether the window can close. It cannot while an update installs, which closes it
-    /// itself. It cannot while files are being moved either; it closes after that. When a zip is being made or something is not saved, asks
-    /// the user.
+    /// Whether the window can close. It cannot while an update installs, which closes
+    /// it itself. It cannot while files are being moved either; it closes after that.
+    /// When a zip is being made or something is not saved, asks the user.
     pub(super) fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.updating.is_installing() {
             return false;
