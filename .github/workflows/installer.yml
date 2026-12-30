@@ -10,6 +10,8 @@ on:
       - 'rust-toolchain.toml'
       - 'LICENSE'
       - 'crates/ml-app/**'
+      - 'crates/ml-ui/src/main_view/updating.rs'
+      - 'crates/ml-ui/src/main_view/updating/**'
       - 'crates/ml-update/**'
       - 'xtask/**'
       - '.github/workflows/installer.yml'
@@ -49,8 +51,11 @@ jobs:
           "APP_VERSION=$version" >> $env:GITHUB_ENV
       - name: Build the app
         run: cargo build --release -p ml-app
-      - name: Build test app 0.0.1
-        run: cargo build -p installer-test-app --target-dir target/test-app-1
+      # Nothing else builds this feature.
+      - name: Check the test app that updates itself
+        run: cargo clippy -p installer-test-app --features update --all-targets -- -D warnings
+      - name: Build test app 0.0.1 and the server for its update
+        run: cargo build -p installer-test-app --features update --target-dir target/test-app-1
         env:
           TEST_APP_VERSION: 0.0.1
       - name: Build test app 0.0.2

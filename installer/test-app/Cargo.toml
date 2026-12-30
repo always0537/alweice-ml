@@ -5,5 +5,19 @@ edition.workspace = true
 license.workspace = true
 publish = false
 
+[features]
+# Lets the program update itself, and builds the server that it updates from. What it
+# needs is optional, because it turns on `test-source` in ml-update: Cargo would turn
+# that on for the whole workspace.
+update = ["dep:base64", "dep:ed25519-dalek", "dep:ml-update", "dep:sha2"]
+
+[[bin]]
+name = "update-server"
+required-features = ["update"]
+
 [dependencies]
+base64 = { workspace = true, optional = true }
+ed25519-dalek = { workspace = true, optional = true }
+ml-update = { path = "../../crates/ml-update", features = ["test-source"], optional = true }
+sha2 = { workspace = true, optional = true }
 windows-sys.workspace = true
