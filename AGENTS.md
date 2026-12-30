@@ -66,6 +66,8 @@ The installer brings a list of the packages in the app with the texts of their l
 - **The license is not allowed yet:** read it first. Add it only if it lets us release the app under the MIT license.
 - **The text is missing:** copy it from the repository of the package into `xtask/licenses/`, and add the package to `MISSING`.
 
+The check only knows packages. Something else in the app, like its font, goes into `describe` in the same file by hand.
+
 ## Releasing
 
 A release starts with a version tag. Only the maintainer makes one: see [docs/release.md](docs/release.md).

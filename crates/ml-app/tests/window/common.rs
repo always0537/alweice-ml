@@ -5,6 +5,7 @@ use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use gpui_kit::base::Root;
+use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::test::{TestEventExt, TestQueryExt, TestWindowExt};
 use gpui_kit::{
@@ -127,6 +128,10 @@ impl<'a> Screen<'a> {
                 act(window, cx)
             })
             .unwrap()
+    }
+
+    pub fn font(&mut self) -> String {
+        self.frame(|_, cx| cx.theme().font_family.to_string())
     }
 
     pub fn set_width(&mut self, width: f32) {

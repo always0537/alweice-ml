@@ -16,10 +16,10 @@ const SIZES: [u32; 14] = [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 25
 const HEADER_BYTES: usize = 6;
 const ENTRY_BYTES: usize = 16;
 
-const LARGE: &str = include_str!("../../crates/ml-app/assets/logo/alweice-mark.svg");
-/// Has thicker lines.
-const SMALL: &str = include_str!("../../crates/ml-app/assets/logo/alweice-mark-small.svg");
-const LARGEST_SMALL_SIZE: u32 = 48;
+const LOGO: &str = include_str!("../../crates/ml-app/assets/logo/alweice-mark.svg");
+const LOGO_WITH_THICK_LINES: &str =
+    include_str!("../../crates/ml-app/assets/logo/alweice-mark-small.svg");
+const LARGEST_SIZE_WITH_THICK_LINES: u32 = 48;
 
 pub fn write() -> Result<(), String> {
     let path = workspace_root()?.join("crates/ml-app/assets/icon.ico");
@@ -56,10 +56,10 @@ fn icon() -> Result<Vec<u8>, String> {
 }
 
 fn draw(size: u32) -> Result<Vec<u8>, String> {
-    let logo = if size <= LARGEST_SMALL_SIZE {
-        SMALL
+    let logo = if size <= LARGEST_SIZE_WITH_THICK_LINES {
+        LOGO_WITH_THICK_LINES
     } else {
-        LARGE
+        LOGO
     };
     let logo = Tree::from_str(logo, &Options::default())
         .map_err(|error| format!("cannot read the logo: {error}"))?;
