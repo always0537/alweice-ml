@@ -143,6 +143,9 @@ function Assert-Installed([string] $version, [string] $hash) {
     Assert-Equal (Get-ProgramOutput) "alweice-ml $version`n" '--version'
     Assert-Equal (Get-DisplayVersion) $version 'DisplayVersion'
     Assert (-not (Test-Path $oldExe)) 'alweice-ml.exe.old is still there'
+    foreach ($file in 'LICENSE.txt', 'THIRD-PARTY-LICENSES.txt', 'RUST-LICENSES.html') {
+        Assert (Test-Path "$appFolder\$file") "$file is missing"
+    }
     Assert-Shortcut
 }
 

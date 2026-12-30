@@ -251,6 +251,7 @@ impl<'a> Screen<'a> {
         let files = Files {
             state: place.path("state.json"),
             settings: place.path("settings.json"),
+            licenses: place.path("licenses.txt"),
         };
         let saver = Arc::new(Mutex::new(None));
         let lists = Arc::new(AtomicUsize::new(0));

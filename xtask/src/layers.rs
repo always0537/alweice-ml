@@ -5,7 +5,7 @@ use std::collections::HashSet;
 
 use serde_json::Value;
 
-use crate::cargo;
+use crate::metadata::{array, metadata, text};
 
 /// Each crate with the workspace crates it may depend on. An entry may name a
 /// crate that does not exist yet.
@@ -54,17 +54,7 @@ const WITHOUT_UI: &[&str] = &[
 ];
 
 pub fn check() -> Result<(), String> {
-    let output = cargo()?
-        .args(["metadata", "--format-version", "1", "--no-deps"])
-        .output()
-        .map_err(|error| format!("cannot start cargo: {error}"))?;
-    if !output.status.success() {
-        return Err(format!(
-            "cargo metadata failed:\n{}",
-            String::from_utf8_lossy(&output.stderr)
-        ));
-    }
-    let problems = problems(&String::from_utf8_lossy(&output.stdout))?;
+    let problems = problems(&metadata(&["--no-deps"])?)?;
     if problems.is_empty() {
         Ok(())
     } else {
@@ -75,11 +65,9 @@ pub fn check() -> Result<(), String> {
     }
 }
 
-fn problems(metadata: &str) -> Result<Vec<String>, String> {
-    let metadata: Value = serde_json::from_str(metadata)
-        .map_err(|error| format!("cannot read cargo metadata: {error}"))?;
+fn problems(metadata: &Value) -> Result<Vec<String>, String> {
     let mut problems = Vec::new();
-    for package in array(&metadata, "packages")? {
+    for package in array(metadata, "packages")? {
         let name = text(package, "name")?;
         if name == "xtask" {
             continue;
@@ -101,18 +89,4 @@ fn problems(metadata: &str) -> Result<Vec<String>, String> {
         }
     }
     Ok(problems)
-}
-
-fn array<'a>(value: &'a Value, key: &str) -> Result<&'a Vec<Value>, String> {
-    value
-        .get(key)
-        .and_then(Value::as_array)
-        .ok_or_else(|| format!("cargo metadata has no `{key}` list"))
-}
-
-fn text<'a>(value: &'a Value, key: &str) -> Result<&'a str, String> {
-    value
-        .get(key)
-        .and_then(Value::as_str)
-        .ok_or_else(|| format!("cargo metadata has no `{key}` text"))
 }

@@ -512,6 +512,13 @@ pub fn license() -> &'static str {
     text("授權：MIT", "License: MIT")
 }
 
+pub fn package_licenses() -> &'static str {
+    text(
+        "使用的開源套件與授權",
+        "Open-source packages and their licenses",
+    )
+}
+
 pub fn start_over() -> &'static str {
     text("改用這個格式", "Use this format")
 }

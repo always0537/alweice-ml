@@ -43,6 +43,7 @@ impl Place {
         Files {
             state: self.state_file(),
             settings: self.settings_file(),
+            licenses: self.folder.path().join("licenses.txt"),
         }
     }
 

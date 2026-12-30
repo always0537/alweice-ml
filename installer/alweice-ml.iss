@@ -66,6 +66,8 @@ zh.CannotRestore=無法把原本的版本放回去。它留在這裡：%n%n%1%n%
 ; The program goes last: when another file fails, the old program was not
 ; touched yet.
 Source: "{#License}"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
+Source: "{#PackageLicenses}"; DestDir: "{app}"; DestName: "THIRD-PARTY-LICENSES.txt"; Flags: ignoreversion
+Source: "{#RustLicenses}"; DestDir: "{app}"; DestName: "RUST-LICENSES.html"; Flags: ignoreversion
 Source: "{#Exe}"; DestDir: "{app}"; DestName: "{#ExeName}"; Flags: ignoreversion
 
 [Icons]

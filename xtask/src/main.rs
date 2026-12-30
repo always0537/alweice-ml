@@ -2,6 +2,8 @@ mod ci;
 mod icon;
 mod installer;
 mod layers;
+mod licenses;
+mod metadata;
 mod modes;
 mod release;
 mod texts;
@@ -19,6 +21,9 @@ Usage: cargo xtask <command>
 Commands:
   ci            Run every check, stopping at the first failure
   check-layers  Check which crates depend on which
+  check-licenses
+                Check that every package in the app has a license we allow, and
+                its text
   check-modes   Check that shared code does not name a mode
   check-texts   Check that every text has a Chinese and an English version
   icon          Draw the icon of the program again
@@ -42,6 +47,7 @@ fn main() -> ExitCode {
     let result = match args.as_slice() {
         ["ci"] => ci::run(&ci::steps()),
         ["check-layers"] => layers::check(),
+        ["check-licenses"] => licenses::check(),
         ["check-modes"] => modes::check(),
         ["check-texts"] => texts::check(),
         ["icon"] => icon::write(),

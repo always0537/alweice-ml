@@ -15,7 +15,7 @@ fn check(packages: &[(&str, Vec<Value>)]) -> Vec<String> {
         .iter()
         .map(|(name, dependencies)| json!({ "name": name, "dependencies": dependencies }))
         .collect();
-    problems(&json!({ "packages": packages }).to_string()).unwrap()
+    problems(&json!({ "packages": packages })).unwrap()
 }
 
 #[test]

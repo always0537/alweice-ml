@@ -35,4 +35,4 @@ See [AGENTS.md](AGENTS.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](LICENSE). The app also contains open-source packages with their own licenses. An installed app lists them under **About** in the settings.
