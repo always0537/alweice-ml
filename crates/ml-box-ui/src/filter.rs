@@ -62,14 +62,20 @@ pub fn picks_after(before: &[Pick], clicked: Pick) -> Vec<Pick> {
 #[derive(Clone)]
 pub struct Item {
     pick: Pick,
-    title: SharedString,
+    /// Empty when it is not a class.
+    class_name: SharedString,
 }
 
 impl SearchableListItem for Item {
     type Value = Pick;
 
+    // Not kept, so that it follows the language.
     fn title(&self) -> SharedString {
-        self.title.clone()
+        match self.pick {
+            Pick::All => texts::all_images().into(),
+            Pick::Unlabeled => texts::unlabeled().into(),
+            Pick::Class(_) => self.class_name.clone(),
+        }
     }
 
     fn render(&self, _: &mut Window, _: &mut App) -> impl IntoElement {
@@ -83,7 +89,7 @@ impl SearchableListItem for Item {
             .items_center()
             .gap_2()
             .child(dot)
-            .child(div().min_w_0().truncate().child(self.title.clone()))
+            .child(div().min_w_0().truncate().child(self.title()))
     }
 
     fn value(&self) -> &Pick {
@@ -97,17 +103,14 @@ pub struct Items(Vec<Item>);
 impl Items {
     /// Also has the disabled classes: there can still be boxes with them.
     pub fn new(names: &[String]) -> Self {
-        let item = |pick, title: &str| Item {
+        let item = |pick, class_name: &str| Item {
             pick,
-            title: SharedString::from(title.to_string()),
+            class_name: SharedString::from(class_name.to_string()),
         };
         let classes = (0..)
             .zip(names)
             .map(|(class, name)| item(Pick::Class(class), name));
-        let others = [
-            item(Pick::All, texts::ALL_IMAGES),
-            item(Pick::Unlabeled, texts::UNLABELED),
-        ];
+        let others = [item(Pick::All, ""), item(Pick::Unlabeled, "")];
         Self(others.into_iter().chain(classes).collect())
     }
 }

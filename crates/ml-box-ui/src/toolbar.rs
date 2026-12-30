@@ -5,7 +5,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{Disableable, Selectable, Sizable};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, Pixels, Window, div, px};
+use gpui_kit::{App, Context, Entity, Pixels, SharedString, Window, div, px};
 use ml_ui::statistics::{self, Summary};
 
 use crate::board::{Board, Target};
@@ -61,9 +61,9 @@ impl Toolbar {
         let is_ready =
             classes.settings_read == Reading::Done && classes.names_read != Reading::Waiting;
         let text = if classes.settings_read == Reading::Failed {
-            texts::CLASS_SETTINGS_UNREADABLE
+            texts::class_settings_unreadable()
         } else {
-            texts::CLASS_SETTINGS
+            texts::class_settings()
         };
         let board = self.board.clone();
         Button::new("labels-class-settings")
@@ -87,7 +87,7 @@ impl Toolbar {
         Button::new("labels-class")
             .small()
             .ghost()
-            .tooltip(texts::DRAWING_CLASS)
+            .tooltip(texts::drawing_class())
             .accessibility_label(name.clone())
             .child(dot(class_color(class)))
             .child(div().max_w(MAX_NAME_WIDTH).truncate().child(name))
@@ -104,7 +104,7 @@ impl Toolbar {
         Button::new("labels-total")
             .small()
             .ghost()
-            .tooltip(texts::FOLDER_STATISTICS)
+            .tooltip(texts::folder_statistics())
             .accessibility_label(text.clone())
             .label(text)
             .on_click(move |_, window, cx| {
@@ -120,15 +120,16 @@ impl Toolbar {
         &self,
         id: &'static str,
         icon: IconName,
-        text: &'static str,
+        text: impl Into<SharedString>,
         action: Action,
     ) -> Button {
         let board = self.board.clone();
+        let text = text.into();
         Button::new(id)
             .small()
             .ghost()
             .icon(icon)
-            .tooltip(text)
+            .tooltip(text.clone())
             .accessibility_label(text)
             .on_click(move |_, _, cx| {
                 board.act(action, cx);
@@ -143,14 +144,14 @@ impl Render for Toolbar {
         let (can_undo, can_redo) = (set.can_undo(state.index), set.can_redo(state.index));
         let gesture = &state.gesture;
         let (icon, text) = match gesture.visibility() {
-            Visibility::All => (IconName::Eye, texts::ALL_VISIBLE),
-            Visibility::WithoutTags => (IconName::Eye, texts::ONLY_BOXES),
-            Visibility::Hidden => (IconName::EyeOff, texts::ALL_HIDDEN),
+            Visibility::All => (IconName::Eye, texts::all_visible()),
+            Visibility::WithoutTags => (IconName::Eye, texts::only_boxes()),
+            Visibility::Hidden => (IconName::EyeOff, texts::all_hidden()),
         };
         let characters = match gesture.character_keys() {
             CharacterKeys::None => None,
-            CharacterKeys::On => Some((texts::CHARACTERS_ON, true)),
-            CharacterKeys::Paused => Some((texts::CHARACTERS_PAUSED, false)),
+            CharacterKeys::On => Some((texts::characters_on(), true)),
+            CharacterKeys::Paused => Some((texts::characters_paused(), false)),
         };
         let toggle = |button: Button, is_on| button.selected(is_on).toggled(is_on);
         div()
@@ -158,11 +159,11 @@ impl Render for Toolbar {
             .items_center()
             .gap_1()
             .child(
-                self.button("labels-undo", IconName::Undo2, texts::UNDO, Action::Undo)
+                self.button("labels-undo", IconName::Undo2, texts::undo(), Action::Undo)
                     .disabled(!can_undo),
             )
             .child(
-                self.button("labels-redo", IconName::Redo2, texts::REDO, Action::Redo)
+                self.button("labels-redo", IconName::Redo2, texts::redo(), Action::Redo)
                     .disabled(!can_redo),
             )
             .child(toggle(
@@ -173,7 +174,7 @@ impl Render for Toolbar {
                 self.button(
                     "labels-crosshair",
                     IconName::Crosshair,
-                    texts::CROSSHAIR,
+                    texts::crosshair(),
                     Action::ToggleCrosshair,
                 ),
                 gesture.has_crosshair(),
@@ -182,7 +183,7 @@ impl Render for Toolbar {
                 self.button(
                     "labels-erase",
                     IconName::Eraser,
-                    texts::ERASE,
+                    texts::erase(Some("E")),
                     Action::ToggleErasing,
                 ),
                 gesture.is_erasing(),

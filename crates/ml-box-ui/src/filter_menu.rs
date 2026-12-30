@@ -125,7 +125,7 @@ fn button(titles: &[SharedString], is_on: bool, cx: &App) -> impl IntoElement + 
         .rounded(theme.radius)
         .hover(|style| style.bg(theme.secondary_hover))
         .when(is_on, |this| this.bg(theme.secondary_active))
-        .tooltip(|window, cx| Tooltip::new(texts::FILTER).build(window, cx))
+        .tooltip(|window, cx| Tooltip::new(texts::filter()).build(window, cx))
         .child(Icon::new(IconName::Funnel).small())
         .child(div().min_w_0().truncate().child(text))
         .test_support()

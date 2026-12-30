@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 
 use gpui_kit::test::{ElementSnapshot, TestEventExt, TestQueryExt, TestWindowExt};
 use gpui_kit::{ElementId, MouseButton, TestAppContext, Window};
+use ml_ui::Language;
 
 use crate::common::{Place, Screen, text};
 
@@ -271,6 +272,47 @@ fn the_filter_survives_deleting(cx: &mut TestAppContext) {
         assert!(!screen.shows(READING));
         screen.assert_label("thumbnails-count", count);
         assert_eq!(screen.listed()[0], first);
+    }
+    screen.close();
+}
+
+#[gpui_kit::test]
+fn the_filter_changes_its_language(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let (car, bus) = (text(&[(0, A)]), text(&[(1, A)]));
+    let folder = place.image_folder("a", 3, &[("0.txt", &*car), ("1.txt", &bus), NAMES]);
+    let mut screen = Screen::open(&place, &folder, cx);
+    screen.click(FILTER);
+
+    // First only the images without labels, and then also those with a car.
+    for (title, chinese, english, listed) in [
+        ("無標註", "無標註", "No labels", &[2][..]),
+        ("car", "已選 2 項", "2 selected", &[0, 2]),
+    ] {
+        screen.pick(title);
+        let lists = screen.lists();
+        for (language, text, items, others) in [
+            (
+                Language::English,
+                english,
+                ["All", "No labels"],
+                ["全部", "無標註"],
+            ),
+            (
+                Language::Chinese,
+                chinese,
+                ["全部", "無標註"],
+                ["All", "No labels"],
+            ),
+        ] {
+            screen.set_language(language);
+            screen.assert_label(FILTER, text);
+            assert!(screen.is_on(FILTER), "{text}");
+            assert!(items.iter().all(|item| screen.has_item(item)), "{text}");
+            assert!(!others.iter().any(|item| screen.has_item(item)), "{text}");
+            assert_eq!(screen.listed(), listed, "{text}");
+        }
+        assert_eq!(screen.lists(), lists);
     }
     screen.close();
 }

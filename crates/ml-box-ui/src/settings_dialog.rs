@@ -39,11 +39,11 @@ pub fn open(board: &Board, window: &mut Window, cx: &mut App) {
     });
     let buttons = Buttons {
         cancel_id: "class-settings-cancel",
-        cancel_label: texts::CANCEL,
+        cancel_label: texts::cancel(),
         cancel: close.clone(),
         escape: close,
         confirm_id: "class-settings-save",
-        confirm_label: texts::SAVE,
+        confirm_label: texts::save(),
         confirm: save,
     };
     let focus = cx.focus_handle();
@@ -79,16 +79,16 @@ fn title(list: &Entity<List>, cx: &App) -> impl IntoElement + use<> {
         .flex()
         .items_center()
         .gap_2()
-        .child(texts::CLASS_SETTINGS)
+        .child(texts::class_settings())
         .child(
             div()
                 .flex_1()
                 .text_xs()
                 .text_color(cx.theme().muted_foreground)
-                .child(texts::CLASS_SETTINGS_HINT),
+                .child(texts::class_settings_hint()),
         )
-        .child(button("class-settings-all", texts::ENABLE_ALL, true))
-        .child(button("class-settings-none", texts::DISABLE_ALL, false))
+        .child(button("class-settings-all", texts::enable_all(), true))
+        .child(button("class-settings-none", texts::disable_all(), false))
 }
 
 struct List {
@@ -157,10 +157,10 @@ impl List {
             .children(self.draft.is_taken(class).then(|| {
                 div()
                     .id(("class-shortcut-problem", class))
-                    .aria_label(texts::KEY_TAKEN)
+                    .aria_label(texts::key_taken())
                     .text_xs()
                     .text_color(cx.theme().danger)
-                    .child(texts::KEY_TAKEN)
+                    .child(texts::key_taken())
                     .test_support()
             }))
     }
@@ -213,7 +213,7 @@ impl Render for List {
             .max_h(MAX_LIST_HEIGHT)
             .overflow_y_scroll()
             .text_sm()
-            .children(names.is_empty().then_some(texts::NO_CLASSES))
+            .children(names.is_empty().then_some(texts::no_classes()))
             .children(rows)
     }
 }
