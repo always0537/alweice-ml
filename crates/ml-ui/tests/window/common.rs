@@ -2,6 +2,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::Cursor;
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::thread;
 use std::time::Duration;
 
@@ -20,6 +21,7 @@ use tempfile::TempDir;
 
 pub use crate::fake_mode::{ALWAYS, MODE_FILE, NEEDS_FILE};
 use crate::fake_mode::{Lines, Log, modes};
+use crate::fake_updates::FakeUpdates;
 
 /// Other programs can only read the file as long as the result exists.
 pub fn hold(file: &Path) -> File {
@@ -156,7 +158,21 @@ impl<'a> Screen<'a> {
         screen
     }
 
+    pub fn start_with(
+        updates: Arc<FakeUpdates>,
+        place: &Place,
+        cx: &'a mut TestAppContext,
+    ) -> Self {
+        let screen = Self::open_window(updates, place, cx);
+        screen.cx.run_until_parked();
+        screen
+    }
+
     pub fn start_without_waiting(place: &Place, cx: &'a mut TestAppContext) -> Self {
+        Self::open_window(Arc::default(), place, cx)
+    }
+
+    fn open_window(updates: Arc<FakeUpdates>, place: &Place, cx: &'a mut TestAppContext) -> Self {
         // The thread that writes files wakes the window, at the latest when it ends.
         cx.executor().allow_parking();
         cx.update(gpui_kit::init);
@@ -164,7 +180,7 @@ impl<'a> Screen<'a> {
         let files = place.files();
         let log = Log::default();
         let window = cx.open_window(size(px(1200.0), px(800.0)), |window, cx| {
-            let view = cx.new(|cx| MainView::new(modes(&log), files, window, cx));
+            let view = cx.new(|cx| MainView::new(modes(&log), files, updates, window, cx));
             log.watch(&view);
             Root::new(view, window, cx)
         });

@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
@@ -20,7 +20,10 @@ use ml_label::{BoxLabels, LabelBox};
 use ml_session::{Fit, Mode, ModeId, Saver};
 use ml_ui::keys::Command;
 use ml_ui::view::{self, View};
-use ml_ui::{Desk, Files, Language, MainView, ModeView, Work, set_language};
+use ml_ui::{
+    Check, Desk, Files, Language, MainView, ModeView, Problem, Release, Start, Updates, Version,
+    Work, set_language,
+};
 use tempfile::TempDir;
 
 /// The size of the images, unless a test needs another one.
@@ -156,6 +159,32 @@ impl ModeView for TestMode {
     }
 }
 
+/// These tests are not about updates.
+struct NoUpdates;
+
+impl Updates for NoUpdates {
+    fn current(&self) -> &Version {
+        const { &Version::new(1, 2, 3) }
+    }
+
+    fn check(&self) -> Result<Check, Problem> {
+        Ok(Check::UpToDate)
+    }
+
+    fn download(
+        &self,
+        _: &Release,
+        _: &AtomicBool,
+        _: &dyn Fn(u64, u64),
+    ) -> Result<Start, Problem> {
+        panic!("this test does not download anything");
+    }
+
+    fn is_alone(&self) -> bool {
+        true
+    }
+}
+
 pub struct Screen<'a> {
     pub cx: &'a mut TestAppContext,
     window: AnyWindowHandle,
@@ -213,8 +242,9 @@ impl<'a> Screen<'a> {
             saver: saver.clone(),
             lists: lists.clone(),
         });
+        let updates = Arc::new(NoUpdates);
         let window = cx.open_window(size(px(window.0), px(window.1)), |window, cx| {
-            let view = cx.new(|cx| MainView::new(vec![mode], files, window, cx));
+            let view = cx.new(|cx| MainView::new(vec![mode], files, updates, window, cx));
             Root::new(view, window, cx)
         });
         cx.run_until_parked();

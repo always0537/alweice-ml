@@ -15,6 +15,17 @@ fn the_files_are_in_the_app_data_folder() {
     );
 }
 
+#[test]
+fn updates_are_downloaded_where_the_uninstaller_looks() {
+    let installer = include_str!("../../../installer/alweice-ml.iss");
+    let line = r#"Type: filesandordirs; Name: "{localappdata}\Alweice-ML\update""#;
+    assert!(installer.lines().any(|found| found == line));
+    assert_eq!(
+        update_folder(r"D:\Data\Local"),
+        PathBuf::from(r"D:\Data\Local\Alweice-ML\update")
+    );
+}
+
 /// An icon that is missing leaves an empty button.
 #[test]
 fn every_icon_is_there() {

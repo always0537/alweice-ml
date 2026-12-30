@@ -1,7 +1,7 @@
 use gpui_kit::component::WindowExt;
 use gpui_kit::component::notification::{Notification, NotificationType};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, SharedString, TestSupportExt, Window, div};
+use gpui_kit::{AnyElement, App, SharedString, TestSupportExt, Window, div};
 
 /// The folder cannot be opened.
 pub struct FolderNotice;
@@ -14,6 +14,9 @@ struct MoveNotice;
 
 /// How packing a folder ended.
 struct PackNotice;
+
+/// A newer version of the app.
+struct UpdateNotice;
 
 /// Some files could not be saved.
 struct FailedSavesNotice;
@@ -68,6 +71,22 @@ pub fn clear_pack(window: &mut Window, cx: &mut App) {
     window.remove_notification::<PackNotice>(cx);
 }
 
+/// `content` is called each time the notice is drawn.
+pub fn show_update(
+    type_: NotificationType,
+    closable: bool,
+    content: impl Fn(&mut App) -> AnyElement + 'static,
+    window: &mut Window,
+    cx: &mut App,
+) {
+    let notice = build_with::<UpdateNotice>(type_, content);
+    window.push_notification(notice.closable(closable), cx);
+}
+
+pub fn clear_update(window: &mut Window, cx: &mut App) {
+    window.remove_notification::<UpdateNotice>(cx);
+}
+
 pub fn clear(window: &mut Window, cx: &mut App) {
     clear_move(window, cx);
     window.remove_notification::<FolderNotice>(cx);
@@ -79,19 +98,26 @@ fn build<Kind: 'static>(
     type_: NotificationType,
     text: impl Fn() -> String + 'static,
 ) -> Notification {
+    // Tests cannot find the text given to `message`.
+    build_with::<Kind>(type_, move |_| {
+        let text = SharedString::from(text());
+        div()
+            .id(id)
+            .aria_label(text.clone())
+            .text_sm()
+            .child(text)
+            .test_support()
+            .into_any_element()
+    })
+}
+
+fn build_with<Kind: 'static>(
+    type_: NotificationType,
+    content: impl Fn(&mut App) -> AnyElement + 'static,
+) -> Notification {
     Notification::new()
         .id::<Kind>()
         .with_type(type_)
         .autohide(false)
-        // Tests cannot find the text given to `message`.
-        .content(move |_, _, _| {
-            let text = SharedString::from(text());
-            div()
-                .id(id)
-                .aria_label(text.clone())
-                .text_sm()
-                .child(text)
-                .test_support()
-                .into_any_element()
-        })
+        .content(move |_, _, cx| content(cx))
 }

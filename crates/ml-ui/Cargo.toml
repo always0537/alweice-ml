@@ -12,6 +12,7 @@ image.workspace = true
 ml-files = { path = "../ml-files" }
 ml-image = { path = "../ml-image" }
 ml-session = { path = "../ml-session" }
+ml-update = { path = "../ml-update" }
 
 [dev-dependencies]
 gpui-kit = { workspace = true, features = ["test-support"] }

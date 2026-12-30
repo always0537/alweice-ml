@@ -7,6 +7,7 @@ use gpui_kit::{ElementId, MouseButton, TestAppContext, point, px};
 use ml_files::{load_settings, save_language};
 
 use crate::common::{Place, STAYED, Screen, hold, places};
+use crate::fake_updates::CURRENT;
 
 const TABS: [&str; 3] = ["settings-general", "settings-shortcuts", "settings-about"];
 
@@ -119,10 +120,7 @@ fn about_shows_the_version(cx: &mut TestAppContext) {
     screen.click("settings-about");
     assert!(screen.is_on("settings-about"));
     screen.assert_label("about-name", "Alweice-ML");
-    screen.assert_label(
-        "about-version",
-        &format!("版本 {}", env!("CARGO_PKG_VERSION")),
-    );
+    screen.assert_label("about-version", &format!("版本 {CURRENT}"));
     screen.assert_label("about-license", "授權：MIT");
     screen.click("about-github");
     assert_eq!(

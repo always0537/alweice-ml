@@ -9,12 +9,18 @@ publish = false
 name = "alweice-ml"
 path = "src/main.rs"
 
+[features]
+# See the feature of ml-update. A program with it answers `--version` differently, so
+# nothing makes an installer of it.
+test-source = ["ml-update/test-source"]
+
 [dependencies]
 gpui-kit.workspace = true
 ml-mode-attr = { path = "../ml-mode-attr" }
 ml-mode-box = { path = "../ml-mode-box" }
 ml-mode-char = { path = "../ml-mode-char" }
 ml-ui = { path = "../ml-ui" }
+ml-update = { path = "../ml-update" }
 windows-sys.workspace = true
 
 [dev-dependencies]

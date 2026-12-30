@@ -22,10 +22,28 @@ fn a_held_mutex_can_be_found_and_held_again() {
     let name = format!(r"Local\Alweice-ML-test-{}", process::id());
     assert!(!exists(&name));
 
-    hold_mutex(&name).unwrap();
+    let first = hold_mutex(&name).unwrap();
     assert!(exists(&name));
 
-    hold_mutex(&name).unwrap();
+    let second = hold_mutex(&name).unwrap();
+    drop(first);
+    assert!(exists(&name));
+    drop(second);
+    assert!(!exists(&name));
+}
+
+#[test]
+fn another_handle_is_noticed_as_long_as_it_is_open() {
+    let name = format!(r"Local\Alweice-ML-test-alone-{}", process::id());
+    let mutex = hold_mutex(&name).unwrap();
+    assert!(mutex.is_alone());
+
+    let other = hold_mutex(&name).unwrap();
+    assert!(!mutex.is_alone());
+    assert!(!other.is_alone());
+
+    drop(other);
+    assert!(mutex.is_alone());
     assert!(exists(&name));
 }
 

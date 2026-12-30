@@ -7,6 +7,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use ml_files::ImageFile;
+use ml_update::{Problem, Version};
 
 use crate::keys::Command;
 use crate::language::{Language, plural, text, with_key};
@@ -253,6 +254,95 @@ pub fn close() -> &'static str {
 
 pub fn settings() -> &'static str {
     text("設定", "Settings")
+}
+
+pub fn settings_with_update(version: &Version) -> String {
+    text_format!(
+        "設定（有新版本 {version}）",
+        "Settings (version {version} is available)"
+    )
+}
+
+pub fn check_for_updates() -> &'static str {
+    text("檢查更新", "Check for updates")
+}
+
+pub fn checking_for_updates() -> &'static str {
+    text("檢查中…", "Checking…")
+}
+
+pub fn up_to_date() -> &'static str {
+    text("目前為最新版本", "This is the newest version")
+}
+
+pub fn not_checked(reason: &str) -> String {
+    text_format!(
+        "無法檢查更新：{reason}",
+        "Updates could not be checked: {reason}"
+    )
+}
+
+pub fn new_version(version: &Version) -> String {
+    text_format!("有新版本 {version}", "Version {version} is available")
+}
+
+/// Why a check for updates failed. A check never fails with the last two.
+pub fn check_problem(problem: &Problem) -> String {
+    let text = match problem {
+        Problem::Offline(reason) => {
+            return text_format!(
+                "連不上更新的網站：{reason}",
+                "The site with the updates cannot be reached: {reason}"
+            );
+        }
+        Problem::Io(reason) => reason,
+        Problem::NoKey => no_update_key(),
+        Problem::NotFound => text("找不到已經發佈的版本", "No published version was found"),
+        Problem::Invalid => text(
+            "更新的網站回的內容不對",
+            "The site with the updates gave a wrong answer",
+        ),
+        Problem::NoSpace => disk_full(),
+        Problem::Cancelled => cancel(),
+    };
+    text.to_string()
+}
+
+/// Why an update stopped.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "nothing downloads an update yet")
+)]
+pub fn update_problem(problem: &Problem) -> String {
+    let text = match problem {
+        Problem::Offline(reason) => {
+            return text_format!("下載中斷：{reason}", "The download broke off: {reason}");
+        }
+        Problem::Io(reason) => reason,
+        Problem::NoKey => no_update_key(),
+        Problem::NotFound => text(
+            "找不到這個版本的安裝檔",
+            "The installer of this version was not found",
+        ),
+        Problem::Invalid => text(
+            "下載的檔案不完整或被改過，沒有安裝",
+            "The downloaded file is incomplete or was changed, so it was not installed",
+        ),
+        Problem::NoSpace => disk_full(),
+        Problem::Cancelled => cancel(),
+    };
+    text.to_string()
+}
+
+fn no_update_key() -> &'static str {
+    text(
+        "這個版本沒有更新用的金鑰，請到下載頁手動安裝",
+        "This version has no key for updates. Install the new one from the download page",
+    )
+}
+
+fn disk_full() -> &'static str {
+    text("磁碟空間不夠", "The disk is full")
 }
 
 pub fn general() -> &'static str {

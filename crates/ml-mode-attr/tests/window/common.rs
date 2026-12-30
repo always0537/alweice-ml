@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex};
 use std::time::SystemTime;
 
@@ -16,7 +17,10 @@ use image::{Rgb, RgbImage};
 use ml_mode_attr::AttrMode;
 use ml_session::{Fit, Mode, ModeId, Saver};
 use ml_ui::keys::Command;
-use ml_ui::{Desk, Files, Language, MainView, ModeView, Work, set_language};
+use ml_ui::{
+    Check, Desk, Files, Language, MainView, ModeView, Problem, Release, Start, Updates, Version,
+    Work, set_language,
+};
 use tempfile::TempDir;
 
 /// 2, 3 and 2 items.
@@ -116,6 +120,32 @@ impl ModeView for TestMode {
     }
 }
 
+/// These tests are not about updates.
+struct NoUpdates;
+
+impl Updates for NoUpdates {
+    fn current(&self) -> &Version {
+        const { &Version::new(1, 2, 3) }
+    }
+
+    fn check(&self) -> Result<Check, Problem> {
+        Ok(Check::UpToDate)
+    }
+
+    fn download(
+        &self,
+        _: &Release,
+        _: &AtomicBool,
+        _: &dyn Fn(u64, u64),
+    ) -> Result<Start, Problem> {
+        panic!("this test does not download anything");
+    }
+
+    fn is_alone(&self) -> bool {
+        true
+    }
+}
+
 pub struct Screen<'a> {
     pub cx: &'a mut TestAppContext,
     window: AnyWindowHandle,
@@ -149,8 +179,9 @@ impl<'a> Screen<'a> {
             before_start,
             saver: saver.clone(),
         });
+        let updates = Arc::new(NoUpdates);
         let window = cx.open_window(size(px(1200.0), px(800.0)), |window, cx| {
-            let view = cx.new(|cx| MainView::new(vec![mode], files, window, cx));
+            let view = cx.new(|cx| MainView::new(vec![mode], files, updates, window, cx));
             Root::new(view, window, cx)
         });
         cx.run_until_parked();

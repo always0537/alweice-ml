@@ -66,3 +66,41 @@ fn a_half_of_the_last_digit_is_rounded_up() {
         assert_eq!(percent(part, whole), expected, "{part} / {whole}");
     }
 }
+
+#[test]
+fn a_failed_check_or_update_says_why() {
+    let reason = || "no route".to_string();
+    let no_key = "這個版本沒有更新用的金鑰，請到下載頁手動安裝";
+    // What cannot happen has no text of its own.
+    for (problem, check, update) in [
+        (Problem::NoKey, Some(no_key), Some(no_key)),
+        (
+            Problem::Offline(reason()),
+            Some("連不上更新的網站：no route"),
+            Some("下載中斷：no route"),
+        ),
+        (
+            Problem::NotFound,
+            Some("找不到已經發佈的版本"),
+            Some("找不到這個版本的安裝檔"),
+        ),
+        (
+            Problem::Invalid,
+            Some("更新的網站回的內容不對"),
+            Some("下載的檔案不完整或被改過，沒有安裝"),
+        ),
+        (Problem::NoSpace, None, Some("磁碟空間不夠")),
+        (Problem::Io(reason()), Some("no route"), Some("no route")),
+        (Problem::Cancelled, None, None),
+    ] {
+        for (found, expected) in [
+            (check_problem(&problem), check),
+            (update_problem(&problem), update),
+        ] {
+            assert_ne!(found, up_to_date(), "{problem:?}");
+            if let Some(expected) = expected {
+                assert_eq!(found, expected, "{problem:?}");
+            }
+        }
+    }
+}

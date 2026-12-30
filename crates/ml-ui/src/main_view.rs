@@ -4,9 +4,12 @@ mod moving_files;
 mod notice;
 mod opening;
 mod packing;
+#[cfg(test)]
+mod test_screen;
 mod toolbar;
 mod trash;
 mod unsaved;
+mod updating;
 mod work_time;
 mod working;
 
@@ -35,14 +38,17 @@ use crate::mode_view::ModeView;
 use crate::settings;
 use crate::texts;
 use crate::thumbnails::{Empty, List, Picked, Thumbnails};
+use crate::updates::Updates;
 
 pub use notice::show as show_notice;
+pub use updating::about as about_update;
 
 use moving_files::{Deleted, Moving};
 use opening::Scanning;
 use packing::Packing;
 use toolbar::tool;
 use trash::Outside;
+use updating::Updating;
 use work_time::WorkTime;
 use working::Working;
 
@@ -83,6 +89,7 @@ pub struct MainView {
     scanning: Option<Scanning>,
     moving: Option<Moving>,
     packing: Option<Packing>,
+    updating: Updating,
     /// What was deleted since the folder was opened and can be restored, the last one
     /// at the end.
     deleted: Vec<Deleted>,
@@ -100,6 +107,7 @@ impl MainView {
     pub fn new(
         modes: Vec<Arc<dyn ModeView>>,
         files: Files,
+        updates: Arc<dyn Updates>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -166,6 +174,7 @@ impl MainView {
             scanning: None,
             moving: None,
             packing: None,
+            updating: Updating::new(updates),
             deleted: Vec::new(),
             lost_labels: Vec::new(),
             time: WorkTime::default(),
@@ -175,6 +184,7 @@ impl MainView {
         };
         this.watch_failed_saves(window, cx);
         Self::count_time(cx);
+        Self::check_after_start(window, cx);
         if let Some(folder) = this.session.folder_to_reopen() {
             this.open_folder(folder, window, cx);
         }
@@ -218,10 +228,16 @@ impl MainView {
         settings::open(
             self.modes.clone(),
             self.settings_file.clone(),
+            cx.weak_entity(),
             self.dialog_closer(cx),
             window,
             cx,
         );
+    }
+
+    /// The version of the app that runs.
+    pub fn version(&self) -> String {
+        self.updating.current().to_string()
     }
 
     fn mode(&self) -> Option<&Arc<dyn ModeView>> {

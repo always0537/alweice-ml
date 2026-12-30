@@ -1,5 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use std::time::Duration;
 
 use gpui_kit::base::Root;
@@ -10,7 +12,7 @@ use gpui_kit::{
     size,
 };
 use image::{Rgb, RgbImage};
-use ml_ui::Files;
+use ml_ui::{Check, Files, Problem, Release, Start, Updates, Version};
 use serde_json::Value;
 use tempfile::TempDir;
 
@@ -71,6 +73,32 @@ impl Place {
     }
 }
 
+/// These tests are not about updates.
+struct NoUpdates;
+
+impl Updates for NoUpdates {
+    fn current(&self) -> &Version {
+        const { &Version::new(1, 2, 3) }
+    }
+
+    fn check(&self) -> Result<Check, Problem> {
+        Ok(Check::UpToDate)
+    }
+
+    fn download(
+        &self,
+        _: &Release,
+        _: &AtomicBool,
+        _: &dyn Fn(u64, u64),
+    ) -> Result<Start, Problem> {
+        panic!("this test does not download anything");
+    }
+
+    fn is_alone(&self) -> bool {
+        true
+    }
+}
+
 pub struct Screen<'a> {
     cx: &'a mut TestAppContext,
     window: AnyWindowHandle,
@@ -83,8 +111,9 @@ impl<'a> Screen<'a> {
         cx.update(gpui_kit::init);
         cx.update(|cx| cx.set_reduce_motion(true));
         let files = place.files();
+        let updates = Arc::new(NoUpdates);
         let window = cx.open_window(size(px(1200.0), px(800.0)), |window, cx| {
-            let view = ml_app::main_view(files, window, cx);
+            let view = ml_app::main_view(files, updates, window, cx);
             Root::new(view, window, cx)
         });
         cx.run_until_parked();
