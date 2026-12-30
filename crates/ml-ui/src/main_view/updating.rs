@@ -1,8 +1,9 @@
-//! Telling the user about a newer version.
+//! Telling the user about a newer version, and downloading it.
 //!
 //! The state is only here. The notice, the button of the settings and the settings
 //! themselves read it while they are drawn.
 
+mod download;
 mod screen;
 #[cfg(test)]
 mod tests;
@@ -19,6 +20,8 @@ use crate::texts;
 use crate::updates::Updates;
 
 pub use screen::about;
+
+use download::Download;
 
 /// Not at once, so that the check does not slow down the start.
 const CHECK_AFTER: Duration = Duration::from_secs(5);
@@ -39,12 +42,25 @@ enum State {
     UpToDate,
     CheckFailed(Problem),
     New(Release),
+    Downloading(Release, Download),
+    /// There was no update, and why.
+    Stopped(Release, Problem),
 }
 
 /// What makes a notice another one. The rest only changes the text in it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Notice {
     New,
+    Downloading,
+    Stopped,
+}
+
+/// What the user can do about a newer version.
+#[derive(Clone, Copy)]
+enum Offer {
+    Update,
+    Retry,
+    Cancel,
 }
 
 impl Updating {
@@ -61,19 +77,39 @@ impl Updating {
 
     /// The version that the user can get.
     fn newer(&self) -> Option<&Version> {
-        match &self.state {
-            State::New(release) => Some(&release.version),
-            _ => None,
-        }
+        self.state.release().map(|release| &release.version)
     }
 }
 
 impl State {
+    fn release(&self) -> Option<&Release> {
+        match self {
+            Self::NotChecked | Self::Checking { .. } | Self::UpToDate | Self::CheckFailed(_) => {
+                None
+            }
+            Self::New(release) | Self::Downloading(release, _) | Self::Stopped(release, _) => {
+                Some(release)
+            }
+        }
+    }
+
     fn notice(&self) -> Option<Notice> {
         match self {
+            Self::NotChecked | Self::Checking { .. } | Self::UpToDate | Self::CheckFailed(_) => {
+                None
+            }
             Self::New(_) => Some(Notice::New),
-            _ => None,
+            Self::Downloading(..) => Some(Notice::Downloading),
+            Self::Stopped(..) => Some(Notice::Stopped),
         }
+    }
+
+    fn offer(&self) -> Option<Offer> {
+        self.notice().map(|notice| match notice {
+            Notice::New => Offer::Update,
+            Notice::Downloading => Offer::Cancel,
+            Notice::Stopped => Offer::Retry,
+        })
     }
 
     fn can_check(&self) -> bool {
@@ -93,6 +129,11 @@ impl State {
             Self::UpToDate => Some(texts::up_to_date().to_string()),
             Self::CheckFailed(problem) => Some(texts::not_checked(&texts::check_problem(problem))),
             Self::New(release) => Some(texts::new_version(&release.version)),
+            Self::Downloading(release, download) => Some(texts::downloading(
+                &release.version,
+                &download.amount.text(),
+            )),
+            Self::Stopped(_, problem) => Some(texts::not_updated(&texts::update_problem(problem))),
         }
     }
 }
@@ -152,6 +193,20 @@ impl MainView {
             Err(problem) => State::CheckFailed(problem),
         };
         self.set_updating(state, window, cx);
+    }
+
+    /// Does nothing while an update is on its way.
+    fn update_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let State::New(release) | State::Stopped(release, _) = &self.updating.state {
+            self.download_update(release.clone(), window, cx);
+        }
+    }
+
+    /// The user can start it again later.
+    pub(super) fn stop_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        if let State::Downloading(release, _) = &self.updating.state {
+            self.set_updating(State::New(release.clone()), window, cx);
+        }
     }
 
     /// A notice that the user closed stays closed until there is another one to show.

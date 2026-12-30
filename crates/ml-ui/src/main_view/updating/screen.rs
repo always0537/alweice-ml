@@ -1,15 +1,16 @@
 //! How an update looks: in its notice, on the button of the settings and in the
 //! settings.
 
-use gpui_kit::component::ActiveTheme;
-use gpui_kit::component::button::Button;
+use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::notification::NotificationType;
+use gpui_kit::component::{ActiveTheme, Disableable, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    AnyElement, App, Context, Entity, SharedString, TestSupportExt, WeakEntity, Window, div, px,
+    AnyElement, App, ClickEvent, Context, Entity, SharedString, TestSupportExt, WeakEntity, Window,
+    div, px,
 };
 
-use super::Notice;
+use super::{Notice, Offer};
 use crate::main_view::{MainView, notice};
 use crate::texts;
 
@@ -26,6 +27,8 @@ impl MainView {
         };
         let (type_, closable) = match notice {
             Notice::New => (NotificationType::Info, true),
+            Notice::Downloading => (NotificationType::Info, false),
+            Notice::Stopped => (NotificationType::Error, true),
         };
         let this = cx.weak_entity();
         let content = move |cx: &mut App| notice_content(&this, cx);
@@ -60,29 +63,72 @@ impl MainView {
 }
 
 /// Empty while a notice disappears that has nothing to say any more.
-fn notice_content(this: &WeakEntity<MainView>, cx: &App) -> AnyElement {
-    let text = this.upgrade().and_then(|this| {
-        let state = &this.read(cx).updating.state;
-        state.notice().and_then(|_| state.text())
-    });
+fn notice_content(main_view: &WeakEntity<MainView>, cx: &App) -> AnyElement {
+    let state = main_view
+        .read_with(cx, |this, _| {
+            let state = &this.updating.state;
+            state.text().zip(state.offer())
+        })
+        .ok()
+        .flatten();
+    let Some((text, offer)) = state else {
+        return div().into_any_element();
+    };
+    let button = match offer {
+        Offer::Update => Button::new("update-now")
+            .primary()
+            .label(texts::update_now())
+            .on_click(act(main_view, MainView::update_now)),
+        Offer::Retry => Button::new("update-now")
+            .label(texts::retry())
+            .on_click(act(main_view, MainView::update_now)),
+        Offer::Cancel => Button::new("update-cancel")
+            .label(texts::cancel())
+            .on_click(act(main_view, MainView::stop_update)),
+    };
     div()
-        .children(text.map(|text| line("notice-update", text)))
+        .flex()
+        .flex_col()
+        .items_start()
+        .gap_2()
+        .child(line("notice-update", text))
+        .child(button.small())
         .into_any_element()
 }
 
-/// The part of the settings about updates.
-pub fn about(main_view: &Entity<MainView>, cx: &App) -> impl IntoElement + use<> {
+/// The part of the settings about updates. Updating closes them, so it has to wait while
+/// `keys_changed`: the user would lose the keys that are not saved.
+pub fn about(
+    main_view: &Entity<MainView>,
+    keys_changed: bool,
+    cx: &App,
+) -> impl IntoElement + use<> {
     let state = &main_view.read(cx).updating.state;
+    let main_view = &main_view.downgrade();
     let check = state.can_check().then(|| {
-        let main_view = main_view.downgrade();
         Button::new("about-check")
             .label(texts::check_for_updates())
-            .on_click(move |_, window, cx| {
-                main_view
-                    .update(cx, |this, cx| this.check_now(window, cx))
-                    .ok();
-            })
+            .on_click(act(main_view, MainView::check_now))
     });
+    let update = |label| {
+        Button::new("about-update-now")
+            .label(label)
+            .disabled(keys_changed)
+            .on_click(act(main_view, |this, window, cx| {
+                this.close_dialog(window, cx);
+                this.update_now(window, cx);
+            }))
+    };
+    let offer = state.offer();
+    let button = offer.map(|offer| match offer {
+        Offer::Update => update(texts::update_now()).primary(),
+        Offer::Retry => update(texts::retry()),
+        Offer::Cancel => Button::new("about-update-cancel")
+            .label(texts::cancel())
+            .on_click(act(main_view, MainView::stop_update)),
+    });
+    let must_save = keys_changed && matches!(offer, Some(Offer::Update | Offer::Retry));
+    let note = must_save.then(|| line("about-update-keys", texts::keys_not_saved().to_string()));
     div()
         .flex()
         .flex_col()
@@ -90,6 +136,24 @@ pub fn about(main_view: &Entity<MainView>, cx: &App) -> impl IntoElement + use<>
         .gap_2()
         .children(state.text().map(|text| line("about-update", text)))
         .children(check)
+        .child(
+            div()
+                .flex()
+                .items_center()
+                .gap_2()
+                .children(button)
+                .children(note),
+        )
+}
+
+fn act(
+    main_view: &WeakEntity<MainView>,
+    act: impl Fn(&mut MainView, &mut Window, &mut Context<MainView>) + 'static,
+) -> impl Fn(&ClickEvent, &mut Window, &mut App) + 'static {
+    let main_view = main_view.clone();
+    move |_, window, cx| {
+        main_view.update(cx, |this, cx| act(this, window, cx)).ok();
+    }
 }
 
 fn line(id: &'static str, text: String) -> impl IntoElement {

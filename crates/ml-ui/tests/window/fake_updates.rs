@@ -5,6 +5,8 @@ use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use ml_ui::{Check, Problem, Release, Start, Updates, Version};
 
+type Download = dyn FnMut(&dyn Fn(u64, u64)) -> Result<Start, Problem> + Send;
+
 /// The version that runs.
 pub const CURRENT: Version = Version::new(1, 2, 3);
 pub const NEWER: Version = Version::new(1, 3, 0);
@@ -17,6 +19,8 @@ pub struct FakeUpdates {
     current: Version,
     answer: Mutex<Result<Check, Problem>>,
     checks: AtomicUsize,
+    download: Mutex<Box<Download>>,
+    downloads: AtomicUsize,
 }
 
 impl Default for FakeUpdates {
@@ -31,11 +35,25 @@ impl FakeUpdates {
             current: CURRENT,
             answer: Mutex::new(answer),
             checks: AtomicUsize::new(0),
+            download: Mutex::new(Box::new(|_| panic!("this test does not download anything"))),
+            downloads: AtomicUsize::new(0),
         }
     }
 
     pub fn set_answer(&self, answer: Result<Check, Problem>) {
         *self.answer.lock().unwrap() = answer;
+    }
+
+    pub fn on_download(
+        &self,
+        download: impl FnMut(&dyn Fn(u64, u64)) -> Result<Start, Problem> + Send + 'static,
+    ) {
+        *self.download.lock().unwrap() = Box::new(download);
+    }
+
+    /// How many downloads have begun and were not cancelled before that.
+    pub fn downloads(&self) -> usize {
+        self.downloads.load(Ordering::Relaxed)
     }
 
     /// How many checks have begun.
@@ -56,11 +74,16 @@ impl Updates for FakeUpdates {
 
     fn download(
         &self,
-        _: &Release,
-        _: &AtomicBool,
-        _: &dyn Fn(u64, u64),
+        release: &Release,
+        cancel: &AtomicBool,
+        progress: &dyn Fn(u64, u64),
     ) -> Result<Start, Problem> {
-        panic!("this test does not download anything");
+        assert_eq!(release.version, NEWER);
+        if cancel.load(Ordering::Relaxed) {
+            return Err(Problem::Cancelled);
+        }
+        self.downloads.fetch_add(1, Ordering::Relaxed);
+        (self.download.lock().unwrap())(progress)
     }
 
     fn is_alone(&self) -> bool {

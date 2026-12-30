@@ -69,12 +69,14 @@ impl Draft {
     }
 
     /// `now` are the keys in use.
-    pub fn can_save(&self, now: &Keys) -> bool {
-        let is_changed = self
-            .keys
+    pub fn is_changed(&self, now: &Keys) -> bool {
+        self.keys
             .iter()
-            .any(|(command, key)| now.key(*command) != key);
-        is_changed && check(&self.keys).is_empty()
+            .any(|(command, key)| now.key(*command) != key)
+    }
+
+    pub fn can_save(&self, now: &Keys) -> bool {
+        self.is_changed(now) && check(&self.keys).is_empty()
     }
 
     /// What the settings file has to say. Leaves out the default keys.

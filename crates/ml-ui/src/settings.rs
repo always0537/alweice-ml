@@ -216,7 +216,10 @@ impl Settings {
             .gap_2()
             .child(line("about-name", NAME).test_support())
             .children(version)
-            .children(main_view.map(|main_view| about_update(&main_view, cx)))
+            .children(main_view.map(|main_view| {
+                let keys_changed = self.draft.is_changed(Keys::current(cx));
+                about_update(&main_view, keys_changed, cx)
+            }))
             .child(line("about-license", texts::license()).test_support())
             .child(
                 // The link of the components cannot be used with the keyboard.

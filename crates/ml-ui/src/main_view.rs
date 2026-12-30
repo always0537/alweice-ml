@@ -153,6 +153,7 @@ impl MainView {
         let quit = cx.on_app_quit(|this, cx| {
             // Nothing waits for it to stop. What it may leave behind is never packed.
             this.cancel_packing(cx);
+            this.updating.cancel_download();
             this.save_place_outside();
             this.save_all_time(cx);
             this.session.finish();

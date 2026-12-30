@@ -54,6 +54,8 @@ impl MainView {
     /// closes after that. When a zip is being made or something is not saved, asks
     /// the user.
     pub(super) fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        // Without asking: it can be downloaded again.
+        self.stop_update(window, cx);
         // Before everything else: what is known about the images is not right until
         // their files have arrived.
         if self.close_after_move() {

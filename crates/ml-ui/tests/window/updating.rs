@@ -6,7 +6,7 @@ use std::time::Duration;
 use gpui_kit::TestAppContext;
 use ml_ui::{Check, Language, Problem};
 
-use crate::common::{Place, Screen};
+use crate::common::{Place, Screen, lines, own_label, text};
 use crate::fake_updates::{FakeUpdates, newer};
 
 const NOTICE: &str = "notice-update";
@@ -108,5 +108,112 @@ fn about_tells_the_result_of_a_check(cx: &mut TestAppContext) {
     screen.assert_label(ABOUT, FOUND);
     assert!(!screen.shows("about-check"));
     screen.assert_label(NOTICE, FOUND);
+    screen.close();
+}
+
+impl<'a> Screen<'a> {
+    /// The app has found a newer version.
+    fn start_with_newer(
+        updates: &Arc<FakeUpdates>,
+        place: &Place,
+        cx: &'a mut TestAppContext,
+    ) -> Self {
+        updates.set_answer(Ok(newer()));
+        let mut screen = Self::start_with(updates.clone(), place, cx);
+        screen.wait(6_000);
+        screen.assert_label(NOTICE, FOUND);
+        screen
+    }
+}
+
+#[gpui_kit::test]
+fn labeling_goes_on_during_the_download(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = place.labeled_folder("a", 3);
+    let updates = Arc::new(FakeUpdates::default());
+    updates.on_download(|progress| {
+        progress(1, 2);
+        Err(Problem::NoSpace)
+    });
+    let mut screen = Screen::start_with_newer(&updates, &place, cx);
+    screen.open(&folder);
+
+    screen.click_without_waiting("update-now");
+    screen.assert_label(NOTICE, "正在下載 1.3.0：0%");
+    assert!(screen.shows("settings-badge"));
+    screen.press_without_waiting("x");
+    screen.press_without_waiting("right");
+    screen.assert_label("toolbar-position", "2 / 3");
+    let edited = format!("{}\nedited", own_label(0));
+    assert_eq!(screen.labels()[0], lines(&edited));
+    assert_eq!(updates.downloads(), 0, "the download ended too early");
+
+    screen.cx.run_until_parked();
+    screen.assert_label(NOTICE, "沒有更新：磁碟空間不夠");
+    screen.close();
+    assert_eq!(text(folder.join("000.txt")), Some(edited));
+}
+
+#[gpui_kit::test]
+fn a_download_can_be_cancelled(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = place.known_folder("a", 2);
+    let updates = Arc::new(FakeUpdates::default());
+    updates.on_download(|_| Err(Problem::Offline("no route".to_string())));
+    let mut screen = Screen::start_with_newer(&updates, &place, cx);
+    screen.open(&folder);
+
+    screen.click_without_waiting("update-now");
+    screen.click_without_waiting("update-cancel");
+    screen.assert_label(NOTICE, FOUND);
+    screen.cx.run_until_parked();
+    screen.assert_label(NOTICE, FOUND);
+
+    for downloads in [1, 2] {
+        screen.click("update-now");
+        assert_eq!(updates.downloads(), downloads);
+        screen.assert_label(NOTICE, "沒有更新：下載中斷：no route");
+        assert!(screen.shows("settings-badge"));
+    }
+    screen.press("right");
+    screen.assert_label("toolbar-position", "2 / 2");
+
+    screen.click_without_waiting("update-now");
+    screen.close();
+    assert_eq!(updates.downloads(), 2);
+}
+
+#[gpui_kit::test]
+fn the_settings_can_update_too(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let updates = Arc::new(FakeUpdates::default());
+    updates.on_download(|_| Err(Problem::NotFound));
+    let mut screen = Screen::start_with_newer(&updates, &place, cx);
+    screen.open_about();
+    screen.click_without_waiting("about-update-now");
+    assert!(!screen.shows("settings"));
+    screen.click_without_waiting("toolbar-settings");
+    screen.click_without_waiting("settings-about");
+    screen.assert_label(ABOUT, "正在下載 1.3.0：0%");
+    screen.click_without_waiting("about-update-cancel");
+    screen.assert_label(ABOUT, FOUND);
+
+    // Another command has this key, so the change cannot be saved either.
+    screen.click("settings-shortcuts");
+    screen.click(("shortcut", 1_usize));
+    screen.press("left");
+    assert!(screen.is_disabled("settings-save"));
+    screen.click("settings-about");
+    assert!(screen.is_disabled("about-update-now"));
+    screen.assert_label("about-update-keys", "快捷鍵的改動還沒儲存");
+    screen.click("settings-shortcuts");
+    screen.click("shortcuts-reset");
+    screen.click("settings-about");
+    assert!(!screen.shows("about-update-keys"));
+    screen.click("about-update-now");
+    assert!(!screen.shows("settings"));
+    screen.open_about();
+    screen.assert_label(ABOUT, "沒有更新：找不到這個版本的安裝檔");
+    screen.assert_label("about-update-now", "重試");
     screen.close();
 }

@@ -286,6 +286,29 @@ pub fn new_version(version: &Version) -> String {
     text_format!("有新版本 {version}", "Version {version} is available")
 }
 
+pub fn update_now() -> &'static str {
+    text("立即更新", "Update now")
+}
+
+/// `amount` is how much is there already.
+pub fn downloading(version: &Version, amount: &str) -> String {
+    text_format!(
+        "正在下載 {version}：{amount}",
+        "Downloading {version}: {amount}"
+    )
+}
+
+pub fn not_updated(reason: &str) -> String {
+    text_format!("沒有更新：{reason}", "Not updated: {reason}")
+}
+
+pub fn keys_not_saved() -> &'static str {
+    text(
+        "快捷鍵的改動還沒儲存",
+        "The changed shortcuts are not saved yet",
+    )
+}
+
 /// Why a check for updates failed. A check never fails with the last two.
 pub fn check_problem(problem: &Problem) -> String {
     let text = match problem {
@@ -309,10 +332,6 @@ pub fn check_problem(problem: &Problem) -> String {
 }
 
 /// Why an update stopped.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "nothing downloads an update yet")
-)]
 pub fn update_problem(problem: &Problem) -> String {
     let text = match problem {
         Problem::Offline(reason) => {
