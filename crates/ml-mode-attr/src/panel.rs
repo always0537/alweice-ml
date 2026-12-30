@@ -50,7 +50,7 @@ impl Panel {
             .gap_2()
             .px_3()
             .py_2()
-            .child(texts::ATTRIBUTES)
+            .child(texts::attributes())
             .children(count.map(|count| {
                 div()
                     .id("attributes-count")
@@ -78,8 +78,8 @@ impl Panel {
         };
         let state = self.board.state.read(cx);
         let about_label = match &state.stage {
-            Stage::Reading(_) => Some(message("attributes-message", texts::READING.into())),
-            Stage::Failed(reason) => Some(message("attributes-message", reason.into())),
+            Stage::Reading(_) => Some(message("attributes-message", texts::reading().into())),
+            Stage::Failed(problem) => Some(message("attributes-message", problem.text().into())),
             Stage::Ready(sheet) => match sheet.labels.read(cx).set().get(state.index) {
                 // There is nothing to see of an image that was deleted.
                 Label::Ready(_) | Label::Removed => None,
@@ -88,24 +88,24 @@ impl Panel {
                 }
                 Label::Unreadable(problem) => {
                     let reason = match problem {
-                        ReadProblem::NotText => texts::NOT_TEXT,
-                        ReadProblem::Other => texts::UNREADABLE,
+                        ReadProblem::NotText => texts::not_text(),
+                        ReadProblem::Other => texts::unreadable(),
                     };
                     Some(LockedPanel::new(reason.into()).into_any_element())
                 }
-                Label::Unread => Some(message("attributes-message", texts::READING.into())),
+                Label::Unread => Some(message("attributes-message", texts::reading().into())),
             },
         };
         let read_only = self
             .read_only
-            .then(|| message("attributes-read-only", texts::READ_ONLY.into()));
+            .then(|| message("attributes-read-only", texts::read_only().into()));
         about_label.into_iter().chain(read_only).collect()
     }
 
     fn foreign(&self, attributes: &Attributes, index: usize) -> LockedPanel {
         let reason = match attributes.problem {
             Some(ChoicesError::Length { expected, found }) => texts::wrong_length(expected, found),
-            _ => texts::OTHER_CHARACTERS.to_string(),
+            _ => texts::other_characters().to_string(),
         };
         let panel = LockedPanel::new(reason.into());
         if self.read_only {
@@ -183,7 +183,7 @@ impl Render for Panel {
     fn render(&mut self, _: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
         div()
             .id("attr-panel")
-            .aria_label(texts::ATTRIBUTES)
+            .aria_label(texts::attributes())
             .size_full()
             .flex()
             .flex_col()

@@ -48,7 +48,7 @@ impl FilterPanel {
             .px_3()
             .py_2()
             .child(Icon::new(IconName::Funnel).small())
-            .child(div().flex_1().child(texts::FILTER))
+            .child(div().flex_1().child(texts::filter()))
             .children(result.map(|result| {
                 div()
                     .id("attributes-filter-count")
@@ -63,8 +63,8 @@ impl FilterPanel {
                     .xsmall()
                     .ghost()
                     .icon(IconName::RotateCcw)
-                    .tooltip(texts::CLEAR_FILTER)
-                    .accessibility_label(texts::CLEAR_FILTER)
+                    .tooltip(texts::clear_filter())
+                    .accessibility_label(texts::clear_filter())
                     .on_click(move |_, _, cx| {
                         board.change_filter(cx, |conditions, _| *conditions = Default::default());
                     }),
@@ -76,11 +76,15 @@ impl FilterPanel {
         let current = state.conditions().status;
         let is_ready = matches!(state.stage, Stage::Ready(_));
         let buttons = [
-            ("attributes-status-any", texts::ANY_STATUS, Status::Any),
-            ("attributes-status-labeled", texts::LABELED, Status::Labeled),
+            ("attributes-status-any", texts::any_status(), Status::Any),
+            (
+                "attributes-status-labeled",
+                texts::labeled(),
+                Status::Labeled,
+            ),
             (
                 "attributes-status-unlabeled",
-                texts::UNLABELED,
+                texts::unlabeled(),
                 Status::Unlabeled,
             ),
         ]
@@ -99,7 +103,7 @@ impl FilterPanel {
             .gap_2()
             .px_3()
             .py_2()
-            .child(texts::STATUS)
+            .child(texts::status())
             .child(div().flex().gap_1().children(buttons))
     }
 
@@ -166,9 +170,9 @@ impl FilterPanel {
             div().min_w_0().truncate().child(text).into_any_element()
         };
         let buttons = [
-            ("attributes-any", "—", texts::ANY, Want::Any),
-            ("attributes-has", "✓", texts::HAS, Want::Has),
-            ("attributes-not", "✗", texts::HAS_NOT, Want::Not),
+            ("attributes-any", "—", texts::any(), Want::Any),
+            ("attributes-has", "✓", texts::has(), Want::Has),
+            ("attributes-not", "✗", texts::has_not(), Want::Not),
         ]
         .map(|(id, sign, text, want)| {
             let board = self.board.clone();
@@ -209,7 +213,7 @@ impl Render for FilterPanel {
         }
         div()
             .id("attributes-filter")
-            .aria_label(texts::FILTER)
+            .aria_label(texts::filter())
             .flex_none()
             .w(WIDTH)
             .h_full()

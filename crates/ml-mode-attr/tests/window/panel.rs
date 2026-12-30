@@ -2,6 +2,7 @@ use std::fs;
 use std::path::Path;
 
 use gpui_kit::{TestAppContext, px};
+use ml_ui::Language;
 
 use crate::common::{Place, Screen, label_files};
 
@@ -106,4 +107,22 @@ fn broken_plates_are_reported(cx: &mut TestAppContext) {
         screen.close();
         assert_eq!(label_files(&folder), before);
     }
+}
+
+#[gpui_kit::test]
+fn the_reason_changes_its_language(cx: &mut TestAppContext) {
+    let break_plates: fn(&Path) = |root| {
+        let text = "single text GENDER Male Female\nsingle text AGE";
+        fs::write(root.join("plate.names"), text).unwrap();
+    };
+    let place = Place::new();
+    let folder = place.image_folder("a", 1, &[]);
+    let mut screen = Screen::open_after(break_plates, &place, &folder, cx);
+    screen.set_language(Language::English);
+    screen.assert_label(
+        "attributes-message",
+        "Line 2 of plate.names is not in the right format, so nothing can be labeled. \
+         Correct it and open the folder again.",
+    );
+    screen.close();
 }

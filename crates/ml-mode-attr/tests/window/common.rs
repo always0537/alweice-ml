@@ -15,7 +15,7 @@ use gpui_kit::{
 use image::{Rgb, RgbImage};
 use ml_mode_attr::AttrMode;
 use ml_session::{Fit, Mode, ModeId, Saver};
-use ml_ui::{Desk, Files, MainView, ModeView, Work};
+use ml_ui::{Desk, Files, Language, MainView, ModeView, Work, set_language};
 use tempfile::TempDir;
 
 /// 2, 3 and 2 items.
@@ -243,6 +243,12 @@ impl<'a> Screen<'a> {
             })
             .collect();
         assert_eq!(chosen, expected);
+    }
+
+    /// What the settings of the app do.
+    pub fn set_language(&mut self, language: Language) {
+        self.cx.update(|cx| set_language(language, cx));
+        self.cx.run_until_parked();
     }
 
     /// What was saved last for an image, even when it is not on the disk yet.
