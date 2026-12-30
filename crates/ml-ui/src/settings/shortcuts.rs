@@ -9,7 +9,7 @@ use gpui_kit::{
 };
 use ml_files::save_shortcuts;
 
-use super::draft::Pressed;
+use super::draft::{Draft, Pressed};
 use super::{Settings, line};
 use crate::keys::{Command, FIXED_KEYS, KeyProblem, Keys, fixed_label, key_text, set_keys};
 use crate::mode_view::ModeView;
@@ -92,6 +92,14 @@ impl Settings {
         cx.notify();
     }
 
+    /// Also stops waiting for a key: a click on a button does not take the focus away.
+    fn reset(&mut self, reset: impl FnOnce(&mut Draft), cx: &mut Context<Self>) {
+        reset(&mut self.draft);
+        self.recording = None;
+        self.save_problem = None;
+        cx.notify();
+    }
+
     pub(super) fn can_save(&self, cx: &App) -> bool {
         self.draft.can_save(Keys::current(cx))
     }
@@ -148,9 +156,7 @@ impl Settings {
                         .small()
                         .label(texts::reset_all_keys())
                         .on_click(cx.listener(|this, _, _, cx| {
-                            this.draft.reset_all();
-                            this.save_problem = None;
-                            cx.notify();
+                            this.reset(Draft::reset_all, cx);
                         })),
                 ),
             )
@@ -215,9 +221,7 @@ impl Settings {
                             .label(texts::reset_key())
                             .disabled(self.draft.is_default(command))
                             .on_click(cx.listener(move |this, _, _, cx| {
-                                this.draft.reset(command);
-                                this.save_problem = None;
-                                cx.notify();
+                                this.reset(|draft| draft.reset(command), cx);
                             })),
                     ),
             )

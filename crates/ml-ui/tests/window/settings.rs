@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use gpui_kit::test::{TestEventExt, TestWindowExt};
-use gpui_kit::{MouseButton, TestAppContext, point, px};
+use gpui_kit::{ElementId, MouseButton, TestAppContext, point, px};
 use ml_files::{load_settings, save_language};
 
 use crate::common::{Place, STAYED, Screen, hold, places};
@@ -244,6 +244,18 @@ fn waiting_for_a_key_can_be_called_off(cx: &mut TestAppContext) {
         assert!(!screen.shows(problem(NEXT)), "{name}");
         screen.press("d");
         assert_eq!(screen.label(key(NEXT)).as_deref(), Some("→"), "{name}");
+    }
+    let resets: [(usize, &str, ElementId); 2] = [
+        (NEXT, "→", ("shortcut-reset", NEXT).into()),
+        (CLEAR, "U", "shortcuts-reset".into()),
+    ];
+    for (command, default, button) in resets {
+        screen.choose_key(command, "d");
+        screen.click(key(command));
+        screen.click(button);
+        screen.assert_label(key(command), default);
+        screen.press("d");
+        screen.assert_label(key(command), default);
     }
     // Now this closes the dialog.
     screen.press("escape");
