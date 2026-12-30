@@ -70,7 +70,7 @@ fn a_text_is_only_there_once() {
         .lines()
         .filter_map(|line| line.strip_prefix("  Texts: "))
         .collect();
-    assert_eq!(numbers, ["1", "1", "2"]);
+    assert_eq!(numbers, ["1", "1", "2", "3"], "the last one is the font");
     assert!(list.contains("https://crates.io/crates/c/1.0.0"));
 }
 
