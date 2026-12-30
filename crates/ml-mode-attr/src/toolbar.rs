@@ -1,6 +1,6 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{Disableable, Selectable, Sizable};
+use gpui_kit::component::{Disableable, Selectable};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, SharedString, TestSupportExt, Window, div};
 use ml_ui::keys::{Command, Keys, key_text};
@@ -32,7 +32,6 @@ impl Toolbar {
         let board = self.board.clone();
         let text = text.into();
         Button::new(id)
-            .small()
             .ghost()
             .icon(icon)
             .tooltip(text.clone())
@@ -57,7 +56,6 @@ impl Toolbar {
         };
         let board = self.board.clone();
         Button::new("attributes-filter-toggle")
-            .small()
             .ghost()
             .icon(IconName::Funnel)
             .tooltip(text)
@@ -78,7 +76,6 @@ impl Toolbar {
         let state = self.board.state.read(cx);
         let text = texts::image_total(state.image_count());
         let button = Button::new("attributes-total")
-            .small()
             .ghost()
             .tooltip(texts::statistics())
             .accessibility_label(text.clone())

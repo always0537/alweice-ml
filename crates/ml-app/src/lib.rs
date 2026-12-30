@@ -22,9 +22,12 @@ icon_assets!(
     [
         ArchiveRestore,
         BrushCleaning,
+        ChevronFirst,
+        ChevronLast,
         Crosshair,
         Eraser,
         Funnel,
+        Hash,
         ImageMinus,
         Package,
         RotateCcw,

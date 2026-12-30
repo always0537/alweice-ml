@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{Disableable, Selectable, Sizable};
+use gpui_kit::component::{Disableable, Selectable};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Pixels, SharedString, Window, div, px};
 use ml_ui::keys::Command;
@@ -64,7 +64,6 @@ impl Toolbar {
         };
         let board = self.board.clone();
         Button::new("labels-class-settings")
-            .small()
             .ghost()
             .icon(IconName::Settings2)
             .tooltip(text)
@@ -82,7 +81,6 @@ impl Toolbar {
         };
         let board = self.board.clone();
         Button::new("labels-class")
-            .small()
             .ghost()
             .tooltip(texts::drawing_class())
             .accessibility_label(name.clone())
@@ -99,7 +97,6 @@ impl Toolbar {
         let (summary, elapsed) = (self.summary.clone(), self.elapsed.clone());
         let state = self.board.state.clone();
         Button::new("labels-total")
-            .small()
             .ghost()
             .tooltip(texts::folder_statistics())
             .accessibility_label(text.clone())
@@ -123,7 +120,6 @@ impl Toolbar {
         let board = self.board.clone();
         let text = text.into();
         Button::new(id)
-            .small()
             .ghost()
             .icon(icon)
             .tooltip(text.clone())

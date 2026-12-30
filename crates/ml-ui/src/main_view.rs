@@ -323,6 +323,7 @@ impl MainView {
                         })
                         .child(
                             tool("canvas-fit", texts::fit())
+                                .small()
                                 .icon(IconName::Maximize)
                                 .on_click(Self::on_free(cx, |this, _, cx| {
                                     this.canvas.update(cx, |canvas, cx| canvas.fit(cx));
