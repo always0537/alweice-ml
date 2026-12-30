@@ -7,7 +7,7 @@ use std::sync::Arc;
 
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::radio::{Radio, RadioGroup};
-use gpui_kit::component::{ActiveTheme, Selectable, Sizable, WindowExt};
+use gpui_kit::component::{ActiveTheme, Icon, Selectable, Sizable, WindowExt};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Div, ElementId, FocusHandle, Pixels, SharedString, Stateful,
@@ -29,6 +29,8 @@ const WIDTH: Pixels = px(560.0);
 const MAX_HEIGHT: Pixels = px(480.0);
 
 const NAME: &str = "Alweice-ML";
+const LOGO: &[u8] = include_bytes!("../assets/alweice-mark-white.svg");
+const LOGO_SIZE: Pixels = px(72.0);
 const GITHUB: &str = "https://github.com/always0537/alweice-ml";
 
 pub fn open(
@@ -211,6 +213,7 @@ impl Settings {
             .flex_col()
             .items_start()
             .gap_2()
+            .child(Icon::default().data(LOGO).size(LOGO_SIZE))
             .child(line("about-name", NAME).test_support())
             .children(version)
             .children(main_view.map(|main_view| {
