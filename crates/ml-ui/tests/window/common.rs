@@ -14,7 +14,7 @@ use gpui_kit::{
 use image::{ImageFormat, Rgb, RgbImage};
 use ml_files::{AppState, folder_key, load_state, save_state};
 use ml_session::ModeId;
-use ml_ui::MainView;
+use ml_ui::{Files, MainView};
 use tempfile::TempDir;
 
 pub use crate::fake_mode::{ALWAYS, MODE_FILE, NEEDS_FILE};
@@ -75,6 +75,13 @@ impl Place {
 
     pub fn state_file(&self) -> PathBuf {
         self.path("state.json")
+    }
+
+    fn files(&self) -> Files {
+        Files {
+            state: self.state_file(),
+            settings: self.path("settings.json"),
+        }
     }
 
     pub fn state(&self) -> AppState {
@@ -149,10 +156,10 @@ impl<'a> Screen<'a> {
         cx.executor().allow_parking();
         cx.update(gpui_kit::init);
         cx.update(|cx| cx.set_reduce_motion(true));
-        let state_file = place.state_file();
+        let files = place.files();
         let log = Log::default();
         let window = cx.open_window(size(px(1200.0), px(800.0)), |window, cx| {
-            let view = cx.new(|cx| MainView::new(modes(&log), state_file, window, cx));
+            let view = cx.new(|cx| MainView::new(modes(&log), files, window, cx));
             log.watch(&view);
             Root::new(view, window, cx)
         });

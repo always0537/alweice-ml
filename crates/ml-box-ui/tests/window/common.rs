@@ -18,7 +18,7 @@ use ml_box_ui::{BoxWork, Characters};
 use ml_label::{BoxLabels, LabelBox};
 use ml_session::{Fit, Mode, ModeId, Saver};
 use ml_ui::view::{self, View};
-use ml_ui::{Desk, MainView, ModeView, Work};
+use ml_ui::{Desk, Files, MainView, ModeView, Work};
 use tempfile::TempDir;
 
 /// The size of the images, unless a test needs another one.
@@ -179,14 +179,17 @@ impl<'a> Screen<'a> {
         cx.executor().allow_parking();
         cx.update(gpui_kit::init);
         cx.update(|cx| cx.set_reduce_motion(true));
-        let state_file = place.path("state.json");
+        let files = Files {
+            state: place.path("state.json"),
+            settings: place.path("settings.json"),
+        };
         let saver = Arc::new(Mutex::new(None));
         let mode = Arc::new(TestMode {
             characters,
             saver: saver.clone(),
         });
         let window = cx.open_window(size(px(window.0), px(window.1)), |window, cx| {
-            let view = cx.new(|cx| MainView::new(vec![mode], state_file, window, cx));
+            let view = cx.new(|cx| MainView::new(vec![mode], files, window, cx));
             Root::new(view, window, cx)
         });
         cx.run_until_parked();

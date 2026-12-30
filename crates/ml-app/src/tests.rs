@@ -3,10 +3,15 @@ use gpui_kit::assets::IconName;
 use super::*;
 
 #[test]
-fn the_state_file_is_in_the_app_data_folder() {
+fn the_files_are_in_the_app_data_folder() {
+    let files = files(r"D:\Data\Roaming");
     assert_eq!(
-        state_file(r"D:\Data\Roaming"),
-        PathBuf::from(r"D:\Data\Roaming\Alweice-ML\state.json")
+        [files.state, files.settings],
+        [
+            r"D:\Data\Roaming\Alweice-ML\state.json",
+            r"D:\Data\Roaming\Alweice-ML\settings.json"
+        ]
+        .map(PathBuf::from)
     );
 }
 

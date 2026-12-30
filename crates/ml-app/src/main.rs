@@ -16,13 +16,13 @@ fn main() {
     let _ = running::hold_mutex(running::MUTEX_NAME);
 
     let app_data = env::var_os("APPDATA").expect("Windows sets APPDATA");
-    let state_file = ml_app::state_file(app_data);
+    let files = ml_app::files(app_data);
     gpui_kit::application()
         .with_assets(ml_app::Icons)
         .run(|cx| {
             gpui_kit::init(cx);
             let window = gpui_kit::open_window(window_options(cx), cx, |window, cx| {
-                ml_app::main_view(state_file, window, cx)
+                ml_app::main_view(files, window, cx)
             });
             cx.spawn(async move |_| {
                 // Without a window nothing would ever end the process.

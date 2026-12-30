@@ -15,7 +15,7 @@ use gpui_kit::{
 use image::{Rgb, RgbImage};
 use ml_mode_attr::AttrMode;
 use ml_session::{Fit, Mode, ModeId, Saver};
-use ml_ui::{Desk, MainView, ModeView, Work};
+use ml_ui::{Desk, Files, MainView, ModeView, Work};
 use tempfile::TempDir;
 
 /// 2, 3 and 2 items.
@@ -131,14 +131,17 @@ impl<'a> Screen<'a> {
         cx.executor().allow_parking();
         cx.update(gpui_kit::init);
         cx.update(|cx| cx.set_reduce_motion(true));
-        let state_file = place.path("state.json");
+        let files = Files {
+            state: place.path("state.json"),
+            settings: place.path("settings.json"),
+        };
         let saver = Arc::new(Mutex::new(None));
         let mode = Arc::new(TestMode {
             before_start,
             saver: saver.clone(),
         });
         let window = cx.open_window(size(px(1200.0), px(800.0)), |window, cx| {
-            let view = cx.new(|cx| MainView::new(vec![mode], state_file, window, cx));
+            let view = cx.new(|cx| MainView::new(vec![mode], files, window, cx));
             Root::new(view, window, cx)
         });
         cx.run_until_parked();

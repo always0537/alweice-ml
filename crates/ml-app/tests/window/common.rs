@@ -9,6 +9,7 @@ use gpui_kit::{
     AnyWindowHandle, App, MouseButton, TestAppContext, VisualTestContext, Window, px, size,
 };
 use image::{Rgb, RgbImage};
+use ml_ui::Files;
 use serde_json::Value;
 use tempfile::TempDir;
 
@@ -29,6 +30,13 @@ impl Place {
 
     pub fn state_file(&self) -> PathBuf {
         self.folder.path().join("state.json")
+    }
+
+    fn files(&self) -> Files {
+        Files {
+            state: self.state_file(),
+            settings: self.folder.path().join("settings.json"),
+        }
     }
 
     /// The mode ids in the state file.
@@ -69,9 +77,9 @@ impl<'a> Screen<'a> {
         cx.executor().allow_parking();
         cx.update(gpui_kit::init);
         cx.update(|cx| cx.set_reduce_motion(true));
-        let state_file = place.state_file();
+        let files = place.files();
         let window = cx.open_window(size(px(1200.0), px(800.0)), |window, cx| {
-            let view = ml_app::main_view(state_file, window, cx);
+            let view = ml_app::main_view(files, window, cx);
             Root::new(view, window, cx)
         });
         cx.run_until_parked();

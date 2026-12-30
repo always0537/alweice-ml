@@ -9,6 +9,7 @@ mod json;
 mod pack;
 mod position;
 mod scan;
+mod settings;
 mod state;
 mod text;
 
@@ -18,5 +19,6 @@ pub use elapsed::{add_elapsed, read_elapsed};
 pub use pack::{PackEnd, pack};
 pub use position::{read_last_index, write_last_index};
 pub use scan::{ImageFile, ScanEnd, scan};
+pub use settings::{Settings, load_settings, save_language, save_shortcuts};
 pub use state::{AppState, folder_key, load_state, save_state};
 pub use text::{label_path, read_text, write_atomic};

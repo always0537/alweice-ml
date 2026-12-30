@@ -24,10 +24,12 @@ use gpui_kit::{
     App, Context, Entity, FocusHandle, KeyBinding, Pixels, Subscription, Task, TestSupportExt,
     Window, actions, div, px,
 };
+use ml_files::load_settings;
 use ml_session::{Mode, Session};
 
 use crate::canvas::Canvas;
 use crate::dialog::{self, Act};
+use crate::language::{Language, set_language};
 use crate::mode_view::ModeView;
 use crate::texts;
 use crate::thumbnails::{List, Picked, Thumbnails};
@@ -55,6 +57,12 @@ const LEFT_WIDTH: Pixels = px(180.0);
 const RIGHT_WIDTH: Pixels = px(200.0);
 const MIN_PANEL_WIDTH: Pixels = px(150.0);
 const MAX_PANEL_WIDTH: Pixels = px(600.0);
+
+/// Where the app keeps what it remembers.
+pub struct Files {
+    pub state: PathBuf,
+    pub settings: PathBuf,
+}
 
 pub struct MainView {
     modes: Vec<Arc<dyn ModeView>>,
@@ -90,10 +98,14 @@ pub struct MainView {
 impl MainView {
     pub fn new(
         modes: Vec<Arc<dyn ModeView>>,
-        state_file: PathBuf,
+        files: Files,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        // Before anything asks for a text. The app works without the settings, so the
+        // user is not told when they cannot be read.
+        let settings = load_settings(&files.settings).unwrap_or_default();
+        set_language(Language::from_code(settings.language.as_deref()), cx);
         Theme::change(ThemeMode::Dark, Some(window), cx);
         bind_keys(cx);
         let focus = cx.focus_handle();
@@ -138,7 +150,7 @@ impl MainView {
         });
         let mut this = Self {
             modes,
-            session: Session::new(data_modes, state_file),
+            session: Session::new(data_modes, files.state),
             canvas: cx.new(|cx| Canvas::new(window, cx)),
             thumbnails,
             working: None,
