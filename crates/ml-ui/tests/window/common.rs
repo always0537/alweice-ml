@@ -84,11 +84,17 @@ impl Place {
         Files {
             state: self.state_file(),
             settings: self.settings_file(),
+            licenses: self.licenses_file(),
         }
     }
 
     pub fn settings_file(&self) -> PathBuf {
         self.path("settings.json")
+    }
+
+    /// Does not exist until a test writes it.
+    pub fn licenses_file(&self) -> PathBuf {
+        self.path("licenses.txt")
     }
 
     pub fn state(&self) -> AppState {

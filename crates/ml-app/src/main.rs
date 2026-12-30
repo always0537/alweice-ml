@@ -28,7 +28,9 @@ fn main() {
     let mutex = MUTEX.get_or_init(|| running::hold_mutex(running::MUTEX_NAME).ok());
 
     let app_data = env::var_os("APPDATA").expect("Windows sets APPDATA");
-    let files = ml_app::files(app_data);
+    // Without it, only the licenses cannot be shown.
+    let program = env::current_exe().unwrap_or_default();
+    let files = ml_app::files(app_data, &program);
     let local_app_data = env::var_os("LOCALAPPDATA").expect("Windows sets LOCALAPPDATA");
     let folder = ml_app::update_folder(local_app_data);
     let updates = Arc::new(OnlineUpdates::new(folder, mutex.as_ref()));

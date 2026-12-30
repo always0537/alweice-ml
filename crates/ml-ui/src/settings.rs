@@ -33,17 +33,18 @@ const MAX_HEIGHT: Pixels = px(480.0);
 const NAME: &str = "Alweice-ML";
 const GITHUB: &str = "https://github.com/always0537/alweice-ml";
 
-/// `file` is where the settings are saved. `main_view` knows about updates. `close` has
-/// to close the dialog.
+/// `file` is where the settings are saved, and `licenses` may be missing. `main_view`
+/// knows about updates. `close` has to close the dialog.
 pub fn open(
     modes: Vec<Arc<dyn ModeView>>,
     file: PathBuf,
+    licenses: PathBuf,
     main_view: WeakEntity<MainView>,
     close: Act,
     window: &mut Window,
     cx: &mut App,
 ) {
-    let settings = cx.new(|cx| Settings::new(modes, file, main_view, window, cx));
+    let settings = cx.new(|cx| Settings::new(modes, file, licenses, main_view, window, cx));
     let save: Act = Rc::new({
         let (settings, close) = (settings.clone(), close.clone());
         move |window, cx| {
@@ -117,6 +118,8 @@ impl Tab {
 struct Settings {
     modes: Vec<Arc<dyn ModeView>>,
     file: PathBuf,
+    /// `None` when there is no such file.
+    licenses: Option<PathBuf>,
     main_view: WeakEntity<MainView>,
     tab: Tab,
     /// Why the language was not saved.
@@ -134,6 +137,7 @@ impl Settings {
     fn new(
         modes: Vec<Arc<dyn ModeView>>,
         file: PathBuf,
+        licenses: PathBuf,
         main_view: WeakEntity<MainView>,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -147,6 +151,7 @@ impl Settings {
             save_problem: None,
             modes,
             file,
+            licenses: licenses.is_file().then_some(licenses),
             main_view,
             tab: Tab::General,
             language_problem: None,
@@ -229,6 +234,12 @@ impl Settings {
                     .label("GitHub")
                     .on_click(|_, _, cx| cx.open_url(GITHUB)),
             )
+            .children(self.licenses.clone().map(|file| {
+                Button::new("about-licenses")
+                    .link()
+                    .label(texts::package_licenses())
+                    .on_click(move |_, _, cx| cx.open_with_system(&file))
+            }))
             .into_any_element()
     }
 }

@@ -4,7 +4,8 @@ use super::*;
 
 #[test]
 fn the_files_are_in_the_app_data_folder() {
-    let files = files(r"D:\Data\Roaming");
+    let program = Path::new(r"D:\Programs\alweice-ml.exe");
+    let files = files(r"D:\Data\Roaming", program);
     assert_eq!(
         [files.state, files.settings],
         [
@@ -13,6 +14,17 @@ fn the_files_are_in_the_app_data_folder() {
         ]
         .map(PathBuf::from)
     );
+}
+
+#[test]
+fn the_licenses_are_where_the_installer_puts_them() {
+    let program = Path::new(r"D:\Programs\alweice-ml.exe");
+    let licenses = files(r"D:\Data\Roaming", program).licenses;
+    assert_eq!(licenses.parent(), program.parent());
+    let name = licenses.file_name().unwrap().to_str().unwrap();
+    let installer = include_str!("../../../installer/alweice-ml.iss");
+    let place = format!(r#"DestDir: "{{app}}"; DestName: "{name}";"#);
+    assert!(installer.contains(&place), "{place}");
 }
 
 #[test]

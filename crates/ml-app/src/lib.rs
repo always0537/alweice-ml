@@ -6,7 +6,7 @@ mod tests;
 mod updates;
 
 use std::borrow::Cow;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use gpui_kit::assets::{Assets, icon_assets};
@@ -61,12 +61,14 @@ pub fn modes() -> Vec<Arc<dyn ModeView>> {
     vec![Arc::new(AttrMode), Arc::new(CharMode), Arc::new(BoxMode)]
 }
 
-/// `app_data` is the value of the environment variable `APPDATA`.
-pub fn files(app_data: impl Into<PathBuf>) -> Files {
+/// `app_data` is the value of the environment variable `APPDATA`, and `program` the path
+/// of the program that runs. The installer puts the licenses next to it.
+pub fn files(app_data: impl Into<PathBuf>, program: &Path) -> Files {
     let app_data = app_data.into();
     Files {
         state: state_file(&app_data),
         settings: settings_file(&app_data),
+        licenses: program.with_file_name("THIRD-PARTY-LICENSES.txt"),
     }
 }
 

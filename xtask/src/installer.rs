@@ -9,7 +9,7 @@ use std::fs;
 use std::path::{self, Path};
 use std::process::Command;
 
-use crate::workspace_root;
+use crate::{licenses, workspace_root};
 
 /// `fail` makes an installer that fails on purpose, for the installer test.
 pub fn run(exe: &str, version: &str, fail: Option<&str>) -> Result<(), String> {
@@ -39,6 +39,7 @@ fn build(
     let folder = target.join("installer");
     let name = format!("alweice-ml-{version}-{kind}");
     let installer = folder.join(format!("{name}.exe"));
+    let licenses = licenses::write(&target.join("licenses"))?;
     let icon = root.join("crates/ml-app/assets/icon.ico");
     let mut command = Command::new(compiler);
     command
@@ -46,6 +47,8 @@ fn build(
         .arg(format!("/DVersion={version}"))
         .arg(format!("/DIcon={}", icon.display()))
         .arg(format!("/DLicense={}", root.join("LICENSE").display()))
+        .arg(format!("/DPackageLicenses={}", licenses.packages.display()))
+        .arg(format!("/DRustLicenses={}", licenses.rust.display()))
         .arg(format!("/DOutputDir={}", folder.display()))
         .arg(format!("/F{name}"))
         .args(define)

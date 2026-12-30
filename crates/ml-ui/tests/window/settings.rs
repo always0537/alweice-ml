@@ -1,6 +1,7 @@
 //! The dialog with the settings of the app.
 
 use std::collections::BTreeMap;
+use std::fs;
 
 use gpui_kit::test::{TestEventExt, TestWindowExt};
 use gpui_kit::{ElementId, MouseButton, TestAppContext, point, px};
@@ -127,6 +128,23 @@ fn about_shows_the_version(cx: &mut TestAppContext) {
         screen.cx.opened_url().as_deref(),
         Some("https://github.com/always0537/alweice-ml")
     );
+    screen.close();
+}
+
+#[gpui_kit::test]
+fn about_opens_the_licenses_that_were_installed(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let mut screen = Screen::start(&place, cx);
+    screen.open_settings();
+    screen.click("settings-about");
+    assert!(!screen.shows("about-licenses"));
+    screen.click("settings-close");
+
+    fs::write(place.licenses_file(), "MIT").unwrap();
+    screen.open_settings();
+    screen.click("settings-about");
+    screen.click("about-licenses");
+    assert_eq!(screen.cx.opened_path(), Some(place.licenses_file()));
     screen.close();
 }
 

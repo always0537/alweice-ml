@@ -135,6 +135,7 @@ impl<'a> Screen<'a> {
         let files = Files {
             state: folder.path().join("state.json"),
             settings: folder.path().join("settings.json"),
+            licenses: folder.path().join("licenses.txt"),
         };
         let state = AppState {
             last_folder: Some(roots[0].clone()),

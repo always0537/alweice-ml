@@ -17,7 +17,7 @@ Alweice-ML is a Windows desktop app for labeling images, written in Rust with GP
 | `crates/ml-mode-char/` | The mode that draws a box around each character of a license plate |
 | `crates/ml-mode-box/` | The mode that draws boxes around objects and gives each a class |
 | `crates/ml-app/` | The program: lists the modes, decides where the state and settings files are and where updates come from, tells whether another window of the app is open and opens its own |
-| `xtask/` | The checks behind `cargo xtask`, such as the one that every text is in both languages, and the commands that build the installer, check a release and sign it |
+| `xtask/` | The checks behind `cargo xtask`, such as the one that every text is in both languages, and the commands that build the installer with the licenses of the packages in the app, check a release and sign it |
 | `installer/` | The Inno Setup script of the installer, its test, and `test-app/`, a small program that stands in for the app in that test; with the feature `update` it can update itself, from the `update-server` next to it |
 | `.github/workflows/ci.yml` | Runs the same checks on pull requests and `main` |
 | `.github/workflows/installer.yml` | Builds the installer and runs `installer/test.ps1` on pull requests that can change it, and for every release |
@@ -58,6 +58,13 @@ cargo xtask installer target/release/alweice-ml.exe <version>
 ```
 
 **Do not run `installer/test.ps1` on your own computer.** It installs and removes the app and changes the registry; it is made for a GitHub runner.
+
+## Licenses of packages
+
+The installer brings a list of the packages in the app with the texts of their licenses, and **About** in the settings opens it. `cargo xtask installer` makes the list, so nobody has to keep it. `cargo xtask check-licenses` fails when a new package has a license that `ALLOWED` in `xtask/src/licenses.rs` does not have, or comes without its text:
+
+- **The license is not allowed yet:** read it first. Add it only if it lets us release the app under the MIT license.
+- **The text is missing:** copy it from the repository of the package into `xtask/licenses/`, and add the package to `MISSING`.
 
 ## Releasing
 

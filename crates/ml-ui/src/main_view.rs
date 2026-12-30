@@ -64,16 +64,19 @@ const RIGHT_WIDTH: Pixels = px(200.0);
 const MIN_PANEL_WIDTH: Pixels = px(150.0);
 const MAX_PANEL_WIDTH: Pixels = px(600.0);
 
-/// Where the app keeps what it remembers.
+/// Where the app keeps what it remembers, and what was installed with it.
 pub struct Files {
     pub state: PathBuf,
     pub settings: PathBuf,
+    /// The licenses of the packages in the app. Only an installed app has them.
+    pub licenses: PathBuf,
 }
 
 pub struct MainView {
     modes: Vec<Arc<dyn ModeView>>,
     session: Session,
     settings_file: PathBuf,
+    licenses_file: PathBuf,
     canvas: Entity<Canvas>,
     thumbnails: Entity<Thumbnails>,
     /// `None` without images.
@@ -163,6 +166,7 @@ impl MainView {
             modes,
             session: Session::new(data_modes, files.state),
             settings_file: files.settings,
+            licenses_file: files.licenses,
             canvas: cx.new(|cx| Canvas::new(window, cx)),
             thumbnails,
             working: None,
@@ -232,6 +236,7 @@ impl MainView {
         settings::open(
             self.modes.clone(),
             self.settings_file.clone(),
+            self.licenses_file.clone(),
             cx.weak_entity(),
             self.dialog_closer(cx),
             window,
