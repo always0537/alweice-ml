@@ -6,7 +6,7 @@ use gpui_kit::{AnyView, App, Context, KeyContext, KeyDownEvent, Subscription, Wi
 use ml_session::{Session, is_deleted_folder};
 
 use super::{KEY_CONTEXT, MainView};
-use crate::keys::{Command, Keys, key_text};
+use crate::keys::{Command, Keys, key_text, without_alt_gr};
 use crate::mode_view::{Desk, Work};
 use crate::tool::Tool;
 
@@ -169,7 +169,7 @@ impl MainView {
                 Some(working.work.clone())
             });
             if let Ok(Some(work)) = work
-                && work.key(&event.keystroke, window, cx)
+                && work.key(&without_alt_gr(&event.keystroke), window, cx)
             {
                 cx.stop_propagation();
             }
@@ -188,7 +188,7 @@ impl MainView {
         if self.is_busy() || !has_focus(&window.context_stack()) {
             return;
         }
-        match Keys::current(cx).command(&event.keystroke) {
+        match Keys::current(cx).command(&without_alt_gr(&event.keystroke)) {
             Some(Command::Previous) => self.go(Session::previous, window, cx),
             Some(Command::Next) => self.go(Session::next, window, cx),
             Some(Command::Brighter) => self.change_brightness(1, cx),

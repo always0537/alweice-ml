@@ -130,6 +130,26 @@ pub fn set_keys(keys: Keys, cx: &mut App) {
     cx.refresh_windows();
 }
 
+/// The key as if the character that AltGr types had its own key. Windows reports AltGr as
+/// Ctrl and Alt, and some keyboards have no other way to type `[` or `]`. Call it once
+/// where a key comes in, so that nothing after that has to know about AltGr.
+pub fn without_alt_gr(key: &Keystroke) -> Keystroke {
+    let modifiers = key.modifiers;
+    let is_alt_gr = modifiers.control && modifiers.alt && !modifiers.platform;
+    let mut typed = key.key_char.iter().flat_map(|text| text.chars());
+    match (typed.next(), typed.next()) {
+        (Some(typed), None) if is_alt_gr => Keystroke {
+            key: if typed.is_whitespace() {
+                "space".to_string()
+            } else {
+                typed.to_lowercase().collect()
+            },
+            ..Default::default()
+        },
+        _ => key.clone(),
+    }
+}
+
 /// Whether a modifier is down that makes the key another one. Shift does not.
 pub fn has_modifier(key: &Keystroke) -> bool {
     let modifiers = key.modifiers;

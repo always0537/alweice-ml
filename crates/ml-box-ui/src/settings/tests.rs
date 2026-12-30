@@ -38,7 +38,12 @@ fn press(draft: &mut Draft, class: u32, key: &'static str) -> bool {
 #[test]
 fn letters_and_digits_become_shortcuts() {
     let mut draft = draft(&[], &[]);
-    for (class, key) in [(0, "a"), (1, "shift-b"), (2, "7"), (REDACT, "r")] {
+    for (class, key) in [
+        (0, "a"),
+        (1, "shift-b"),
+        (2, "7"),
+        (REDACT, "ctrl-alt-4->r"),
+    ] {
         assert!(press(&mut draft, class, key), "{key}");
     }
     for key in ["ctrl-c", "alt-c", "f1", "enter", "escape", "-", "tab"] {

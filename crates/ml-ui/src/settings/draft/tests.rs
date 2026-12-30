@@ -33,6 +33,8 @@ fn only_a_single_free_key_is_chosen() {
         ("alt-d", KeyProblem::NotSingle),
         ("win-d", KeyProblem::NotSingle),
         ("ctrl-z", KeyProblem::NotSingle),
+        ("ctrl-alt-left", KeyProblem::NotSingle),
+        ("ctrl-alt-9", KeyProblem::NotSingle),
         ("escape", KeyProblem::Fixed("escape")),
         ("shift-g", KeyProblem::Fixed("g")),
     ] {
@@ -40,7 +42,12 @@ fn only_a_single_free_key_is_chosen() {
         assert_eq!(pressed, Pressed::Refused(problem), "{key}");
         assert_eq!(draft.key(Command::Next), "right", "{key}");
     }
-    for (key, name) in [("shift-d", "d"), ("!", "!"), ("f5", "f5")] {
+    for (key, name) in [
+        ("shift-d", "d"),
+        ("ctrl-alt-9->]", "]"),
+        ("!", "!"),
+        ("f5", "f5"),
+    ] {
         assert_eq!(press(&mut draft, Command::Next, key), Pressed::Chosen);
         assert_eq!(draft.key(Command::Next), name);
     }

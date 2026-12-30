@@ -121,3 +121,31 @@ fn every_fixed_key_tells_what_it_does() {
     }
     assert_eq!(fixed_label("d"), None);
 }
+
+#[test]
+fn alt_gr_only_counts_when_it_types_one_character() {
+    for (key, expected) in [
+        ("ctrl-alt-9->]", "]"),
+        ("ctrl-alt-shift-q->Ą", "ą"),
+        ("ctrl-alt-space-> ", "space"),
+    ] {
+        let expected = Keystroke {
+            key: expected.to_string(),
+            ..Default::default()
+        };
+        let key = Keystroke::parse(key).unwrap();
+        assert_eq!(without_alt_gr(&key), expected, "{key:?}");
+    }
+    for key in [
+        "ctrl-alt-left",
+        "ctrl-alt-9",
+        "ctrl-alt-9->ab",
+        "win-ctrl-alt-9->]",
+        "alt-9->]",
+        "ctrl-9->]",
+        "shift-d->D",
+    ] {
+        let key = Keystroke::parse(key).unwrap();
+        assert_eq!(without_alt_gr(&key), key);
+    }
+}

@@ -6,7 +6,7 @@ mod tests;
 use gpui_kit::Keystroke;
 use ml_files::ClassSettings;
 
-use ml_ui::keys::{Command, Keys, fixed_key};
+use ml_ui::keys::{Command, Keys, fixed_key, without_alt_gr};
 
 use crate::keys::is_free;
 
@@ -104,6 +104,7 @@ impl Draft {
 
     /// Returns whether the key was one for the shortcut of the class.
     pub fn press(&mut self, class: u32, key: &Keystroke) -> bool {
+        let key = &without_alt_gr(key);
         let modifiers = key.modifiers;
         if modifiers.control || modifiers.alt || modifiers.platform {
             return false;

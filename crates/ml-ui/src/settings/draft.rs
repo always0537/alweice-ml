@@ -7,7 +7,7 @@ use std::collections::BTreeMap;
 
 use gpui_kit::Keystroke;
 
-use crate::keys::{Command, KeyProblem, Keys, check, fixed_key, has_modifier};
+use crate::keys::{Command, KeyProblem, Keys, check, fixed_key, has_modifier, without_alt_gr};
 
 pub struct Draft {
     keys: BTreeMap<Command, String>,
@@ -35,6 +35,7 @@ impl Draft {
     /// A key that another command has is not refused: the user may want to give that
     /// one another key next.
     pub fn press(&mut self, command: Command, key: &Keystroke) -> Pressed {
+        let key = &without_alt_gr(key);
         if key.is_modifier_key() || key.key.is_empty() {
             return Pressed::Nothing;
         }

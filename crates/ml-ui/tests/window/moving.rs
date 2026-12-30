@@ -156,7 +156,12 @@ fn controls_the_canvas(cx: &mut TestAppContext) {
         assert_eq!(screen.shows("canvas-info"), shown);
     }
     screen.click("toolbar-info");
-    for (key, percent) in [("]", 110), ("]", 120), ("[", 110)] {
+    for (key, percent) in [
+        ("]", 110),
+        ("ctrl-alt-9->]", 120),
+        ("ctrl-alt-9", 120),
+        ("[", 110),
+    ] {
         screen.press(key);
         let info = screen.label("canvas-info").unwrap();
         assert!(info.ends_with(&format!("亮度 {percent}%")), "{info}");
@@ -259,6 +264,8 @@ fn the_main_window_uses_the_chosen_keys(cx: &mut TestAppContext) {
     brightness(&mut screen, 110);
     screen.press("d");
     screen.repeat("d");
+    assert_at(&mut screen, 3, 6);
+    screen.press("ctrl-alt-left");
     assert_at(&mut screen, 3, 6);
 
     // The second key comes before the image of the first one is there.
