@@ -1,5 +1,3 @@
-//! Draws the icon of the program: a picture with a labeling box on it.
-
 #[cfg(test)]
 mod tests;
 
@@ -24,18 +22,14 @@ const SKY: Color = [0x90, 0xCA, 0xF9];
 const MOUNTAIN: Color = [0x4C, 0x8C, 0x50];
 const BOX: Color = [0xFF, 0xA7, 0x26];
 
-// Positions and lengths are parts of the width of the icon.
 const CORNER_RADIUS: f32 = 0.18;
 const PICTURE_X: Range<f32> = 0.11..0.89;
 const PICTURE_Y: Range<f32> = 0.17..0.83;
 const BOX_X: Range<f32> = 0.40..0.82;
 const BOX_Y: Range<f32> = 0.34..0.76;
 const BOX_LINE: f32 = 0.075;
-/// A thinner line is hard to see in the smallest icon.
 const MIN_BOX_LINE_PIXELS: f32 = 1.5;
 
-/// Each pixel is the average of this many points in each direction, which
-/// makes the edges smooth.
 const POINTS: u32 = 8;
 
 pub fn write() -> Result<(), String> {
@@ -72,7 +66,6 @@ fn icon() -> Result<Vec<u8>, String> {
     Ok(icon)
 }
 
-/// The pixels of one size as RGBA.
 fn draw(size: u32) -> Vec<u8> {
     let box_line = BOX_LINE.max(MIN_BOX_LINE_PIXELS / size as f32);
     let place = |point: u32| (point as f32 + 0.5) / (size * POINTS) as f32;
@@ -91,8 +84,6 @@ fn draw(size: u32) -> Vec<u8> {
                     }
                 }
             }
-            // Transparent points must not darken the edge, so the color is the
-            // average of the covered points only.
             pixels.extend(sum.map(|sum| (sum / covered.max(1)) as u8));
             pixels.push((covered * 255 / (POINTS * POINTS)) as u8);
         }
@@ -100,7 +91,6 @@ fn draw(size: u32) -> Vec<u8> {
     pixels
 }
 
-/// `None` is outside the rounded corners.
 fn color_at(x: f32, y: f32, box_line: f32) -> Option<Color> {
     let past_corner = |at: f32| (CORNER_RADIUS - at.min(1.0 - at)).max(0.0);
     if past_corner(x).hypot(past_corner(y)) > CORNER_RADIUS {
@@ -121,7 +111,6 @@ fn color_at(x: f32, y: f32, box_line: f32) -> Option<Color> {
 }
 
 fn is_mountain(x: f32, y: f32) -> bool {
-    // Peak x, peak y, and how far the side goes out for each step down.
     [(0.33, 0.42, 0.75), (0.66, 0.52, 0.8)]
         .iter()
         .any(|(peak_x, peak_y, slope)| (x - peak_x).abs() < (y - peak_y) * slope)

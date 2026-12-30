@@ -1,5 +1,3 @@
-//! The dialog that turns classes off and sets their shortcuts.
-
 use std::rc::Rc;
 
 use gpui_kit::component::button::Button;
@@ -23,7 +21,6 @@ use crate::texts;
 const WIDTH: Pixels = px(440.0);
 const MAX_LIST_HEIGHT: Pixels = px(400.0);
 
-/// Nothing changes unless the user saves.
 pub fn open(board: &Board, window: &mut Window, cx: &mut App) {
     let list = cx.new(|cx| {
         let classes = &board.state.read(cx).classes;
@@ -99,7 +96,6 @@ fn title(list: &Entity<List>, cx: &App) -> impl IntoElement + use<> {
 
 struct List {
     draft: Draft,
-    /// For the shortcut of each class. The last one is for the redaction.
     shortcuts: Vec<FocusHandle>,
 }
 
@@ -111,7 +107,6 @@ impl List {
         Self { draft, shortcuts }
     }
 
-    /// `name` is `None` for the redaction, which cannot be turned off.
     fn row(
         &self,
         class: u32,

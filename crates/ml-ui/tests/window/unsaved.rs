@@ -1,5 +1,3 @@
-//! What the user is told when files cannot be saved.
-
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -17,7 +15,6 @@ fn wait_for_notice(screen: &mut Screen, files: &str) {
     screen.wait_until(|screen| screen.label("notice-save").as_deref() == Some(&expected));
 }
 
-/// Like `known_folder`, with a label file for each image.
 fn labeled_folder(place: &Place, name: &str, count: usize) -> PathBuf {
     let folder = place.known_folder(name, count);
     for index in 0..count {
@@ -113,7 +110,6 @@ fn the_notice_cannot_be_closed(cx: &mut TestAppContext) {
     let _held = hold(&folder.join("000.txt"));
     let mut screen = Screen::start(&place, cx);
 
-    /// Tries both ways to close a notice. Returns whether it has a button.
     fn try_to_close(screen: &mut Screen, id: &'static str) -> bool {
         screen.let_animations_end();
         let center = screen.bounds(id).center();
@@ -127,7 +123,6 @@ fn the_notice_cannot_be_closed(cx: &mut TestAppContext) {
         has_button
     }
 
-    // Shows that the same steps close another notice.
     screen.choose(&gone);
     screen.cx.run_until_parked();
     assert!(try_to_close(&mut screen, "notice-folder"));
@@ -144,8 +139,6 @@ fn read(folder: &Path, name: &str) -> String {
     fs::read_to_string(folder.join(name)).unwrap()
 }
 
-/// Opens the folder, adds a line to the first labels and tries to close the
-/// window.
 fn edit_and_close<'a>(
     place: &Place,
     folder: &Path,
@@ -184,7 +177,6 @@ fn retrying_closes_once_everything_is_saved(cx: &mut TestAppContext) {
     let [first, second] = ["000.txt", "001.txt"].map(|name| hold(&folder.join(name)));
     let mut screen = edit_and_close(&place, &folder, 2, cx);
 
-    // Enter does the same as the button.
     screen.press("enter");
     screen.assert_label("unsaved", "000.txt\n001.txt");
 
@@ -266,17 +258,13 @@ fn the_last_edit_is_checked_too(cx: &mut TestAppContext) {
 fn quitting_writes_what_is_left(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = labeled_folder(&place, "a", 1);
-    // Large, so that it is not written before the test looks at it.
     let before = "a".repeat(32 << 20);
     fs::write(folder.join("000.txt"), &before).unwrap();
     let mut screen = Screen::start(&place, cx);
     screen.open(&folder);
 
-    // Dropping the view writes everything too, but only the handler for quitting
-    // does it while something still holds the view.
     let _view = screen.log.main_view();
     screen.press_without_waiting("x");
     screen.cx.quit();
-    // Without `assert_eq`, which would print it all.
     assert!(read(&folder, "000.txt") == before + "\nedited");
 }

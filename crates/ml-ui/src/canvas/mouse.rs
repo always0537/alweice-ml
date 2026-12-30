@@ -1,5 +1,4 @@
-//! The buttons and moves of the mouse. The functions that call the tool take the
-//! entity: a tool reads and notifies the canvas, which panics during an update.
+//! A tool reads and notifies the canvas, which panics during an update.
 
 use std::rc::Rc;
 
@@ -12,17 +11,13 @@ use super::Canvas;
 use crate::tool::{Place, Tool};
 use crate::view::Point;
 
-/// In canvas pixels. A mouse that moved further is dragging, not clicking.
 const CLICK_DISTANCE: f64 = 3.0;
 
-/// The left button is down.
 pub struct Press {
     at: Point,
-    /// The second press of a double click.
     is_double: bool,
 }
 
-/// The right or the middle button is down.
 pub struct Drag {
     button: MouseButton,
     start: Point,
@@ -30,26 +25,19 @@ pub struct Drag {
     is_panning: bool,
 }
 
-/// What the canvas knows about the mouse apart from the buttons.
 #[derive(Default)]
 pub struct Hover {
-    /// Whether the tool heard of the mouse last by `mouse_move`, and not by
-    /// `mouse_left`.
     tool_has_mouse: bool,
     was_in_window: bool,
     left_window: bool,
-    /// Of the frame on the screen.
     hitbox: Option<Hitbox>,
 }
 
 impl Canvas {
-    /// `None` until the picture is ready.
     pub(super) fn tool(&self) -> Option<(Rc<dyn Tool>, Place)> {
         Some((self.tool.clone()?, self.place()?))
     }
 
-    /// For another image or tool, or when the main window lets nobody edit. The tool
-    /// hears of it once this update is over.
     pub(crate) fn drop_buttons(&mut self, cx: &mut Context<Self>) {
         self.press = None;
         self.drag = None;
@@ -75,7 +63,6 @@ impl Canvas {
         });
     }
 
-    /// Returns whether the picture is being panned.
     fn pan_to(&mut self, at: Point, cx: &mut Context<Self>) -> bool {
         let view = self.current_view();
         let (Some(drag), Some(view)) = (&mut self.drag, view) else {
@@ -94,7 +81,6 @@ impl Canvas {
         true
     }
 
-    /// `None` keeps the cursor as it is.
     fn cursor(&self, window: &Window, cx: &App) -> Option<CursorStyle> {
         let (tool, place) = self.tool()?;
         if self.drag.as_ref().is_some_and(|drag| drag.is_panning) {
@@ -112,8 +98,6 @@ fn is_near(a: Point, b: Point) -> bool {
     (a.x - b.x).hypot(a.y - b.y) <= CLICK_DISTANCE
 }
 
-/// Whether the mouse just left the window. It is not enough that it is outside
-/// now: that is also so before it ever came in.
 pub fn has_left(was_in_window: bool, is_in_window: bool) -> bool {
     was_in_window && !is_in_window
 }
@@ -145,8 +129,7 @@ pub fn middle_down(this: &Entity<Canvas>, event: &MouseDownEvent, cx: &mut App) 
     this.update(cx, |canvas, _| canvas.start_drag(event));
 }
 
-/// The release can get lost, for example when another window takes over the
-/// mouse. The user did not finish then.
+/// The release can get lost, for example when another window takes over the mouse.
 fn lose_press(this: &Entity<Canvas>, cx: &mut App) {
     let had_press = this.update(cx, |canvas, _| canvas.press.take().is_some());
     if had_press && let Some((tool, _)) = this.read(cx).tool() {
@@ -160,7 +143,6 @@ fn mouse_moved(this: &Entity<Canvas>, event: &MouseMoveEvent, window: &mut Windo
     if event.pressed_button.is_none() {
         this.update(cx, |canvas, cx| {
             if canvas.drag.take().is_some() {
-                // The cursor still shows the drag.
                 cx.notify();
             }
         });
@@ -220,17 +202,13 @@ fn left_up(this: &Entity<Canvas>, event: &MouseUpEvent, window: &mut Window, cx:
         tool.mouse_up(at, &place, window, cx);
     }
     this.update(cx, |canvas, cx| {
-        // Not before the tool is done: it would find the mouse over another
-        // part of the picture.
         if press.is_double && is_near(at, press.at) {
             canvas.fit(cx);
         }
-        // Also when nothing changed: `check_mouse` waited for the release.
         cx.notify();
     });
 }
 
-/// Once each time. Waits for the picture when that is not ready.
 fn tell_mouse_left(this: &Entity<Canvas>, cx: &mut App) {
     let canvas = this.read(cx);
     if !canvas.hover.tool_has_mouse {
@@ -260,11 +238,8 @@ fn check_mouse(this: &Entity<Canvas>, window: &mut Window, cx: &mut App) {
     }
 }
 
-/// Call it while painting. A drag goes on outside the canvas, so this listens to
-/// the whole window.
 pub fn listen(this: &Entity<Canvas>, hitbox: Hitbox, window: &mut Window, cx: &mut App) {
     match this.read(cx).cursor(window, cx) {
-        // The mouse may be outside the canvas.
         Some(CursorStyle::ClosedHand) => window.set_window_cursor_style(CursorStyle::ClosedHand),
         Some(style) => window.set_cursor_style(style, &hitbox),
         None => {}

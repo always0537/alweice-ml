@@ -10,7 +10,6 @@ const LATEST: &str = "/releases/latest/download/latest.json";
 fn source(url: &str) -> Source {
     Source {
         base: Url::parse(url).unwrap(),
-        // `check` only looks whether there is a key.
         public_key: Some([0; 32]),
     }
 }

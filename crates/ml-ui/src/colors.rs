@@ -4,7 +4,6 @@
 #[cfg(test)]
 mod tests;
 
-/// Red, green and blue.
 pub type Rgb = [u8; 3];
 
 pub const WHITE: Rgb = [0xff; 3];
@@ -26,12 +25,10 @@ pub fn class_color(number: u32) -> Rgb {
             let [_, red, green, blue] = color.to_be_bytes();
             [red, green, blue]
         }
-        // Steps of the golden ratio keep the hues of neighbors far apart.
         None => from_hue((f64::from(number) * GOLDEN_RATIO).fract() * 360.0),
     }
 }
 
-/// `hue` is in degrees.
 fn from_hue(hue: f64) -> Rgb {
     [5.0, 3.0, 1.0].map(|offset| {
         let k = (offset + hue / 60.0) % 6.0;

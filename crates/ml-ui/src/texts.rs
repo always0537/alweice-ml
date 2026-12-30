@@ -1,5 +1,3 @@
-//! Every text of this crate that is on the screen, in each language.
-
 #[cfg(test)]
 mod tests;
 
@@ -301,7 +299,6 @@ pub fn update_now() -> &'static str {
     text("立即更新", "Update now")
 }
 
-/// `amount` is how much is there already.
 pub fn downloading(version: &Version, amount: &str) -> String {
     text_format!(
         "正在下載 {version}：{amount}",
@@ -352,7 +349,6 @@ pub fn keys_not_saved() -> &'static str {
     )
 }
 
-/// Why a check for updates failed. A check never fails with the last two.
 pub fn check_problem(problem: &Problem) -> String {
     let text = match problem {
         Problem::Offline(reason) => {
@@ -374,7 +370,6 @@ pub fn check_problem(problem: &Problem) -> String {
     text.to_string()
 }
 
-/// Why an update stopped.
 pub fn update_problem(problem: &Problem) -> String {
     let text = match problem {
         Problem::Offline(reason) => {
@@ -453,7 +448,6 @@ pub fn only_one_key() -> &'static str {
     )
 }
 
-/// `used` tells what the key does, in quotes.
 pub fn key_is_fixed(key: &str, used: &str) -> String {
     text_format!(
         "{key} 固定是{used}，不能改用",
@@ -461,12 +455,10 @@ pub fn key_is_fixed(key: &str, used: &str) -> String {
     )
 }
 
-/// `others` are the commands with the same key, in quotes.
 pub fn key_is_used(others: &str) -> String {
     text_format!("跟{others}衝突", "Conflicts with {others}")
 }
 
-/// `modes` are the only ones that have it. `None` for all.
 pub fn quoted(label: &str, modes: Option<&str>) -> String {
     with_modes(&text_format!("「{label}」", "“{label}”"), modes)
 }
@@ -543,7 +535,6 @@ pub fn command(command: Command) -> &'static str {
     }
 }
 
-/// What a key does that nobody can change. `None` for the other keys.
 pub fn fixed_key(key: &str) -> Option<&'static str> {
     let text = match key {
         "home" => text("第一張", "First image"),
@@ -567,7 +558,6 @@ pub fn fixed_key(key: &str) -> Option<&'static str> {
     Some(text)
 }
 
-/// `listed` of `all` images are in the list. A filter is on when that is not all.
 pub fn list_title(listed: usize, all: usize) -> &'static str {
     if listed < all {
         filtered_list()
@@ -578,7 +568,6 @@ pub fn list_title(listed: usize, all: usize) -> &'static str {
 
 pub fn image_count(listed: usize, all: usize) -> String {
     if listed < all {
-        // Longer English does not fit next to the title.
         text_format!("{listed} 張 / {all} 張", "{listed} of {all}")
     } else {
         let images = plural(all, "image", "images");
@@ -586,7 +575,6 @@ pub fn image_count(listed: usize, all: usize) -> String {
     }
 }
 
-/// `place` counts from 1 and is `None` without a current image.
 pub fn position(place: Option<usize>, total: usize) -> String {
     let number = place.unwrap_or(0);
     format!("{number} / {total}")
@@ -737,7 +725,6 @@ pub fn info(file: &ImageFile, (width, height): (u32, u32), brightness: u16) -> S
     )
 }
 
-/// `size` is `None` while it is not known.
 pub fn image_details(file: &ImageFile, size: Option<(u32, u32)>) -> String {
     let name = &file.name;
     let size = size.map_or(String::new(), |(width, height)| {
@@ -771,19 +758,16 @@ pub fn uncounted(images: usize) -> String {
     )
 }
 
-/// Between the parts of a list.
 pub fn separator() -> &'static str {
     text("、", ", ")
 }
 
-/// Hours, minutes and whole seconds.
 pub fn time(time: Duration) -> String {
     let seconds = time.as_secs();
     let (hours, minutes) = (seconds / 3600, seconds / 60 % 60);
     format!("{hours:02}:{minutes:02}:{:02}", seconds % 60)
 }
 
-/// After a few minutes the rate still says nothing.
 pub fn per_hour(count: usize, time: Duration) -> String {
     const HOUR: u128 = 3_600_000;
     const MIN_TIME: Duration = Duration::from_secs(5 * 60);
@@ -803,7 +787,6 @@ pub fn percent(part: usize, whole: usize) -> String {
     format!("{}.{}%", tenths / 10, tenths % 10)
 }
 
-/// The quotient, where a half is rounded up.
 fn rounded(dividend: u128, divisor: u128) -> u128 {
     (dividend * 2 + divisor) / (divisor * 2)
 }

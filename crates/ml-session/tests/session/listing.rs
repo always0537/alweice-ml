@@ -14,7 +14,6 @@ pub fn shown(session: &Session) -> &[usize] {
     &session.folder().unwrap().shown
 }
 
-/// Lists only `matches` in the folder that is open.
 pub fn list_only(session: &mut Session, matches: &[usize]) {
     let opened = session.folder().unwrap().opened;
     session.list_only(opened, Some(matches.to_vec()));
@@ -25,7 +24,6 @@ pub fn list_all(session: &mut Session) {
     session.list_only(opened, None);
 }
 
-/// A session with a folder of images open at the image with this index.
 pub fn open_at(place: &Place, root: &Path, count: usize, index: usize) -> Session {
     write_last_index(root, index).unwrap();
     let mut session = place.session();
@@ -113,7 +111,6 @@ fn a_filter_does_not_change_the_saved_position() {
     open(&mut session, &root, 6);
     assert_eq!(index(&session), Some(5));
 
-    // A filter that moves to another image saves it too.
     list_only(&mut session, &[2, 3]);
     session.finish();
     assert_eq!(read_last_index(&root), 2);
@@ -144,7 +141,6 @@ fn an_empty_result_remembers_the_image() {
     assert_eq!(index(&session), Some(2));
 
     list_only(&mut session, &[]);
-    // Another empty result does not forget it.
     list_only(&mut session, &[]);
     list_only(&mut session, &[1, 2]);
     assert_eq!(index(&session), Some(2));

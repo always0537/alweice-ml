@@ -1,5 +1,3 @@
-//! The steps of a release that need more than a line in the workflow.
-
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -47,8 +45,6 @@ fn require_public_key(public_key: Option<[u8; 32]>) -> Result<[u8; 32], String> 
     })
 }
 
-/// Looks at `HEAD` and not at the tag, so that it also works before the tag
-/// exists. The workflow checks out the commit of the tag.
 fn check_commit(repo: &Path) -> Result<(), String> {
     let output = Command::new("git")
         .current_dir(repo)
@@ -71,7 +67,6 @@ pub fn key(file: &str) -> Result<(), String> {
     Ok(())
 }
 
-/// Returns the line of code with the public key.
 fn create_key(file: &Path) -> Result<String, String> {
     let mut secret = [0; 32];
     getrandom::fill(&mut secret).map_err(|error| format!("cannot get random bytes: {error}"))?;
@@ -141,7 +136,7 @@ fn write_signature(
     write(&folder.join("SHA256SUMS.sig"), &signature)
 }
 
-/// No message may contain any part of the text.
+/// No message may contain any part of the text: it is the private key.
 fn parse_private_key(text: Option<&str>) -> Result<SigningKey, String> {
     let text = text
         .map(str::trim)

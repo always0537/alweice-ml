@@ -1,5 +1,3 @@
-//! What the labels of a whole folder add up to.
-
 #[cfg(test)]
 mod tests;
 
@@ -7,27 +5,20 @@ use std::collections::BTreeMap;
 
 use ml_session::Label;
 
-/// What one label has. The mode decides what the kinds are.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Count<K> {
     pub kinds: BTreeMap<K, usize>,
-    /// Some of its content is in none of the kinds, and the user should know.
     pub has_uncounted: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Totals<K> {
-    /// Without the kinds that no label has.
     pub kinds: BTreeMap<K, usize>,
-    /// Of all kinds together.
     pub sum: usize,
-    /// How many images have content that is not in these numbers.
     pub uncounted: usize,
 }
 
 impl<K: Ord> Totals<K> {
-    /// `count` is only asked about labels in the format of the mode. What the others
-    /// say is not known.
     pub fn new<'a, D: 'a>(
         labels: impl IntoIterator<Item = Label<'a, D>>,
         count: impl Fn(&D) -> Count<K>,

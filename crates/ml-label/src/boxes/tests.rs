@@ -182,7 +182,6 @@ const ALIGNED: &[((u32, u32), &str, &str)] = &[
     ),
 ];
 
-/// The image size, and a line whose box would have no width after aligning.
 const VANISHING: &[((u32, u32), &str)] = &[
     ((1000, 1000), "7 0.5002 0.5002 0.0004 0.1"),
     ((128, 128), "7 0.998046875 0.1171875 0.00390625 0.078125"),

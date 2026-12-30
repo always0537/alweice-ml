@@ -1,6 +1,3 @@
-//! Drives the main window with the real modes, without showing it. Each test has
-//! its own temporary folder for the images and the state file.
-
 mod common;
 mod english;
 
@@ -18,7 +15,6 @@ fn suggests_a_mode_from_the_files(cx: &mut TestAppContext) {
     let place = Place::new();
     let mut screen = Screen::start(&place, cx);
     let choices = ["mode-attr", "mode-char", "mode-box"];
-    // The dialog has one line per mode.
     assert_eq!(ml_app::modes().len(), choices.len());
 
     for (name, files, suggested) in [
@@ -217,7 +213,6 @@ fn a_conflict_names_the_mode(cx: &mut TestAppContext) {
         ("shortcut-note", 1_usize),
         "車牌字元：打字選類別時，英文字母與數字先當成字元，這裡設的同一個鍵沒有作用。",
     );
-    // `Home` is for every mode.
     screen.assert_label(("fixed-key", 0_usize), "第一張");
     screen.assert_label(("fixed-key", 8_usize), "十字準線（車牌字元、物件框）");
 

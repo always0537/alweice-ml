@@ -23,7 +23,6 @@ pub use crate::fake_mode::{ALWAYS, MODE_FILE, NEEDS_FILE};
 use crate::fake_mode::{Lines, Log, modes};
 use crate::fake_updates::FakeUpdates;
 
-/// Other programs can only read the file as long as the result exists.
 pub fn hold(file: &Path) -> File {
     const FILE_SHARE_READ: u32 = 1;
     OpenOptions::new()
@@ -33,17 +32,14 @@ pub fn hold(file: &Path) -> File {
         .unwrap()
 }
 
-/// The text of a file. `None` when there is none.
 pub fn text(file: impl AsRef<Path>) -> Option<String> {
     fs::read_to_string(file).ok()
 }
 
-/// The label that a fake mode reads from this text.
 pub fn lines(text: &str) -> Option<Lines> {
     Some(text.lines().map(str::to_string).collect())
 }
 
-/// Whether the file is in the folder, and whether it is in `.deleted`.
 pub fn places(folder: &Path, name: &str) -> (bool, bool) {
     let deleted = folder.join(".deleted");
     (folder.join(name).exists(), deleted.join(name).exists())
@@ -60,7 +56,6 @@ pub fn bmp(width: u32, height: u32) -> Vec<u8> {
     bytes.into_inner()
 }
 
-/// A temporary folder with room for a state file and folders of images.
 pub struct Place {
     folder: TempDir,
 }
@@ -92,7 +87,6 @@ impl Place {
         self.path("settings.json")
     }
 
-    /// Does not exist until a test writes it.
     pub fn licenses_file(&self) -> PathBuf {
         self.path("licenses.txt")
     }
@@ -101,7 +95,6 @@ impl Place {
         load_state(&self.state_file()).unwrap()
     }
 
-    /// Images of 40 × 20, named `000.bmp`, `001.bmp` and so on.
     pub fn image_folder(&self, name: &str, count: usize) -> PathBuf {
         let root = self.path(name);
         fs::create_dir(&root).unwrap();
@@ -112,14 +105,12 @@ impl Place {
         root
     }
 
-    /// A folder that opens without asking for the mode.
     pub fn known_folder(&self, name: &str, count: usize) -> PathBuf {
         let root = self.image_folder(name, count);
         self.remember_mode(&root, ALWAYS);
         root
     }
 
-    /// Like `known_folder`, and each image has a label that tells its index.
     pub fn labeled_folder(&self, name: &str, count: usize) -> PathBuf {
         let root = self.known_folder(name, count);
         for index in 0..count {
@@ -128,8 +119,6 @@ impl Place {
         root
     }
 
-    /// Puts images into `.deleted` that were deleted some other time, each with a
-    /// label that has its name.
     pub fn fill_trash(&self, root: &Path, names: &[&str]) {
         let trash = root.join(".deleted");
         fs::create_dir_all(&trash).unwrap();
@@ -146,7 +135,6 @@ impl Place {
     }
 }
 
-/// What `Place::labeled_folder` writes for an image.
 pub fn own_label(index: usize) -> String {
     format!("always {index}")
 }
@@ -197,7 +185,6 @@ impl<'a> Screen<'a> {
         }
     }
 
-    /// Writes happen on a real thread, so waiting for the window is not enough.
     pub fn wait_until(&mut self, condition: impl Fn(&mut Self) -> bool) {
         self.cx.run_until_parked();
         while !condition(self) {
@@ -206,13 +193,11 @@ impl<'a> Screen<'a> {
         }
     }
 
-    /// What the settings of the app do.
     pub fn set_language(&mut self, language: Language) {
         self.cx.update(|cx| set_language(language, cx));
         self.cx.run_until_parked();
     }
 
-    /// Closes a notice like the user does it.
     pub fn close_notice(&mut self, id: &'static str) {
         self.let_animations_end();
         let center = self.bounds(id).center();
@@ -250,7 +235,6 @@ impl<'a> Screen<'a> {
         self.frame(|window, cx| window.click(id, cx));
     }
 
-    /// Chooses the folder in the system dialog, without waiting for the scan.
     pub fn choose(&mut self, folder: &Path) {
         self.press("ctrl-o");
         let folder = folder.to_path_buf();
@@ -266,7 +250,6 @@ impl<'a> Screen<'a> {
         self.cx.run_until_parked();
     }
 
-    /// What a filter in the current mode does.
     pub fn list_only(&mut self, matches: Option<&[usize]>) {
         self.list_only_without_waiting(matches);
         self.cx.run_until_parked();
@@ -278,13 +261,11 @@ impl<'a> Screen<'a> {
         seat.update(self.cx, |seat, cx| seat.list_only(matches, cx));
     }
 
-    /// The label of each image, as far as they were read.
     pub fn labels(&mut self) -> Vec<Option<Lines>> {
         let log = self.log.clone();
         self.cx.read(|cx| log.labels(cx))
     }
 
-    /// Like a key that is held down: the system repeats it.
     pub fn repeat(&mut self, key: &'static str) {
         let event = KeyDownEvent {
             keystroke: Keystroke::parse(key).unwrap(),
@@ -296,7 +277,6 @@ impl<'a> Screen<'a> {
         self.cx.run_until_parked();
     }
 
-    /// The names in the list of thumbnails, from top to bottom.
     pub fn listed(&mut self) -> Vec<String> {
         self.frame(|window, _| {
             let mut items: Vec<_> = (0..1000_usize)
@@ -329,7 +309,6 @@ impl<'a> Screen<'a> {
         self.frame(|window, _| window.find(id).bounds())
     }
 
-    /// Lets closed notices and dialogs disappear.
     pub fn let_animations_end(&mut self) {
         for _ in 0..4 {
             self.frame(|_, _| ());
@@ -338,12 +317,10 @@ impl<'a> Screen<'a> {
         }
     }
 
-    /// The way the user closes it. Everything is written after that.
     pub fn close(mut self) {
         assert!(self.try_to_close(), "the window refused to close");
     }
 
-    /// Returns whether the window closes. It stays there in any case.
     pub fn try_to_close(&mut self) -> bool {
         VisualTestContext::from_window(self.window, self.cx).simulate_close()
     }

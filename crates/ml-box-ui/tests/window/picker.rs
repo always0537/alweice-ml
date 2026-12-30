@@ -10,12 +10,10 @@ use crate::common::{Place, Screen, label_files, text};
 const A: [f64; 4] = [10.0, 10.0, 30.0, 30.0];
 const B: [f64; 4] = [50.0, 10.0, 70.0, 30.0];
 
-/// On the tag of `A`, and on nothing.
 const TAG: (f64, f64) = (11.0, 11.0);
 const NOTHING: (f64, f64) = (45.0, 60.0);
 
 const NAMES: (&str, &str) = ("class.name", "car\nbus\nvan\n");
-/// Turns off the last one.
 const SETTINGS: (&str, &str) = (".labeler.conf", r#"{"disabledClasses": ["van"]}"#);
 
 fn option(class: u32) -> ElementId {
@@ -28,7 +26,6 @@ impl Screen<'_> {
         assert!(self.shows("class-picker"));
     }
 
-    /// The class that Enter chooses.
     fn highlighted(&mut self) -> Option<u32> {
         [0, 1, 2, REDACT]
             .into_iter()
@@ -151,7 +148,6 @@ fn the_picker_works_from_the_keyboard(cx: &mut TestAppContext) {
     screen.press("enter");
     screen.assert_saved("0.txt", Some(&text(&[(0, A)])));
     screen.press("ctrl-z");
-    // Nothing else changed: the next step back would be another edit.
     screen.press("ctrl-z");
     screen.assert_saved("0.txt", Some(&labels));
     screen.close();
@@ -160,7 +156,6 @@ fn the_picker_works_from_the_keyboard(cx: &mut TestAppContext) {
 }
 
 impl Screen<'_> {
-    /// Far away from the window with the classes, on the canvas.
     fn press_at(&mut self, button: MouseButton) {
         let at = self.at(90.0, 70.0);
         self.frame(|window, cx| {
@@ -205,7 +200,6 @@ fn typing_only_searches(cx: &mut TestAppContext) {
     }
     screen.assert_label("class-option-add", "新增「uex」");
     screen.assert_saved("0.txt", Some(&labels));
-    // These are keys of the main window.
     for key in ["right", "end", "shift-right", "ctrl-f", "tab", "i"] {
         screen.press(key);
     }
@@ -214,7 +208,6 @@ fn typing_only_searches(cx: &mut TestAppContext) {
     screen.assert_label("class-option-add", "新增「uexi」");
     screen.press("escape");
 
-    // It is empty again.
     screen.open_picker(NOTHING);
     assert!(!screen.shows("class-option-add"));
     assert!(screen.shows(option(0)));
@@ -241,7 +234,6 @@ fn enter_does_not_choose_a_disabled_class(cx: &mut TestAppContext) {
     screen.close();
 }
 
-/// The user can also close the main window while choosing, and then go back.
 #[gpui_kit::test]
 fn typing_goes_on_after_the_question_about_failed_saves(cx: &mut TestAppContext) {
     const FILE_SHARE_READ: u32 = 1;
@@ -249,7 +241,6 @@ fn typing_goes_on_after_the_question_about_failed_saves(cx: &mut TestAppContext)
     let labels = text(&[(0, A)]);
     let folder = place.image_folder("a", 1, &[("0.txt", &labels), NAMES]);
     let mut screen = Screen::open(&place, &folder, cx);
-    // Nobody else can write the file.
     let held = OpenOptions::new()
         .read(true)
         .share_mode(FILE_SHARE_READ)

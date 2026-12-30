@@ -26,42 +26,30 @@ use queue::Queue;
 const ITEM_HEIGHT: Pixels = px(96.0);
 const PICTURE_HEIGHT: Pixels = px(56.0);
 
-/// Twice the largest size on the screen, for displays with a high resolution.
 const MAX_SIZE: (u32, u32) = (1200, 112);
 
 pub struct Thumbnails {
-    /// `None` until a folder is opened.
     images: Option<Arc<[ImageFile]>>,
-    /// The image of each row, as an index into `images`.
     shown: Arc<[usize]>,
-    /// How many images are not deleted, listed or not.
     all: usize,
-    /// Why there are no rows, when there are none.
     empty: Empty,
     opened: u64,
     current: Option<usize>,
     queue: Queue<Loaded>,
     work: Option<Rc<dyn Work>>,
-    /// What the work was told last.
     seen: Option<Vec<usize>>,
     scroll: UniformListScrollHandle,
 }
 
-/// What to show.
 pub struct List {
     pub images: Arc<[ImageFile]>,
-    /// The listed images in their order.
     pub shown: Arc<[usize]>,
-    /// How many images are not deleted, listed or not.
     pub all: usize,
-    /// Counts how many times a folder was opened.
     pub opened: u64,
     pub current: Option<usize>,
-    /// Why no image is listed, when none is.
     pub empty: Empty,
 }
 
-/// What has no images: the folder, its trash or the result of a filter.
 #[derive(Debug, Clone, Copy)]
 pub enum Empty {
     Folder,
@@ -79,7 +67,6 @@ impl Empty {
     }
 }
 
-/// The user clicked the image with this index.
 pub struct Picked(pub usize);
 
 impl EventEmitter<Picked> for Thumbnails {}
@@ -124,8 +111,6 @@ impl Thumbnails {
         self.empty = empty;
         self.opened = opened;
         self.current = current;
-        // Only when it is somewhere else, so that the user can scroll away from
-        // the current image.
         let row = self.current_row();
         if let Some(row) = row.filter(|_| (opened, current, row) != before) {
             self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
@@ -138,7 +123,6 @@ impl Thumbnails {
         self.shown.iter().position(|index| *index == current)
     }
 
-    /// The images of these rows. The list can still ask for rows that are gone.
     fn images_of(&self, rows: Range<usize>) -> Vec<usize> {
         self.shown
             .iter()
@@ -148,7 +132,6 @@ impl Thumbnails {
             .collect()
     }
 
-    /// Reads the picture of this image again.
     pub fn forget(&mut self, opened: u64, index: usize, cx: &mut Context<Self>) {
         let dropped = self.queue.forget(opened, index);
         drop_pictures(dropped, cx);
@@ -156,14 +139,12 @@ impl Thumbnails {
         cx.notify();
     }
 
-    /// The one that knows the marks.
     pub fn set_work(&mut self, work: Option<Rc<dyn Work>>, cx: &mut Context<Self>) {
         self.work = work;
         self.seen = None;
         cx.notify();
     }
 
-    /// The work, when it does not know yet that these are visible.
     fn work_to_tell(&mut self, visible: &[usize]) -> Option<Rc<dyn Work>> {
         if self.seen.as_deref() == Some(visible) {
             return None;
@@ -300,7 +281,6 @@ impl Thumbnails {
         Some(item.into_any_element())
     }
 
-    /// `None` while it is not read yet.
     fn picture(&self, index: usize) -> Option<AnyElement> {
         let Some(loaded) = self.queue.get(index)? else {
             return Some(Icon::new(IconName::TriangleAlert).into_any_element());
@@ -320,7 +300,6 @@ fn details_tooltip(
     window: &mut Window,
     cx: &mut App,
 ) -> AnyView {
-    // Built again when the list changes, so the size appears once it is known.
     Tooltip::element(move |_, cx| {
         let details = list.read(cx).details(index).unwrap_or_default();
         div()

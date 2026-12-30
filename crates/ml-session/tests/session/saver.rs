@@ -96,7 +96,6 @@ fn reading_prefers_what_is_not_on_disk_yet() {
     let root = place.image_folder("a");
     let read = |file: &Path| saver.read(file).unwrap();
 
-    // Some are read while they wait, some while they are written.
     let file = root.join("0.txt");
     for count in 0..50 {
         let new = (count % 5 != 0).then(|| count.to_string());
@@ -199,7 +198,6 @@ fn dropping_the_session_writes_what_is_left() {
         assert_eq!(fs::read_to_string(file).unwrap(), "new");
     }
 
-    // Too late to be written, but not a crash.
     saver.save(&files[0], text("newer"));
 }
 
@@ -250,7 +248,6 @@ fn retry_writes_the_failed_files_again() {
     assert_eq!(fs::read_to_string(&b).unwrap(), "new");
     assert!(saver.failures().is_empty());
 
-    // Nothing is left to write again.
     fs::write(&a, "changed by another program").unwrap();
     saver.retry();
     session.finish();

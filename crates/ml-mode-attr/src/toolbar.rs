@@ -10,7 +10,6 @@ use crate::board::{Action, Board, FilterResult, Stage};
 use crate::statistics::{Kind, statistics};
 use crate::texts;
 
-/// The buttons do the same as the keys.
 pub struct Toolbar {
     board: Board,
 }
@@ -18,7 +17,6 @@ pub struct Toolbar {
 impl Toolbar {
     pub fn new(board: Board, cx: &mut Context<Self>) -> Self {
         cx.observe(&board.state, |_, _, cx| cx.notify()).detach();
-        // Nothing can be edited until the picture is ready.
         cx.observe(&board.canvas, |_, _, cx| cx.notify()).detach();
         Self { board }
     }
@@ -45,7 +43,6 @@ impl Toolbar {
             })
     }
 
-    /// Looks pressed while there is a condition, also when the panel is closed.
     fn filter_button(&self, cx: &Context<Self>) -> Button {
         let state = self.board.state.read(cx);
         let text = if state.is_filter_open {
@@ -77,7 +74,6 @@ impl Toolbar {
             .on_click(move |_, _, cx| board.toggle_filter(cx))
     }
 
-    /// Without plates there is nothing to count, but the images are still there.
     fn total_button(&self, cx: &Context<Self>) -> Button {
         let state = self.board.state.read(cx);
         let text = texts::image_total(state.image_count());

@@ -1,5 +1,3 @@
-//! Packing the open folder into a zip file.
-
 use std::fs::{self, File, OpenOptions};
 use std::io::Read;
 use std::os::windows::fs::OpenOptionsExt;
@@ -12,7 +10,6 @@ use crate::common::{ALWAYS, Place, Screen, hold, lines, own_label, text};
 
 const OLD_ZIP: &[u8] = b"the old zip";
 
-/// Answers the system dialog, without waiting for what comes then. `None` cancels it.
 fn choose_zip(screen: &mut Screen, zip: Option<&Path>) {
     screen.click("toolbar-pack");
     let zip = zip.map(Path::to_path_buf);
@@ -28,7 +25,6 @@ fn open_zip(zip: &Path) -> ZipArchive<File> {
     ZipArchive::new(File::open(zip).unwrap()).unwrap()
 }
 
-/// Other programs cannot even read the file as long as the result exists.
 fn lock(file: &Path) -> File {
     OpenOptions::new()
         .read(true)
@@ -122,7 +118,6 @@ fn unsaved_labels_stop_the_packing(cx: &mut TestAppContext) {
     assert!(!zip.exists());
     assert!(!screen.is_disabled("toolbar-pack"));
 
-    // The files of another folder do not matter.
     screen.open(&b);
     screen.assert_label("notice-pack", expected);
     pack_to(&mut screen, &zip);
@@ -142,7 +137,6 @@ fn a_failed_zip_says_why(cx: &mut TestAppContext) {
     let locked = folder.join("001.bmp");
     let _lock = lock(&locked);
     let reason = File::open(&locked).unwrap_err();
-    // The system asked about this name.
     pack_to(&mut screen, &zip);
     screen.assert_label("notice-pack", &format!("打包失敗：001.bmp\n{reason}"));
     assert_eq!(fs::read(&zip).unwrap(), OLD_ZIP);
@@ -177,7 +171,6 @@ fn wait_for_label(screen: &mut Screen, id: &'static str, label: &str) {
     }
 }
 
-/// Starts packing and stops right before the first file is looked for.
 fn start_packing(screen: &mut Screen, zip: &Path) {
     choose_zip(screen, Some(zip));
     wait_for_label(screen, "pack-progress", "正在存檔…");
@@ -185,8 +178,6 @@ fn start_packing(screen: &mut Screen, zip: &Path) {
     wait_for_label(screen, "pack-progress", "打包中…");
 }
 
-/// A folder of its own for the zip. The app saves its state next to the folders of
-/// images at any time, and that also makes a temporary file.
 fn zip_folder(place: &Place) -> PathBuf {
     let folder = place.path("out");
     fs::create_dir(&folder).unwrap();
@@ -280,11 +271,9 @@ fn closing_asks_about_the_packing(cx: &mut TestAppContext) {
         assert!(!screen.shows("pack-close"), "there was a second dialog");
     }
     assert!(!screen.is_disabled("pack-cancel"));
-    // The window has the focus again.
     screen.press_without_waiting("right");
     screen.assert_label("toolbar-position", "2 / 3");
 
-    // The packing ends before the user answers.
     assert!(!screen.try_to_close());
     screen.cx.run_until_parked();
     assert!(!screen.shows("pack-close"));
@@ -296,7 +285,6 @@ fn closing_asks_about_the_packing(cx: &mut TestAppContext) {
     screen.close();
 }
 
-/// Decides to close, tries it once more and lets the packing stop.
 fn cancel_and_close(screen: &mut Screen) {
     assert!(!screen.try_to_close());
     screen.click_without_waiting("pack-close-cancel");
@@ -346,7 +334,6 @@ fn failed_saves_are_asked_about_after_the_packing(cx: &mut TestAppContext) {
     screen.open(&folder);
 
     start_packing(&mut screen, &zip);
-    // Too late to stop the packing.
     screen.press_without_waiting("x");
     cancel_and_close(&mut screen);
     assert!(!screen.is_gone());

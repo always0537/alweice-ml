@@ -26,10 +26,8 @@ use ml_ui::{
 };
 use tempfile::TempDir;
 
-/// The size of the images, unless a test needs another one.
 pub const IMAGE: (u32, u32) = (100, 80);
 
-/// A temporary folder with room for a state file and folders of images.
 pub struct Place {
     folder: TempDir,
 }
@@ -45,14 +43,11 @@ impl Place {
         self.folder.path().join(name)
     }
 
-    /// Has to happen before the app starts.
     pub fn choose_keys(&self, shortcuts: &str) {
         let settings = format!(r#"{{"shortcuts": {shortcuts}}}"#);
         fs::write(self.path("settings.json"), settings).unwrap();
     }
 
-    /// A folder with images of 100 × 80, named `0.bmp`, `1.bmp` and so on, and
-    /// the given files.
     pub fn image_folder(&self, name: &str, count: usize, files: &[(&str, &str)]) -> PathBuf {
         self.folder_of(IMAGE, name, count, files)
     }
@@ -82,7 +77,6 @@ pub fn modified(file: &Path) -> SystemTime {
     fs::metadata(file).unwrap().modified().unwrap()
 }
 
-/// The content and the time of the last change of each label file.
 pub fn label_files(folder: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
     fs::read_dir(folder)
         .unwrap()
@@ -95,7 +89,6 @@ pub fn label_files(folder: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
         .collect()
 }
 
-/// The text of a label file with boxes at these edges, in image pixels.
 pub fn text(boxes: &[(u32, [f64; 4])]) -> String {
     let boxes = boxes
         .iter()
@@ -110,7 +103,6 @@ pub fn text(boxes: &[(u32, [f64; 4])]) -> String {
     labels.to_text().unwrap()
 }
 
-/// Nothing but the work of this crate.
 struct TestMode {
     characters: Characters,
     saver: Arc<Mutex<Option<Saver>>>,
@@ -159,8 +151,6 @@ impl ModeView for TestMode {
     }
 }
 
-/// The app is the newest one until a test says otherwise. Nothing here reaches the
-/// network or starts anything.
 #[derive(Default)]
 pub struct FakeUpdates {
     has_newer: AtomicBool,
@@ -208,19 +198,15 @@ pub struct Screen<'a> {
     saver: Arc<Mutex<Option<Saver>>>,
     lists: Arc<AtomicUsize>,
     pub updates: Arc<FakeUpdates>,
-    /// The size of the images.
     image: (u32, u32),
-    /// Where the picture is on the canvas.
     view: View,
 }
 
 impl<'a> Screen<'a> {
-    /// Opens the folder at its first image.
     pub fn open(place: &Place, folder: &Path, cx: &'a mut TestAppContext) -> Self {
         Self::open_with(IMAGE, (1200.0, 800.0), place, folder, cx)
     }
 
-    /// In a mode where typing a character chooses its class.
     pub fn open_typing(place: &Place, folder: &Path, cx: &'a mut TestAppContext) -> Self {
         let characters = Characters::Shortcuts;
         Self::open_as(characters, IMAGE, (1200.0, 800.0), place, folder, cx)
@@ -306,7 +292,6 @@ impl<'a> Screen<'a> {
             .unwrap()
     }
 
-    /// How the canvas shows a picture at first.
     fn fitted(&mut self) -> View {
         let canvas = self.frame(|window, _| window.find("canvas").bounds().size);
         let (width, height) = self.image;
@@ -322,14 +307,12 @@ impl<'a> Screen<'a> {
         )
     }
 
-    /// The window position of a point of the image.
     pub fn at(&mut self, x: f64, y: f64) -> Point<Pixels> {
         let at = self.view.to_canvas(view::Point { x, y });
         let canvas = self.frame(|window, _| window.find("canvas").bounds().origin);
         canvas + point(px(at.x as f32), px(at.y as f32))
     }
 
-    /// One step of the wheel over a point of the image.
     pub fn zoom_in(&mut self, x: f64, y: f64) {
         let position = self.at(x, y);
         self.frame(|window, cx| {
@@ -355,7 +338,6 @@ impl<'a> Screen<'a> {
         self.frame(|window, cx| window.pointer_down(at, MouseButton::Left, cx));
     }
 
-    /// With the left button down.
     pub fn drag_to(&mut self, x: f64, y: f64) {
         let at = self.at(x, y);
         self.frame(|window, cx| window.pointer_move(at, Some(MouseButton::Left), cx));
@@ -389,12 +371,10 @@ impl<'a> Screen<'a> {
         self.up(to.0, to.1);
     }
 
-    /// The mouse moves this many canvas pixels to the right before the release.
     pub fn shaky_click_at(&mut self, x: f64, y: f64, shake: f32) {
         self.shaky_press(x, y, shake, 1);
     }
 
-    /// Only the second click is shaky.
     pub fn shaky_double_click_at(&mut self, x: f64, y: f64, shake: f32) {
         self.click_at(x, y);
         self.shaky_press(x, y, shake, 2);
@@ -418,7 +398,6 @@ impl<'a> Screen<'a> {
         self.cx.run_until_parked();
     }
 
-    /// Whether the picture is shown as it was at first.
     pub fn is_fitted(&mut self) -> bool {
         let origin = self.fitted().origin;
         let actual = self.frame(|window, _| {
@@ -439,7 +418,6 @@ impl<'a> Screen<'a> {
         self.frame(|window, cx| window.press(key, cx));
     }
 
-    /// Like a key that is held down: the system repeats it.
     pub fn repeat(&mut self, key: &'static str) {
         let event = KeyDownEvent {
             keystroke: Keystroke::parse(key).unwrap(),
@@ -461,7 +439,6 @@ impl<'a> Screen<'a> {
         self.cx.run_until_parked();
     }
 
-    /// Types into the text field that has the focus.
     pub fn type_text(&mut self, text: &str) {
         self.frame(|window, cx| window.input(text, cx));
         self.cx.run_until_parked();
@@ -476,7 +453,6 @@ impl<'a> Screen<'a> {
         self.frame(|window, _| window.try_find(id).is_some())
     }
 
-    /// Whether a button looks pressed.
     pub fn is_on(&mut self, id: &'static str) -> bool {
         self.frame(|window, _| window.find(id).checked()) == Some(true)
     }
@@ -489,7 +465,6 @@ impl<'a> Screen<'a> {
         self.frame(|window, _| window.find(id).bounds())
     }
 
-    /// Also `false` when there is no such element.
     pub fn is_enabled(&mut self, id: impl Into<ElementId>) -> bool {
         self.frame(|window, _| {
             let element = window.try_find(id);
@@ -503,7 +478,6 @@ impl<'a> Screen<'a> {
         assert_eq!(label.as_deref(), Some(expected));
     }
 
-    /// Like `assert_label`, but does not draw the window again before it looks.
     #[track_caller]
     pub fn assert_drawn(&mut self, id: impl Into<ElementId>, expected: &str) {
         let label = self
@@ -515,25 +489,21 @@ impl<'a> Screen<'a> {
         assert_eq!(label.as_deref(), Some(expected));
     }
 
-    /// What the settings of the app do.
     pub fn set_language(&mut self, language: Language) {
         self.cx.update(|cx| set_language(language, cx));
         self.cx.run_until_parked();
     }
 
-    /// How many times the work has said which images to list.
     pub fn lists(&self) -> usize {
         self.lists.load(Ordering::Relaxed)
     }
 
-    /// One step of the work in the background after the other.
     pub fn tick_until(&mut self, is_done: impl Fn(&mut Self) -> bool) {
         while !is_done(self) {
             assert!(self.cx.executor().tick(), "nothing is left to do");
         }
     }
 
-    /// What was saved last for an image, even when it is not on the disk yet.
     #[track_caller]
     pub fn assert_saved(&self, file: &str, expected: Option<&str>) {
         let saver = self.saver.lock().unwrap().clone().unwrap();
@@ -541,7 +511,6 @@ impl<'a> Screen<'a> {
         assert_eq!(text.as_deref(), expected, "{file}");
     }
 
-    /// Lets closed notices and dialogs disappear.
     pub fn let_animations_end(&mut self) {
         for _ in 0..4 {
             self.frame(|_, _| ());
@@ -554,12 +523,10 @@ impl<'a> Screen<'a> {
         self.cx.windows().is_empty()
     }
 
-    /// The way the user closes it. Everything is written after that.
     pub fn close(mut self) {
         assert!(self.try_to_close(), "the window refused to close");
     }
 
-    /// Returns whether the window closes. It stays there in any case.
     pub fn try_to_close(&mut self) -> bool {
         VisualTestContext::from_window(self.window, self.cx).simulate_close()
     }

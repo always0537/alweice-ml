@@ -1,6 +1,5 @@
 use super::*;
 
-/// The SHA-256 of `right`.
 const RIGHT: &str = "27042f4e6eca7d0b2a7ee4026df2ecfa51d3339e6d122aa099118ecd8563bad9";
 
 fn write(content: &'static str) -> impl Fn(&Path) -> Result<(), String> {

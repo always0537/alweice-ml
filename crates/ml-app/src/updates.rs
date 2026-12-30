@@ -6,8 +6,6 @@ use ml_update::Source;
 
 use crate::running::HeldMutex;
 
-/// Updates from the place where versions are published. Only the program itself makes
-/// one: a test must not reach the network or start an installer.
 pub struct OnlineUpdates {
     current: Version,
     source: Source,
@@ -16,8 +14,6 @@ pub struct OnlineUpdates {
 }
 
 impl OnlineUpdates {
-    /// `folder` is for the downloads. Without the mutex the installer still looks for
-    /// other windows itself.
     pub fn new(folder: PathBuf, mutex: Option<&'static HeldMutex>) -> Self {
         let current = Version::parse(env!("CARGO_PKG_VERSION"));
         Self {

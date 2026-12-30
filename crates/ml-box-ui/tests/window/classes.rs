@@ -28,7 +28,6 @@ fn a_shortcut_changes_the_class(cx: &mut TestAppContext) {
     screen.press("ctrl-z");
     screen.assert_saved("0.txt", Some(&labels));
 
-    // Nothing is selected any more, so it is for the next box.
     screen.press("b");
     screen.assert_saved("0.txt", Some(&labels));
     screen.drag((50.0, 10.0), (70.0, 30.0));
@@ -39,7 +38,6 @@ fn a_shortcut_changes_the_class(cx: &mut TestAppContext) {
 
 const CONF: &str = ".labeler.conf";
 const NAMES: (&str, &str) = ("class.name", "car\nbus\nvan\n");
-/// On nothing.
 const NOTHING: (f64, f64) = (45.0, 60.0);
 
 fn option(class: u32) -> ElementId {
@@ -76,7 +74,6 @@ impl Screen<'_> {
         self.press(key);
     }
 
-    /// Which of these classes are turned on in the dialog.
     fn enabled(&mut self, classes: &[u32]) -> Vec<bool> {
         self.frame(|window, _| {
             let checked = |class: &u32| window.find(enabled(*class)).checked() == Some(true);
@@ -98,7 +95,6 @@ fn class_settings_are_saved(cx: &mut TestAppContext) {
     screen.set_shortcut(2, "shift-r");
     screen.assert_label(shortcut(2), "r");
     screen.assert_label(shortcut(0), "—");
-    // Not the box with the shortcut, but the dialog gets it.
     screen.press("enter");
     assert!(!screen.shows("class-settings"));
 
@@ -159,7 +155,6 @@ fn a_taken_key_is_no_shortcut(cx: &mut TestAppContext) {
     let mut screen = Screen::open(&place, &folder, cx);
 
     screen.open_settings();
-    // It is in the file already.
     screen.assert_label(shortcut(1), "u");
     screen.assert_label(
         problem(1),
@@ -187,7 +182,6 @@ fn a_taken_key_is_no_shortcut(cx: &mut TestAppContext) {
     screen.assert_label(shortcut(2), "—");
     screen.click("class-settings-save");
 
-    // It still clears.
     screen.press("u");
     screen.assert_saved("0.txt", None);
     screen.close();
@@ -204,7 +198,6 @@ fn the_drawing_class_does_not_stay_disabled(cx: &mut TestAppContext) {
 
     screen.open_settings();
     screen.click(enabled(0));
-    // The redaction cannot be turned off.
     screen.click(enabled(REDACT));
     assert_eq!(
         screen.enabled(&[0, 1, 2, REDACT]),
@@ -215,7 +208,6 @@ fn the_drawing_class_does_not_stay_disabled(cx: &mut TestAppContext) {
     screen.press("a");
     screen.assert_label("labels-class", "car");
 
-    // The settings are read again.
     screen.open_folder(&folder);
     screen.assert_label("labels-class", "bus");
     screen.press("a");

@@ -1,5 +1,3 @@
-//! The mode that draws a box around each character of a license plate.
-
 #[cfg(test)]
 mod tests;
 

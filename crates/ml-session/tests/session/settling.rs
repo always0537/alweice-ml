@@ -61,7 +61,6 @@ fn settling_is_about_one_file() {
     saver.save(&other, text("new"));
     session.finish();
 
-    // It could be written now, but nobody asked for it.
     set_read_only(&other, false);
     saver.save(&file, text("new"));
     assert!(saver.settle(&file));

@@ -2,7 +2,6 @@ use ml_session::ReadProblem;
 
 use super::*;
 
-/// Counts the letters. Digits have no kind.
 fn letters(text: &&str) -> Count<char> {
     let mut kinds = BTreeMap::from([('z', 0)]);
     for letter in text.chars().filter(char::is_ascii_alphabetic) {

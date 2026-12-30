@@ -7,7 +7,6 @@ use super::{find_hash, installer_hash, verify};
 use crate::Problem;
 
 const SUMS: &[u8] = b"abc  x\n";
-/// Made for `SUMS` and version 1.2.3 with the key of `test_key`.
 const SIGNATURE: &str =
     "lh2Dz5oUzlZZlQ4vCGnzTjC3s3slcShLxkS7MVZL8dfYLfKYdm+Ws2WsQ/wN69dT5A0J28qjpiUK7lVMM9WZCg==";
 const FILE: &str = "alweice-ml-1.2.3-setup.exe";

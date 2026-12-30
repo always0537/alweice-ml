@@ -1,5 +1,3 @@
-//! What is drawn over the picture, as a list of simple shapes.
-
 #[cfg(test)]
 mod tests;
 
@@ -16,17 +14,14 @@ const ERASED: Rgb = [0xef, 0x44, 0x44];
 const CROSSHAIR: Rgb = [0x4a, 0xde, 0x80];
 
 const HANDLE_SIZE: f64 = 10.0;
-/// From the corner of the box to the text of its tag.
 const TAG_MARGIN: f64 = 3.0;
 
-/// In canvas pixels. Later ones go over earlier ones.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Shape {
     Box {
         rect: Rect,
         line: Option<Line>,
         fill: Option<Fill>,
-        /// Of the corners.
         radius: f64,
     },
     Tag {
@@ -34,7 +29,6 @@ pub enum Shape {
         text: String,
         color: Rgb,
     },
-    /// Dashed lines through this point, from edge to edge of the canvas.
     Crosshair {
         at: Point,
         color: Rgb,
@@ -77,7 +71,6 @@ pub fn shapes(gesture: &Gesture, picture: &Picture) -> Vec<Shape> {
 
 fn add_boxes(shapes: &mut Vec<Shape>, gesture: &Gesture, picture: &Picture) {
     let (selected, hovered) = (gesture.selected(), gesture.hovered());
-    // The others would be in the way.
     let focus = selected.or(hovered);
     let touched = gesture.touched(picture);
     for (index, label) in picture.boxes.iter().enumerate() {

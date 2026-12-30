@@ -1,6 +1,3 @@
-//! Drives the main window without showing it. Each test has its own temporary
-//! folder for the images and the state file.
-
 mod common;
 mod deleting;
 mod fake_mode;

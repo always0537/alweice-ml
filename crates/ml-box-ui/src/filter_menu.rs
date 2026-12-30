@@ -1,5 +1,3 @@
-//! The list in the toolbar where the user chooses the classes to filter by.
-
 use std::rc::Rc;
 
 use gpui_kit::assets::IconName;
@@ -25,7 +23,6 @@ const MENU_WIDTH: Pixels = px(220.0);
 pub struct FilterMenu {
     board: Board,
     choices: Entity<ComboboxState<Items>>,
-    /// The classes in the list.
     names: Vec<String>,
     filter: Filter<BoxLabels>,
     #[allow(clippy::type_complexity)]
@@ -43,13 +40,11 @@ impl FilterMenu {
         let names = board.state.read(cx).classes.names.clone();
         let items = Items::new(&names);
         let choices = cx.new(|cx| {
-            // The first item is the one for all images.
             ComboboxState::new(items, vec![IndexPath::new(0)], window, cx).multiple(true)
         });
         cx.subscribe_in(&choices, window, |this, _, event, window, cx| match event {
             ComboboxEvent::Change(picks) => this.change(picks.clone(), cx),
-            // The list keeps the focus after it closes, and the main window would not
-            // hear of any key. A dialog that took the focus has to keep it.
+            // The list keeps the focus after it closes, and the main window would not hear any key.
             ComboboxEvent::Confirm(_) => {
                 if !window.has_active_dialog(cx) {
                     window.blur(cx);
@@ -98,7 +93,6 @@ impl FilterMenu {
         }
         self.names = names.clone();
         let items = Items::new(&self.names);
-        // This keeps what is chosen.
         self.choices
             .update(cx, |choices, cx| choices.set_items(items, window, cx));
     }

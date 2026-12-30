@@ -8,8 +8,6 @@ use ml_files::read_last_index;
 
 use crate::common::{Place, Screen};
 
-/// Checks the picture, the position and which buttons are off. `number` counts
-/// from 1.
 #[track_caller]
 fn assert_at(screen: &mut Screen, number: usize, total: usize) {
     screen.assert_label("canvas-picture", &format!("{:03}.bmp", number - 1));
@@ -35,7 +33,6 @@ fn moves_between_images(cx: &mut TestAppContext) {
     let mut screen = Screen::start(&place, cx);
     screen.open(&folder);
     assert_at(&mut screen, 1, 4);
-    // The keys also work while a button has the focus.
     screen.press("tab");
 
     for (key, number) in [
@@ -103,12 +100,10 @@ fn goes_to_an_image(cx: &mut TestAppContext) {
     let input = screen.frame(|window, _| window.find("goto-input"));
     assert_eq!(input.focused(), Some(true));
     assert_eq!(input.placeholder(), Some("1 – 5"));
-    // Which texts count is up to a unit test.
     screen.frame(|window, cx| window.input("6", cx));
     assert!(is_disabled(&mut screen, "goto-confirm"));
     screen.press("enter");
     assert!(screen.shows("goto"));
-    // These belong to the text here.
     for key in ["home", "right", "ctrl-o"] {
         screen.press(key);
     }
@@ -121,7 +116,6 @@ fn goes_to_an_image(cx: &mut TestAppContext) {
     screen.press("enter");
     assert!(!screen.shows("goto"));
     assert_at(&mut screen, 3, 5);
-    // The keys work again at once.
     screen.press("right");
     assert_at(&mut screen, 4, 5);
 
@@ -268,7 +262,6 @@ fn the_main_window_uses_the_chosen_keys(cx: &mut TestAppContext) {
     screen.press("ctrl-alt-left");
     assert_at(&mut screen, 3, 6);
 
-    // The second key comes before the image of the first one is there.
     screen.press("home");
     screen.press_without_waiting("d");
     screen.press("d");
@@ -280,7 +273,6 @@ fn the_main_window_uses_the_chosen_keys(cx: &mut TestAppContext) {
     assert_at(&mut screen, 6, 6);
 
     screen.press("home");
-    // The first dialog has a text field, and the second one has none.
     for button in ["toolbar-goto", "toolbar-mode"] {
         screen.click(button);
         screen.press("d");

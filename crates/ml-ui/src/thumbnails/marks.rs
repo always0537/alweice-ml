@@ -1,5 +1,3 @@
-//! What a thumbnail shows of the label.
-
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -12,7 +10,6 @@ use crate::mode_view::{Badge, MarkBox};
 const DOT: Pixels = px(8.0);
 const BADGE_MARGIN: Pixels = px(2.0);
 
-/// Fills the area of the picture. `image` is the size in the file.
 pub fn boxes(index: usize, boxes: Vec<MarkBox>, image: (u32, u32)) -> impl IntoElement {
     canvas(
         move |area, window, cx| {
@@ -55,7 +52,6 @@ fn outline(index: usize, number: usize, mark: &MarkBox) -> impl IntoElement {
         .test_support()
 }
 
-/// In the corner of the area of the picture.
 pub fn badge(index: usize, badge: Badge, cx: &App) -> Option<AnyElement> {
     let corner = div().absolute().right(BADGE_MARGIN).bottom(BADGE_MARGIN);
     let theme = cx.theme();

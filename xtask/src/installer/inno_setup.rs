@@ -1,5 +1,3 @@
-//! Gets the Inno Setup compiler without installing it.
-
 #[cfg(test)]
 mod tests;
 
@@ -17,7 +15,6 @@ const URL: &str =
     "https://api.nuget.org/v3-flatcontainer/tools.innosetup/7.1.1/tools.innosetup.7.1.1.nupkg";
 const SHA256: &str = "116cc1548c861f2f9bb9aef9b3017ed834e49804b6435853a8b6ba2e8f76ba67";
 
-/// The path of `ISCC.exe`. `folder` keeps the download for the next time.
 pub fn compiler(folder: &Path) -> Result<PathBuf, String> {
     prepare(folder, SHA256, download)
 }
@@ -28,8 +25,6 @@ fn prepare(
     download: impl Fn(&Path) -> Result<(), String>,
 ) -> Result<PathBuf, String> {
     let archive = checked_archive(folder, sha256, download)?;
-    // Unpacked every time, because an interrupted run can leave half of the
-    // files behind.
     let unpacked = folder.join("unpacked");
     match fs::remove_dir_all(&unpacked) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => {
@@ -46,7 +41,6 @@ fn prepare(
     Ok(unpacked.join("tools").join("ISCC.exe"))
 }
 
-/// A download gets its final name only after its hash was checked.
 fn checked_archive(
     folder: &Path,
     sha256: &str,
@@ -65,7 +59,6 @@ fn checked_archive(
     Ok(archive)
 }
 
-/// Deletes the file when its hash is wrong.
 fn check_hash(file: &Path, sha256: &str) -> Result<(), String> {
     let data =
         fs::read(file).map_err(|error| format!("cannot read {}: {error}", file.display()))?;

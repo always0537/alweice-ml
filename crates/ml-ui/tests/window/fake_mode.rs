@@ -1,5 +1,3 @@
-//! A mode for tests. It writes down what the main window asks of it.
-
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
@@ -20,7 +18,6 @@ use ml_ui::{
 
 pub const NEEDS_FILE: ModeId = "needs-file";
 pub const ALWAYS: ModeId = "always";
-/// The file a folder needs for the first mode.
 pub const MODE_FILE: &str = "mode.txt";
 
 pub const MARK_BOX: MarkBox = MarkBox {
@@ -36,10 +33,8 @@ pub const MARK_BOX: MarkBox = MarkBox {
     },
 };
 
-/// A label of a fake mode: one text per line.
 pub type Lines = Vec<String>;
 
-/// What the fake modes of a window share with the test.
 #[derive(Clone, Default)]
 pub struct Log {
     lines: Arc<Mutex<Vec<String>>>,
@@ -47,43 +42,35 @@ pub struct Log {
     seen: Arc<Mutex<Vec<Vec<usize>>>>,
     takes_i: Arc<AtomicBool>,
     cancels: Arc<AtomicUsize>,
-    /// Of all works, also of those that are gone.
     seats: Arc<Mutex<Vec<WeakEntity<Seat>>>>,
     main_view: Arc<Mutex<Option<WeakEntity<MainView>>>>,
 }
 
 impl Log {
-    /// What was called since the last time.
     pub fn take(&self) -> Vec<String> {
         std::mem::take(&mut *self.lines.lock().unwrap())
     }
 
-    /// The keys a work was asked about since the last time.
     pub fn take_keys(&self) -> Vec<String> {
         std::mem::take(&mut *self.keys.lock().unwrap())
     }
 
-    /// The visible thumbnails a work was told of since the last time.
     pub fn take_seen(&self) -> Vec<Vec<usize>> {
         std::mem::take(&mut *self.seen.lock().unwrap())
     }
 
-    /// How many times a tool had to drop what it was doing.
     pub fn cancels(&self) -> usize {
         self.cancels.load(Ordering::Relaxed)
     }
 
-    /// Whether the works handle `i`, which is also a key of the main window.
     pub fn set_takes_i(&self, takes_i: bool) {
         self.takes_i.store(takes_i, Ordering::Relaxed);
     }
 
-    /// The label of each image, as far as they were read.
     pub fn labels(&self, cx: &App) -> Vec<Option<Lines>> {
         self.seat().read(cx).labels(cx)
     }
 
-    /// The work that started last of those that are still there.
     pub fn seat(&self) -> Entity<Seat> {
         let seats = self.seats.lock().unwrap();
         seats.iter().rev().find_map(WeakEntity::upgrade).unwrap()
@@ -98,7 +85,6 @@ impl Log {
         main_view.upgrade().unwrap()
     }
 
-    /// Reading a view panics when it is being updated.
     fn write(&self, line: String, canvas: &Entity<Canvas>, cx: &mut App) {
         self.check(canvas, cx);
         self.lines.lock().unwrap().push(line);
@@ -113,7 +99,6 @@ impl Log {
     }
 }
 
-/// What a work got from the main window, for the test to use.
 pub struct Seat {
     labels: Entity<Labels<Lines>>,
     #[allow(clippy::type_complexity)]
@@ -133,7 +118,6 @@ impl Seat {
             .collect()
     }
 
-    /// In the middle of an update, like a work that hears that a label changed.
     pub fn list_only(&self, matches: Option<Vec<usize>>, cx: &mut App) {
         (self.list_only)(matches, cx);
     }
@@ -150,7 +134,6 @@ struct FakeMode {
     log: Log,
 }
 
-/// The first mode needs `MODE_FILE`; the second fits every folder.
 pub fn modes(log: &Log) -> Vec<Arc<dyn ModeView>> {
     vec![
         Arc::new(FakeMode {
@@ -189,7 +172,6 @@ impl Mode for FakeMode {
         }
     }
 
-    /// The labels of a fake mode start with its id.
     fn label_fits(&self, text: &str) -> bool {
         text.starts_with(self.id)
     }
@@ -256,7 +238,6 @@ struct FakeWork {
     _seat: Entity<Seat>,
     current: Cell<usize>,
     visible: RefCell<Vec<usize>>,
-    /// The mode and the folder.
     name: String,
     log: Log,
     canvas: Entity<Canvas>,
@@ -280,7 +261,6 @@ impl FakeWork {
             .update(cx, |labels, _| labels.first(current, visible));
     }
 
-    /// Adds a line to the label of the current image.
     fn edit(&self, cx: &mut App) {
         let index = self.current.get();
         self.change_set(cx, |set| {
@@ -338,7 +318,6 @@ impl Work for FakeWork {
         }))
     }
 
-    /// A box and a count for each line.
     fn mark(&self, index: usize, cx: &App) -> Mark {
         let Label::Ready(lines) = self.labels.read(cx).set().get(index) else {
             return Mark::default();
@@ -401,7 +380,6 @@ impl Render for Toolbar {
     }
 }
 
-/// Only tells of the left button. The tests of the canvas look at the rest.
 struct FakeTool {
     work: String,
     log: Log,

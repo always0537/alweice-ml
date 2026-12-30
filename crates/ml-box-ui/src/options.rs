@@ -1,5 +1,3 @@
-//! What the window for choosing a class lists.
-
 #[cfg(test)]
 mod tests;
 
@@ -10,18 +8,12 @@ use crate::texts;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum Line {
-    Class {
-        class: u32,
-        name: String,
-    },
-    /// Adds a class with this name.
+    Class { class: u32, name: String },
     Add(String),
-    /// Cannot be chosen.
     Message(String),
     Redact,
 }
 
-/// A line that can be chosen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Choice {
     Class(u32),
@@ -56,8 +48,6 @@ pub fn lines(classes: &Classes, search: &str) -> Vec<Line> {
         .iter()
         .filter(|name| name.to_lowercase() == wanted)
         .peekable();
-    // Somebody who types the name of the redaction does not want a class that is
-    // only called the same.
     let is_new = same_name.peek().is_none() && wanted != texts::REDACT.to_lowercase();
     let is_disabled = same_name.any(|name| classes.is_disabled(name));
     if !search.is_empty() && is_new && classes.names_read == Reading::Done {
@@ -80,9 +70,6 @@ pub fn lines(classes: &Classes, search: &str) -> Vec<Line> {
     lines
 }
 
-/// What Enter chooses at first: the class with exactly this name, or else the
-/// first line. Never the redaction: it would be easy to choose by accident when
-/// nothing is found.
 pub fn first_choice(lines: &[Line], search: &str) -> Option<Choice> {
     let wanted = search.trim().to_lowercase();
     let is_exact =
@@ -95,7 +82,6 @@ pub fn first_choice(lines: &[Line], search: &str) -> Option<Choice> {
         .or_else(|| choices.find_map(Line::choice))
 }
 
-/// Goes around at both ends.
 pub fn next_choice(lines: &[Line], from: Option<Choice>, forward: bool) -> Option<Choice> {
     let choices: Vec<Choice> = lines.iter().filter_map(Line::choice).collect();
     let last = choices.len().checked_sub(1)?;

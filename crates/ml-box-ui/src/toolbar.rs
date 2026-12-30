@@ -21,13 +21,10 @@ use crate::{settings_dialog, texts};
 
 const MAX_NAME_WIDTH: Pixels = px(140.0);
 
-/// The buttons do the same as the keys, and show what the keys changed.
 pub struct Toolbar {
     board: Board,
     filter: Entity<FilterMenu>,
-    /// Here and not in the panel, because the panel can be hidden.
     picker: Entity<Picker>,
-    /// Of the whole folder.
     summary: Entity<Summary<u32>>,
     elapsed: Rc<dyn Fn(&App) -> Duration>,
 }
@@ -58,7 +55,6 @@ impl Toolbar {
 
     fn settings_button(&self, cx: &Context<Self>) -> Button {
         let classes = &self.board.state.read(cx).classes;
-        // Saving would replace settings that could not be read.
         let is_ready =
             classes.settings_read == Reading::Done && classes.names_read != Reading::Waiting;
         let text = if classes.settings_read == Reading::Failed {

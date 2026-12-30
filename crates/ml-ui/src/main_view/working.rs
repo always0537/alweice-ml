@@ -1,5 +1,3 @@
-//! The work of the current mode in the open folder.
-
 use std::rc::Rc;
 
 use gpui_kit::{AnyView, App, Context, KeyContext, KeyDownEvent, Subscription, Window};
@@ -21,7 +19,6 @@ pub struct Working {
 }
 
 impl MainView {
-    /// Drops the work so far and starts the one of the current folder and mode.
     pub(super) fn start_work(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         self.use_work(None, cx);
         let (Some(folder), Some(mode)) = (self.session.folder(), self.mode().cloned()) else {
@@ -32,7 +29,6 @@ impl MainView {
         }
         let thumbnails = self.thumbnails.entity_id();
         let desk = Desk {
-            // Deleted images have no class names or other files of their own.
             root: match &self.outside {
                 Some(outside) => outside.root.clone(),
                 None => folder.root.clone(),
@@ -84,7 +80,6 @@ impl MainView {
         });
     }
 
-    /// Drops the work so far.
     pub(super) fn use_work(&mut self, working: Option<Working>, cx: &mut Context<Self>) {
         let work = working.as_ref().map(|working| working.work.clone());
         let tool = working.as_ref().and_then(|working| working.tool.clone());
@@ -96,7 +91,6 @@ impl MainView {
         cx.notify();
     }
 
-    /// What `Desk::list_only` is for the folder that was opened this time.
     #[allow(clippy::type_complexity)]
     fn lister(
         opened: u64,
@@ -107,13 +101,10 @@ impl MainView {
         let window = window.window_handle();
         Rc::new(move |matches, cx| {
             let this = this.clone();
-            // The work calls this in the middle of its own updates, and it hears of
-            // another current image.
             cx.defer(move |cx| {
                 let listed = window.update(cx, |_, window, cx| {
                     this.update(cx, |this, cx| this.list_only(opened, matches, window, cx))
                 });
-                // Without the window there is no list any more.
                 drop(listed);
             });
         })
@@ -133,8 +124,6 @@ impl MainView {
         self.change_session(|session| session.list_only(opened, matches), window, cx);
     }
 
-    /// Tells the work which image is the current one. A work that is still to
-    /// start finds out by itself.
     pub(super) fn show_in_work(&self, window: &Window, cx: &mut Context<Self>) {
         let index = self.session.folder().and_then(|folder| folder.index);
         if let (Some(working), Some(index)) = (&self.working, index) {
@@ -143,8 +132,6 @@ impl MainView {
         }
     }
 
-    /// Lets the work have each key before the key bindings. Any key in this window
-    /// also tells that the user is there.
     pub(super) fn offer_keys(window: &Window, cx: &mut Context<Self>) -> Subscription {
         let this = cx.weak_entity();
         let own_window = window.window_handle();
@@ -176,9 +163,6 @@ impl MainView {
         })
     }
 
-    /// Does what the user chose the key for, as far as that is up to the main window.
-    /// Unlike the other keys, these may be held down, and work before the image is on
-    /// the screen: the user has to get past one that cannot be shown.
     pub(super) fn obey_key(
         &mut self,
         event: &KeyDownEvent,
@@ -198,8 +182,6 @@ impl MainView {
         cx.stop_propagation();
     }
 
-    /// The key of the command for the text of a button. `None` while the work keeps
-    /// that key for itself.
     pub(super) fn shown_key(&self, command: Command, cx: &App) -> Option<String> {
         let key = Keys::current(cx).key(command);
         let is_taken = self
@@ -209,17 +191,13 @@ impl MainView {
         (!is_taken).then(|| key_text(key))
     }
 
-    /// Whether a key that acts on the image on the screen may do that now. The work did
-    /// not want it.
     pub(super) fn is_key_for_image(&self, event: &KeyDownEvent, window: &Window, cx: &App) -> bool {
         !event.is_held
             && !self.is_busy()
             && has_focus(&window.context_stack())
-            // The user has to see what happens.
             && self.canvas.read(cx).image_size().is_some()
     }
 
-    /// Opens or closes the filter panel of the work with a key.
     pub(super) fn filter_by_key(
         cx: &Context<Self>,
     ) -> impl Fn(&KeyDownEvent, &mut Window, &mut App) + 'static {
@@ -248,8 +226,6 @@ impl MainView {
     }
 }
 
-/// Whether the focus is in no context further in than the main window: a text field,
-/// a dialog or a menu has its own, so none of them has to be listed here.
 pub fn has_focus(contexts: &[KeyContext]) -> bool {
     contexts
         .last()

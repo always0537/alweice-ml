@@ -68,7 +68,6 @@ fn main() -> ExitCode {
     }
 }
 
-/// Runs from the workspace root, so the commands work from any subfolder.
 fn cargo() -> Result<Command, String> {
     // Cargo sets CARGO to the binary that started xtask. A bare `cargo` could
     // resolve to another toolchain.

@@ -38,7 +38,6 @@ fn updates_are_downloaded_where_the_uninstaller_looks() {
     );
 }
 
-/// An icon that is missing leaves an empty button.
 #[test]
 fn every_icon_is_there() {
     let all = Icons.list("").unwrap();
@@ -57,7 +56,6 @@ fn every_icon_is_there() {
         IconName::TriangleAlert,
         IconName::BrushCleaning,
         IconName::Check,
-        // The main window.
         IconName::FolderOpen,
         IconName::ImageMinus,
         IconName::RotateCcw,

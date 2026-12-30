@@ -5,8 +5,6 @@ use std::fs;
 use std::io;
 use std::path::Path;
 
-/// Removes what earlier downloads left in `folder`. What cannot be removed
-/// stays for the next time.
 pub fn remove_old_downloads(folder: &Path) {
     let Ok(entries) = fs::read_dir(folder) else {
         return;
@@ -21,8 +19,6 @@ pub fn remove_old_downloads(folder: &Path) {
     }
 }
 
-/// Whether `name` is `download-<number>-<number>`. Anything else belongs to
-/// somebody else, for example when the caller gives the wrong folder.
 fn is_download_name(name: &str) -> bool {
     let is_number = |text: &str| !text.is_empty() && text.bytes().all(|b| b.is_ascii_digit());
     name.strip_prefix("download-")
@@ -31,8 +27,6 @@ fn is_download_name(name: &str) -> bool {
 }
 
 fn remove_unused(download: &Path) -> io::Result<()> {
-    // The installer goes first. When it cannot be deleted, it is being
-    // downloaded or running, and the whole folder has to stay.
     for entry in fs::read_dir(download)? {
         let path = entry?.path();
         let is_installer = path.extension().is_some_and(|extension| {

@@ -1,19 +1,14 @@
-//! Where boxes and their handles are, and which of them the mouse is on.
-
 #[cfg(test)]
 mod tests;
 
 use ml_label::LabelBox;
 use ml_ui::view::{Point, View};
 
-/// In canvas pixels. A handle can be grabbed slightly outside of what is drawn.
 const HANDLE_REACH: f64 = 7.0;
 
-/// Going from image to canvas coordinates and back is not exact. Without this, a
-/// position right at a limit would count or not depending on the zoom.
+/// Going from image to canvas coordinates and back is not exact.
 pub const ROUNDING: f64 = 1e-6;
 
-/// The edges, in image pixels or in canvas pixels.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Rect {
     pub left: f64,
@@ -23,7 +18,6 @@ pub struct Rect {
 }
 
 impl Rect {
-    /// The points are opposite corners, in any order.
     pub fn between(a: Point, b: Point) -> Self {
         Self {
             left: a.x.min(b.x),
@@ -33,7 +27,6 @@ impl Rect {
         }
     }
 
-    /// In image pixels.
     pub fn of(label: &LabelBox, image: (u32, u32)) -> Self {
         let (width, height) = (f64::from(image.0), f64::from(image.1));
         Self {
@@ -56,8 +49,6 @@ impl Rect {
         Self::between(start, end)
     }
 
-    /// The part inside the image. The width or the height is negative when there
-    /// is none.
     pub fn cut(self, image: (u32, u32)) -> Self {
         Self {
             left: self.left.max(0.0),
@@ -75,7 +66,6 @@ impl Rect {
         self.bottom - self.top
     }
 
-    /// Also when they only share an edge.
     pub fn touches(self, other: Self) -> bool {
         self.left <= other.right + ROUNDING
             && other.left <= self.right + ROUNDING
@@ -83,14 +73,11 @@ impl Rect {
             && other.top <= self.bottom + ROUNDING
     }
 
-    /// Also on the edge.
     pub fn contains(self, at: Point) -> bool {
         self.touches(Self::between(at, at))
     }
 }
 
-/// The smallest box under the mouse, and of several that are the same size the
-/// first one. `at` is in canvas coordinates.
 pub fn box_at(at: Point, boxes: &[LabelBox], view: View, image: (u32, u32)) -> Option<usize> {
     let mut found: Option<(usize, f64)> = None;
     for (index, label) in boxes.iter().enumerate() {
@@ -98,8 +85,6 @@ pub fn box_at(at: Point, boxes: &[LabelBox], view: View, image: (u32, u32)) -> O
             continue;
         }
         let area = label.width * label.height;
-        // The numbers of two boxes with the same size in pixels can differ in
-        // the last digits.
         if found.is_none_or(|(_, smallest)| area < smallest * (1.0 - ROUNDING)) {
             found = Some((index, area));
         }
@@ -107,7 +92,6 @@ pub fn box_at(at: Point, boxes: &[LabelBox], view: View, image: (u32, u32)) -> O
     found.map(|(index, _)| index)
 }
 
-/// What the user drags to change the size of a box.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Handle {
     TopLeft,
@@ -121,7 +105,6 @@ pub enum Handle {
 }
 
 impl Handle {
-    /// The first one wins where they overlap.
     pub const ALL: [Self; 8] = [
         Self::TopLeft,
         Self::Top,
@@ -133,7 +116,6 @@ impl Handle {
         Self::BottomRight,
     ];
 
-    /// Both are in canvas coordinates.
     pub fn at(at: Point, rect: Rect) -> Option<Self> {
         Self::ALL.into_iter().find(|handle| {
             let center = handle.center(rect);
@@ -160,8 +142,6 @@ impl Handle {
         Point { x, y }
     }
 
-    /// The box after this handle was dragged to `to`. The edges change places
-    /// when it goes past the other side.
     pub fn drag(self, rect: Rect, to: Point) -> Rect {
         let mut start = Point {
             x: rect.left,

@@ -9,7 +9,6 @@ use crate::common::{Reply, Server, installer_path, public_key, release_files};
 use crate::http::Timeouts;
 use crate::{Problem, Release, Source, Url, Version};
 
-/// The problem of a download whose installer is answered with `reply`.
 fn problem_with(limits: Limits, installer: &[u8], reply: Reply) -> Problem {
     let mut files = release_files("1.2.3", installer);
     files.retain(|(path, _)| *path != installer_path("1.2.3"));
@@ -46,7 +45,6 @@ fn an_endless_installer_is_invalid() {
         ..Limits::default()
     };
     let installer = vec![1; 100_001];
-    // Only the limit can end this: the server never says that it is done.
     let reply = Reply::file(installer.clone())
         .with_length(None)
         .then_silent();

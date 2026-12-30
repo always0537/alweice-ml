@@ -13,7 +13,6 @@ use zip::{CompressionMethod, DateTime, ZipArchive};
 
 const OLD_ZIP: &[u8] = b"the old zip";
 
-/// A folder to pack, and next to it a folder with an old zip to replace.
 struct Folders {
     folder: TempDir,
     root: PathBuf,
@@ -40,14 +39,12 @@ impl Folders {
         pack(&self.root, &self.zip, cancel, progress)
     }
 
-    /// The old zip is as it was, and nothing else is next to it.
     fn expect_old_zip(&self) {
         assert_eq!(fs::read(&self.zip).unwrap(), OLD_ZIP);
         assert_eq!(names_in(self.zip.parent().unwrap()), ["a.zip"]);
     }
 }
 
-/// Creates the files and their folders. The content of each file is its path.
 fn add(root: &Path, files: &[&str]) {
     for file in files {
         let path = root.join(file);
@@ -65,7 +62,6 @@ fn names_in(folder: &Path) -> Vec<String> {
     names
 }
 
-/// Every path in the zip with its content.
 fn contents(zip: &Path) -> BTreeMap<String, String> {
     let mut archive = ZipArchive::new(File::open(zip).unwrap()).unwrap();
     let mut contents = BTreeMap::new();
@@ -80,7 +76,6 @@ fn contents(zip: &Path) -> BTreeMap<String, String> {
     contents
 }
 
-/// What `contents` gives for files that `add` made.
 fn added(files: &[&str]) -> BTreeMap<String, String> {
     files
         .iter()
@@ -235,7 +230,6 @@ fn links_to_files_are_packed() {
     expected.insert("link.jpg".to_string(), "outside".to_string());
     assert_eq!(contents(&folders.zip), expected);
 
-    // A zip that is replaced through a link is still not packed into itself.
     let zip_link = folders.root.join("link.zip");
     symlink_file(&folders.zip, &zip_link).unwrap();
     let end = pack(
@@ -246,7 +240,6 @@ fn links_to_files_are_packed() {
     );
     assert_eq!(end, PackEnd::Done(2));
 
-    // A broken link is not a label that was removed.
     fs::remove_file(&zip_link).unwrap();
     fs::write(&folders.zip, OLD_ZIP).unwrap();
     let broken = folders.root.join("broken.txt");
@@ -269,7 +262,6 @@ fn progress_counts_files() {
 #[test]
 fn only_a_label_may_disappear() {
     let files = ["a.jpg", r"sub\b.jpg", r"sub\b.txt"];
-    /// Removes the file or folder once the files are listed.
     fn pack_without(folders: &Folders, removed: &str) -> (PackEnd, (usize, usize)) {
         let removed = folders.root.join(removed);
         let last = RefCell::new((0, 0));
@@ -335,7 +327,6 @@ fn cancelling_leaves_the_old_zip() {
     assert_eq!(end, PackEnd::Cancelled);
     folders.expect_old_zip();
 
-    // After the first file, and after the last one.
     for cancel_after in [1, 2] {
         let cancel = AtomicBool::new(false);
         let last = RefCell::new(0);

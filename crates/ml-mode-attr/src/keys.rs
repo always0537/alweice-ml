@@ -6,7 +6,6 @@ use ml_ui::keys::{Command, Keys};
 
 use crate::board::Action;
 
-/// `None` leaves the key to the main window.
 pub fn action(key: &Keystroke, keys: &Keys) -> Option<Action> {
     let modifiers = key.modifiers;
     if modifiers.alt || modifiers.platform {

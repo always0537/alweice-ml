@@ -1,5 +1,3 @@
-//! From the wish to update until the installer takes over.
-
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::time::Duration;
@@ -19,20 +17,15 @@ use crate::updates::Start;
 
 const LOOK_EVERY: Duration = Duration::from_millis(200);
 
-/// Saving holds up the window, so the screen that covers it has to be drawn before.
 const DRAW_FIRST: Duration = Duration::from_millis(50);
 
 pub struct Waiting {
-    /// `None` only for a moment, when it is taken out.
     start: Option<Start>,
-    /// `None` while the user is being asked something.
     _look: Option<Task<()>>,
 }
 
-/// Why there was no update.
 pub enum Reason {
     Problem(Problem),
-    /// These files could not be saved.
     Unsaved {
         files: Vec<PathBuf>,
         root: Option<PathBuf>,
@@ -49,7 +42,6 @@ impl Reason {
 }
 
 impl MainView {
-    /// Asks about what is in the way, or takes the next step when nothing is.
     pub(super) fn go_on_updating(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         if self.update_after_packing(window, cx) || self.ask_about_others(window, cx) {
             return;
@@ -61,8 +53,6 @@ impl MainView {
         }
     }
 
-    /// What was in the way is gone. Something else can be there now, so this starts to
-    /// look again.
     pub(in crate::main_view) fn update_answered(
         &mut self,
         window: &mut Window,
@@ -111,15 +101,11 @@ impl MainView {
         }
     }
 
-    /// Whether nothing is open that the user could still want to finish. A dialog can
-    /// have settings that are not saved, and the window to choose a class would hear the
-    /// keys even when it is covered.
     fn is_free(&self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         // What has just opened and got the focus is in no context before it is drawn.
         let is_opening = window
             .focused(cx)
             .is_some_and(|focus| !focus.is_rendered(window));
-        // The focus can also be outside, for example in a notice.
         let contexts = window.context_stack();
         let is_inside = contexts.iter().any(|context| context.contains(KEY_CONTEXT));
         !self.is_busy()
@@ -128,7 +114,6 @@ impl MainView {
             && (!is_inside || has_focus(&contexts))
     }
 
-    /// Whether other windows of the app are open. Asks the user to close them then.
     fn ask_about_others(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
         if self.updating.updates.is_alone() {
             return false;
@@ -164,8 +149,6 @@ impl MainView {
         }
     }
 
-    /// From here on the user cannot do anything, so that nothing changes after it was
-    /// saved.
     fn cover(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         let State::Waiting(release, waiting) = &mut self.updating.state else {
             return;
@@ -208,7 +191,6 @@ impl MainView {
         .detach();
     }
 
-    /// Without an update. The user can go on and try again.
     pub(super) fn end_update(
         &mut self,
         reason: Reason,

@@ -1,5 +1,3 @@
-//! Going to another image of the open folder.
-
 #[cfg(test)]
 mod tests;
 
@@ -17,7 +15,6 @@ use crate::dialog::{Act, Buttons};
 use crate::texts;
 
 impl MainView {
-    /// `go` is one of the functions of the session that move.
     pub(super) fn go(
         &mut self,
         go: impl FnOnce(&mut Session) -> bool,
@@ -33,7 +30,6 @@ impl MainView {
         );
     }
 
-    /// Shows what is different after the change.
     pub(super) fn change_session(
         &mut self,
         change: impl FnOnce(&mut Session),
@@ -53,7 +49,6 @@ impl MainView {
         folder.images.get(folder.index?)
     }
 
-    /// Which time the folder was opened, and the index of the current image.
     pub(super) fn current(&self) -> Option<(u64, usize)> {
         let folder = self.session.folder()?;
         Some((folder.opened, folder.index?))
@@ -110,8 +105,6 @@ impl MainView {
     }
 }
 
-/// Which of the listed images `text` means, which counts from 1. `None` when there
-/// is no such image.
 fn image_row(text: &str, total: usize) -> Option<usize> {
     let number: usize = text.trim().parse().ok()?;
     (1..=total).contains(&number).then(|| number - 1)

@@ -1,5 +1,3 @@
-//! Reads image files that each test writes into its own temporary folder.
-
 use std::fs;
 use std::path::PathBuf;
 
@@ -11,7 +9,6 @@ use tempfile::TempDir;
 const RED: [u8; 4] = [0, 0, 255, 255];
 const BLUE: [u8; 4] = [255, 0, 0, 255];
 
-/// The left half is red and the right half is blue.
 fn red_and_blue(width: u32, height: u32) -> RgbImage {
     RgbImage::from_fn(width, height, |x, _| {
         if x < width / 2 {
@@ -42,7 +39,6 @@ fn jpeg_with_exif(image: &RgbImage, exif: Vec<u8>) -> Vec<u8> {
     bytes
 }
 
-/// A TIFF header and one entry: the orientation tag.
 fn exif_orientation(value: u8) -> Vec<u8> {
     let mut exif = b"II\x2A\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
     exif.extend([value, 0, 0, 0, 0, 0, 0, 0]);
@@ -143,7 +139,6 @@ fn load_shows_the_readable_part_of_a_cut_jpeg() {
     assert_eq!(picture.original, (320, 240));
     assert_pixel(&picture, 2, 2, RED);
     assert_pixel(&picture, 317, 2, BLUE);
-    // The cut reached the pixels, not only the end marker.
     let last_row = (239 * 320 + 2) * 4;
     let red = picture.bgra[last_row + 2];
     assert!(red < 200, "the last row is still red: {red}");

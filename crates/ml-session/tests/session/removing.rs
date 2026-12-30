@@ -6,8 +6,6 @@ use ml_session::Session;
 use crate::common::{Place, images, open};
 use crate::listing::{index, list_all, list_only, open_at, shown};
 
-/// Checks that opening the folder again would show the image that is the current
-/// one now.
 pub fn assert_position_is_saved(session: &mut Session) {
     session.finish();
     let folder = session.folder().unwrap();
@@ -24,7 +22,6 @@ pub fn assert_position_is_saved(session: &mut Session) {
     assert_eq!(folder_key(&saved.path), folder_key(&current.path));
 }
 
-/// Checks that each index still means the image it meant at first.
 fn assert_images_are(session: &Session, root: &Path, count: usize) {
     assert_eq!(session.folder().unwrap().images[..], images(root, count));
 }
@@ -102,7 +99,6 @@ fn removing_keeps_the_filter() {
     assert_eq!(index(&session), Some(2));
     assert_position_is_saved(&mut session);
 
-    // Removed images are not listed, even when they match.
     list_only(&mut session, &[1, 4]);
     assert_eq!(shown(&session), [4]);
 }

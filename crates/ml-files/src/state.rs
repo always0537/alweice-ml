@@ -14,17 +14,12 @@ use crate::text::{read_text, write_atomic};
 const LAST_FOLDER: &str = "lastFolder";
 const MODES: &str = "modes";
 
-/// What the app remembers between runs.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AppState {
     pub last_folder: Option<PathBuf>,
-    /// The id of the mode last used in each folder, by `folder_key`.
     pub modes: BTreeMap<String, String>,
 }
 
-/// Empty when the file is missing or is not a JSON object. A file that cannot
-/// be read is an error: do not save then, or the modes of other folders are
-/// lost.
 pub fn load_state(file: &Path) -> io::Result<AppState> {
     let object = parse_object(&read_text(file)?.unwrap_or_default());
     let last_folder = object
@@ -41,9 +36,6 @@ pub fn load_state(file: &Path) -> io::Result<AppState> {
     Ok(AppState { last_folder, modes })
 }
 
-/// Replaces the whole file, and creates its folder if needed. Load the state
-/// again before changing and saving it, because another running app may have
-/// saved since.
 pub fn save_state(file: &Path, state: &AppState) -> io::Result<()> {
     let mut object = Map::new();
     if let Some(folder) = &state.last_folder {
@@ -62,8 +54,6 @@ pub fn save_state(file: &Path, state: &AppState) -> io::Result<()> {
     write_atomic(file, &object_text(object))
 }
 
-/// The same text for every way to write the path of a folder: absolute, lower
-/// case and without a separator at the end.
 pub fn folder_key(root: &Path) -> String {
     // Not `canonicalize`: it needs the folder to exist and adds `\\?\`.
     let absolute = path::absolute(root).unwrap_or_else(|_| root.to_path_buf());

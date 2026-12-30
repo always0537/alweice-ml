@@ -1,5 +1,3 @@
-//! Which images the user wants to see, by their attributes.
-
 #[cfg(test)]
 mod tests;
 
@@ -18,7 +16,6 @@ pub enum Status {
     Unlabeled,
 }
 
-/// What an image must have of an item.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub enum Want {
     #[default]
@@ -27,23 +24,17 @@ pub enum Want {
     Not,
 }
 
-/// An image has to match all of these.
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Conditions {
     pub status: Status,
-    /// By plate and item, without those that can be anything. Items of a plate with
-    /// the same name are one condition, which is at the first of them.
     wants: BTreeMap<(usize, usize), Want>,
 }
 
 impl Conditions {
-    /// Images without a label have no items, so the wants do not count while the user
-    /// looks for those. They stay here for later.
     pub fn use_items(&self) -> bool {
         self.status != Status::Unlabeled
     }
 
-    /// Whether every image matches.
     pub fn is_empty(&self) -> bool {
         self.status == Status::Any && self.wants.is_empty()
     }
@@ -62,8 +53,6 @@ impl Conditions {
         }
     }
 
-    /// A label that cannot be shown is one, but nobody knows what it says about an
-    /// item.
     pub fn matches(&self, plates: &[Plate], label: &Label<Attributes>) -> bool {
         let choices = match label {
             Label::Unread | Label::Removed => return false,
@@ -84,7 +73,6 @@ impl Conditions {
     }
 }
 
-/// The first item of the plate with the name of this one.
 fn first_same(plates: &[Plate], plate: usize, item: usize) -> usize {
     let items = plates.get(plate).map_or(&[][..], |plate| &plate.items);
     items

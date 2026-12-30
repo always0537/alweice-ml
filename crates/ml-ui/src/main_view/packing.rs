@@ -1,8 +1,3 @@
-//! Packing the open folder into a zip file.
-//!
-//! This belongs to the window and not to the folder: it goes on when another folder
-//! opens.
-
 #[cfg(test)]
 mod tests;
 
@@ -31,21 +26,17 @@ use crate::texts;
 
 const SETTINGS_FILE: &str = ".labeler.conf";
 
-/// From the moment the last edits are being saved until the zip is there.
 pub struct Packing {
     root: PathBuf,
     to: PathBuf,
-    /// Is there from the start, so that saving can be cancelled too.
     cancel: Arc<AtomicBool>,
     step: Step,
     closing: Closing,
 }
 
-/// What the user wants to do that has to wait until the packing has stopped.
 #[derive(Clone, Copy)]
 enum Closing {
     No,
-    /// The user is being asked in this dialog whether to cancel the packing.
     Asking(After, DialogId),
     Decided(After),
 }
@@ -58,7 +49,6 @@ enum After {
 
 enum Step {
     Saving,
-    /// The files done and the files in total, once they are counted.
     Packing(Option<(usize, usize)>),
 }
 
@@ -79,8 +69,6 @@ impl Packing {
 }
 
 impl MainView {
-    /// Whether a zip is being made. The files of all images have to stay where they
-    /// are then, or some could be missing in it.
     pub(super) fn is_packing(&self) -> bool {
         self.packing.is_some()
     }
@@ -94,13 +82,11 @@ impl MainView {
             cx.prompt_for_new_path(root.parent().unwrap_or(&root), Some(&suggested_name(&root)));
         self.system_dialog_open = true;
         cx.spawn_in(window, async move |this, cx| {
-            // A dialog that cannot be shown counts as cancelled.
             let chosen = choice.await.ok().and_then(Result::ok).flatten();
             let zip = match chosen {
                 Some(chosen) => {
                     let look = cx.background_spawn(async move {
                         let to = with_extension(&chosen);
-                        // The system asked about the name that the user chose.
                         let must_ask = to != chosen && may_exist(&to);
                         (to, must_ask)
                     });
@@ -151,7 +137,6 @@ impl MainView {
         dialog::ask("pack-replace", title, text, buttons, window, cx);
     }
 
-    /// Saves everything first, so that the last edits are in the zip.
     fn start_packing(
         &mut self,
         root: PathBuf,
@@ -199,8 +184,6 @@ impl MainView {
         let (root, to) = (packing.root.clone(), packing.to.clone());
         let cancel = packing.cancel.clone();
         let counts = Arc::new((AtomicUsize::new(0), AtomicUsize::new(0)));
-        // There can be thousands of files. One signal is enough: whoever gets it
-        // looks at the newest counts.
         let (sender, changes) = async_channel::bounded(1);
         let packed = cx.background_spawn({
             let counts = counts.clone();
@@ -208,13 +191,11 @@ impl MainView {
                 pack(&root, &to, &cancel, &|done, total| {
                     counts.0.store(done, Ordering::Relaxed);
                     counts.1.store(total, Ordering::Relaxed);
-                    // Fails when a signal waits already or the window is gone.
                     let _ = sender.try_send(());
                 })
             }
         });
         cx.spawn_in(window, async move |this, cx| {
-            // Ends when the packing drops the sender.
             while changes.recv().await.is_ok() {
                 let (done, total) = &*counts;
                 let progress = (done.load(Ordering::Relaxed), total.load(Ordering::Relaxed));
@@ -273,7 +254,6 @@ impl MainView {
         notice::show_pack(type_, text, window, cx);
         match packing.closing {
             Closing::No => {}
-            // Not the newest one: opening a folder may have asked for its mode since.
             Closing::Asking(after, dialog) => {
                 window.close_dialog_by_id(dialog, cx);
                 if after == After::Update {
@@ -285,8 +265,6 @@ impl MainView {
         }
     }
 
-    /// Whether a zip is being made. Asks the user then, and the window closes after
-    /// the packing has stopped if the user wants that.
     pub(super) fn close_after_packing(
         &mut self,
         window: &mut Window,
@@ -295,8 +273,6 @@ impl MainView {
         self.stop_packing_for(After::Close, window, cx)
     }
 
-    /// Like `close_after_packing`, for an update. `update_answered` is called when the
-    /// packing is over.
     pub(super) fn update_after_packing(
         &mut self,
         window: &mut Window,
@@ -305,7 +281,6 @@ impl MainView {
         self.stop_packing_for(After::Update, window, cx)
     }
 
-    /// There is only one question at a time.
     fn stop_packing_for(
         &mut self,
         after: After,
@@ -321,7 +296,6 @@ impl MainView {
         true
     }
 
-    /// Does nothing when the packing ended before the answer.
     fn answer_closing(&mut self, cancels: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(packing) = &mut self.packing else {
             return;
@@ -341,7 +315,6 @@ impl MainView {
         }
     }
 
-    /// Whether the window is about to close, or the user is being asked that.
     pub(super) fn is_closing_after_packing(&self) -> bool {
         self.packing.as_ref().is_some_and(|packing| {
             matches!(
@@ -351,8 +324,6 @@ impl MainView {
         })
     }
 
-    /// The user closes the window while the packing stops for an update already, so
-    /// nobody has to be asked again.
     pub(super) fn close_instead_of_update(&mut self) {
         if let Some(packing) = &mut self.packing
             && matches!(packing.closing, Closing::Decided(After::Update))
@@ -361,7 +332,6 @@ impl MainView {
         }
     }
 
-    /// The update does not wait for the packing any more.
     pub(super) fn forget_update_after_packing(
         &mut self,
         window: &mut Window,
@@ -380,8 +350,6 @@ impl MainView {
         }
     }
 
-    /// The button is only there while a folder is open that does not hold deleted
-    /// images. The progress is always there.
     pub(super) fn pack_tools(&self, cx: &Context<Self>) -> Option<AnyElement> {
         if let Some(packing) = &self.packing {
             return Some(Self::pack_progress(packing, cx).into_any_element());
@@ -468,7 +436,6 @@ fn ask_to_cancel(after: After, window: &mut Window, cx: &mut Context<MainView>) 
 fn suggested_name(root: &Path) -> String {
     match root.file_name() {
         Some(name) => format!("{}.zip", name.to_string_lossy()),
-        // A whole drive.
         None => "package.zip".to_string(),
     }
 }
@@ -485,12 +452,10 @@ fn with_extension(file: &Path) -> PathBuf {
     named.into()
 }
 
-/// Also when the system cannot tell: asking once too often loses nothing.
 fn may_exist(file: &Path) -> bool {
     !fs::symlink_metadata(file).is_err_and(|error| error.kind() == io::ErrorKind::NotFound)
 }
 
-/// The files that belong into a zip of `root`. Its own settings do not.
 fn unsaved_in(files: Vec<PathBuf>, root: &Path) -> Vec<PathBuf> {
     let settings = folder_key(&root.join(SETTINGS_FILE));
     let root = folder_key(root);

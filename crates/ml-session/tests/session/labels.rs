@@ -9,7 +9,6 @@ fn write_label(root: &Path, index: usize, text: &str) {
     fs::write(root.join(format!("{index}.txt")), text).unwrap();
 }
 
-/// A session with a folder of 10 images open in the second mode.
 fn open_ten(place: &Place, root: &Path) -> Session {
     let mut session = place.session();
     open(&mut session, root, 10);
@@ -26,7 +25,6 @@ fn a_label_of_another_format_is_noticed() {
     let mut session = open_ten(&place, &root);
     assert!(session.labels_look_wrong()());
 
-    // It is the current mode that counts.
     write_label(&root, 0, "first 1");
     session.switch_mode(FIRST);
     assert!(!session.labels_look_wrong()());
@@ -51,7 +49,6 @@ fn matching_and_missing_labels_are_fine() {
     write_label(&root, 4, "\u{feff}\r\n");
     fs::create_dir(root.join("5.txt")).unwrap();
     fs::write(root.join("6.txt"), b"\xa5\x64").unwrap();
-    // Image 7 has no label file, and the ninth image is not looked at.
     write_label(&root, 8, "first 1");
     assert!(!session.labels_look_wrong()());
 }

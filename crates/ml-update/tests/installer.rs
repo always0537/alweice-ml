@@ -10,7 +10,6 @@ use common::{Server, public_key, release_files};
 use ml_update::{Installer, Problem, Release, Source, Url, Version, download};
 use tempfile::{TempDir, tempdir};
 
-/// An installer with this content, downloaded into a new folder.
 fn downloaded(content: &[u8]) -> (Installer, PathBuf, TempDir) {
     let server = Server::start(release_files("1.2.3", content));
     let source = Source {
@@ -40,7 +39,6 @@ fn the_installer_cannot_be_changed_while_it_is_held() {
     assert!(fs::remove_file(&path).is_err());
     assert_eq!(fs::read(&path).unwrap(), b"setup");
 
-    // It is the installer that protects the file, not the file itself.
     drop(installer);
     fs::remove_file(&path).unwrap();
 }

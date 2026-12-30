@@ -64,7 +64,6 @@ fn the_smallest_box_under_the_mouse_is_hit() {
     for (position, expected) in [
         (at(150.0, 150.0), Some(0)),
         (at(220.0, 220.0), Some(1)),
-        // Two of the same size.
         (at(275.0, 275.0), Some(1)),
         (at(320.0, 320.0), Some(2)),
         (at(100.0, 250.0), Some(0)),

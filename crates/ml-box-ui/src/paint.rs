@@ -1,5 +1,3 @@
-//! Puts the shapes of a scene on the screen.
-
 use gpui_kit::prelude::*;
 use gpui_kit::{
     App, Background, BorderStyle, Bounds, FontWeight, Hsla, PathBuilder, Pixels, Point,
@@ -21,7 +19,6 @@ pub fn to_hsla([red, green, blue]: Rgb) -> Hsla {
     rgb(u32::from_be_bytes([0, red, green, blue])).into()
 }
 
-/// Shows the color of a class next to its name.
 pub fn dot(color: Rgb) -> impl IntoElement {
     div()
         .flex_none()
@@ -30,12 +27,10 @@ pub fn dot(color: Rgb) -> impl IntoElement {
         .bg(to_hsla(color))
 }
 
-/// Stands for all classes.
 pub fn gray_dot() -> impl IntoElement {
     div().flex_none().size(DOT).rounded_full().bg(rgb(GRAY))
 }
 
-/// Stands for no class.
 pub fn hollow_dot() -> impl IntoElement {
     div()
         .flex_none()
@@ -45,7 +40,6 @@ pub fn hollow_dot() -> impl IntoElement {
         .border_color(rgb(GRAY))
 }
 
-/// `area` is the canvas, in window coordinates.
 pub fn paint(shapes: Vec<Shape>, area: Bounds<Pixels>, window: &mut Window, cx: &mut App) {
     for shape in shapes {
         match shape {
@@ -147,7 +141,6 @@ fn paint_tag(at: Point<Pixels>, text: String, color: Hsla, window: &mut Window, 
         let line = window
             .text_system()
             .shape_line(text.clone(), TAG_SIZE, &[run], None);
-        // After a failure there is nothing to do but leave this frame without it.
         let _ = line.paint(
             at + offset,
             TAG_LINE_HEIGHT,
@@ -163,7 +156,6 @@ fn dash(from: Point<Pixels>, to: Point<Pixels>, color: Hsla, window: &mut Window
     let mut line = PathBuilder::stroke(px(1.0)).dash_array(&[px(4.0), px(4.0)]);
     line.move_to(from);
     line.line_to(to);
-    // As for the text.
     if let Ok(path) = line.build() {
         window.paint_path(path, color);
     }

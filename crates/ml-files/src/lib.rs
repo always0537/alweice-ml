@@ -1,6 +1,3 @@
-//! Files on disk: the images in a folder, text files, and what the app
-//! remembers between runs. Failures go back to the caller; nothing is logged.
-
 mod class_settings;
 mod conf;
 mod deleted;

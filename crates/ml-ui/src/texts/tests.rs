@@ -21,7 +21,6 @@ fn the_list_tells_when_images_are_left_out() {
         (10, 10, "圖片列表", "10 張"),
         (3, 10, "篩選結果", "3 張 / 10 張"),
         (0, 10, "篩選結果", "0 張 / 10 張"),
-        // Two were deleted.
         (8, 8, "圖片列表", "8 張"),
         (0, 0, "圖片列表", "0 張"),
     ] {
@@ -71,7 +70,6 @@ fn a_half_of_the_last_digit_is_rounded_up() {
 fn a_failed_check_or_update_says_why() {
     let reason = || "no route".to_string();
     let no_key = "這個版本沒有更新用的金鑰，請到下載頁手動安裝";
-    // What cannot happen has no text of its own.
     for (problem, check, update) in [
         (Problem::NoKey, Some(no_key), Some(no_key)),
         (

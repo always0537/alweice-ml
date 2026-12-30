@@ -1,5 +1,3 @@
-//! Looking at the deleted images of a folder.
-
 use std::fs;
 
 use gpui_kit::TestAppContext;
@@ -12,7 +10,6 @@ use crate::common::{
 
 const NO_DELETED_IMAGES: &str = "沒有刪除的圖片";
 
-/// The buttons that are there only sometimes.
 fn tools(screen: &mut Screen) -> Vec<&'static str> {
     let ids = [
         "toolbar-delete",
@@ -44,7 +41,6 @@ fn the_trash_leaves_the_folder_alone(cx: &mut TestAppContext) {
     assert!(is_in_trash(&mut screen));
     screen.assert_label("toolbar-trash", "離開 .deleted 檢視");
     assert_eq!(tools(&mut screen), ["toolbar-trash"]);
-    // The files of the mode are in the folder itself.
     assert_eq!(screen.log.take(), ["start always a read-only", "show 0"]);
     assert_eq!(screen.listed(), ["old-1.bmp", "old-2.bmp"]);
     screen.assert_label("canvas-picture", "old-1.bmp");
@@ -131,7 +127,6 @@ fn an_empty_trash_can_be_opened(cx: &mut TestAppContext) {
     }
     assert_eq!(screen.log.take(), ["show 1", "show 1"]);
 
-    // A file cannot be listed.
     fs::remove_dir(&trash).unwrap();
     fs::write(&trash, "").unwrap();
     screen.click("toolbar-trash");
@@ -187,7 +182,6 @@ fn images_restored_in_the_trash_are_listed(cx: &mut TestAppContext) {
 
     screen.click("toolbar-trash");
     assert_eq!(screen.log.take(), ["returned 3", "added 6", "show 0"]);
-    // In the order of the paths: `-` comes before `.`.
     let expected = ["000.bmp", "002-old.bmp", "002.bmp", "003.bmp", "004.bmp"];
     assert_eq!(screen.listed(), expected);
     screen.assert_label("canvas-picture", "000.bmp");
@@ -199,7 +193,6 @@ fn images_restored_in_the_trash_are_listed(cx: &mut TestAppContext) {
         assert!(screen.shows(("thumbnail-picture", index)), "{index}");
     }
 
-    // 003 is back already.
     screen.click("toolbar-restore");
     screen.assert_label("canvas-picture", "001.bmp");
     assert!(screen.is_disabled("toolbar-restore"));
@@ -213,7 +206,6 @@ fn an_older_image_with_the_same_name(cx: &mut TestAppContext) {
     fs::write(folder.join(".deleted/000.bmp"), bmp(20, 60)).unwrap();
     let mut screen = Screen::start(&place, cx);
     screen.open(&folder);
-    // This one gets another name there.
     screen.press("delete");
 
     screen.click("toolbar-trash");
@@ -223,8 +215,6 @@ fn an_older_image_with_the_same_name(cx: &mut TestAppContext) {
     screen.press("home");
     screen.press("i");
     let info = screen.label("canvas-info").unwrap();
-    // 60 rows of 20 pixels of 3 bytes and a header of 54 bytes. The other image has
-    // 2.4 KB.
     assert!(info.starts_with("000.bmp\n20 × 60 px\n3.6 KB"), "{info}");
     let details = screen.frame(|window, _| {
         let item = window.find(("thumbnail", 0_usize));
@@ -233,7 +223,6 @@ fn an_older_image_with_the_same_name(cx: &mut TestAppContext) {
     assert_eq!(details, "000.bmp\n20 × 60\n3.6 KB");
     assert_eq!(screen.labels()[0], lines("always 000"));
 
-    // The other one cannot go back now, and that must not lock this one.
     screen.click("toolbar-restore");
     assert!(screen.shows("notice-move"));
     screen.press("x");
@@ -244,7 +233,6 @@ fn an_older_image_with_the_same_name(cx: &mut TestAppContext) {
 fn closing_in_the_trash_keeps_the_position(cx: &mut TestAppContext) {
     let place = Place::new();
     let other = place.known_folder("other", 1);
-    // An old image that comes before the current one moves it by one.
     let prepare = |name: &str| {
         let folder = place.known_folder(name, 3);
         place.fill_trash(&folder, &["000-old"]);

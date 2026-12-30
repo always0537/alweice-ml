@@ -6,7 +6,6 @@ fn seconds(seconds: f64) -> Duration {
 
 enum Call {
     Touch(f64),
-    /// The time, and what it returns.
     Tick(f64, f64),
 }
 

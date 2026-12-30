@@ -1,5 +1,3 @@
-//! The mode that draws boxes around objects and gives each a class.
-
 #[cfg(test)]
 mod tests;
 
@@ -30,7 +28,6 @@ impl Mode for BoxMode {
         )
     }
 
-    /// Every folder fits, so there is always a mode to suggest.
     fn fit(&self, _: &dyn Fn(&str) -> Option<String>) -> Fit {
         Fit::Fits(text("任何資料夾都可以用", "Works with any folder").to_string())
     }

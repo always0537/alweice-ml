@@ -8,8 +8,6 @@ use ml_ui::{Badge, Mark, MarkBox};
 use crate::colors::class_color;
 use crate::paint::to_hsla;
 
-/// What a thumbnail shows. Redactions are left out: they are not objects. Nothing
-/// at all means that the label is not known, which an empty one is.
 pub fn mark(label: Label<BoxLabels>) -> Mark {
     let Label::Ready(labels) = label else {
         return Mark::default();

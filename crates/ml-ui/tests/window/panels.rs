@@ -3,7 +3,6 @@ use gpui_kit::{Pixels, TestAppContext, point, px};
 
 use crate::common::{Place, Screen};
 
-/// Drags the edge at `x` by `by`.
 fn drag_edge(screen: &mut Screen, x: Pixels, by: f32) {
     let y = px(400.0);
     screen.frame(|window, cx| window.drag(point(x, y), point(x + px(by), y), cx));

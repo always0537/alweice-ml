@@ -1,5 +1,3 @@
-//! Typing a character to choose the class with that name.
-
 use std::fs;
 
 use gpui_kit::TestAppContext;
@@ -42,7 +40,6 @@ fn a_disabled_class_can_be_typed(cx: &mut TestAppContext) {
 fn typing_during_a_drag_keeps_both_changes(cx: &mut TestAppContext) {
     let place = Place::new();
     let labels = text(&[(0, A)]);
-    // Any save would leave out the last column.
     let typed_before = format!("{} 0.9", text(&[(2, A)]));
     let files = [NAMES, ("0.txt", &*labels), ("1.txt", &typed_before)];
     let folder = place.image_folder("a", 2, &files);
@@ -79,7 +76,6 @@ fn typing_during_a_drag_keeps_both_changes(cx: &mut TestAppContext) {
     screen.click_at(20.0, 20.0);
     screen.press("7");
     assert!(!screen.is_enabled("labels-undo"));
-    // It was the box that was asked for its class.
     screen.assert_label(CLASS, "car");
     screen.close();
     assert_eq!(fs::read_to_string(&second).unwrap(), typed_before);
@@ -127,7 +123,6 @@ fn typing_in_dialogs_is_only_text(cx: &mut TestAppContext) {
     let folder = place.image_folder("a", 2, &[NAMES, ("0.txt", &labels)]);
     let mut screen = Screen::open_typing(&place, &folder, cx);
 
-    // A leak would change the drawing class at first, and then the selected box.
     for is_selected in [false, true] {
         if is_selected {
             screen.click_at(20.0, 20.0);
@@ -150,7 +145,6 @@ fn typing_in_dialogs_is_only_text(cx: &mut TestAppContext) {
             screen.assert_saved("0.txt", Some(&labels));
         }
     }
-    // The box was selected all the time.
     screen.press("a");
     screen.assert_saved("0.txt", Some(&text(&[(1, A)])));
     screen.press("ctrl-z");

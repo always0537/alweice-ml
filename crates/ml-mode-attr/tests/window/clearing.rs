@@ -1,5 +1,3 @@
-//! Clearing, undoing and redoing choices, with the keys and the toolbar.
-
 use std::fs;
 
 use gpui_kit::TestAppContext;
@@ -11,7 +9,6 @@ const REDO: &str = "attributes-redo";
 const CLEAR: &str = "attributes-clear";
 
 impl Screen<'_> {
-    /// Whether undo, redo and clear can be pressed.
     fn steps(&mut self) -> [bool; 3] {
         [UNDO, REDO, CLEAR].map(|id| self.is_enabled(id))
     }
@@ -67,7 +64,6 @@ fn choices_can_be_undone_on_each_image(cx: &mut TestAppContext) {
     screen.press("ctrl-z");
     screen.assert_chosen("0000000");
     screen.close();
-    // The first image has no file any more.
     assert_eq!(label_files(&folder), before);
 }
 

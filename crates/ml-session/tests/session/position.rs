@@ -24,7 +24,6 @@ fn the_last_position_is_written() {
     let compact: String = text.split_whitespace().collect();
     assert_eq!(compact, r#"{"theme":"dark","lastIndex":48}"#);
 
-    // The session goes on after `finish`, and dropping it saves too.
     session.first();
     drop(session);
     assert_eq!(read_last_index(&root), 0);

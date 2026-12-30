@@ -1,5 +1,3 @@
-//! Moving the current image to `.deleted`.
-
 use std::fs;
 
 use gpui_kit::test::TestEventExt;
@@ -30,7 +28,6 @@ fn delete_moves_the_image_and_shows_the_next(cx: &mut TestAppContext) {
     assert_eq!(labels[1], None);
     assert_eq!(labels[2], lines(&own_label(2)));
 
-    // The edit belongs to the image that is gone.
     screen.press("z");
     screen.close();
     assert_eq!(text(folder.join("000.txt")), Some(own_label(0)));
@@ -76,7 +73,6 @@ fn an_unread_label_is_not_lost(cx: &mut TestAppContext) {
     assert_eq!(screen.labels()[0], None);
     assert!(!folder.join("000.txt").exists());
 
-    // The pictures ahead were on their way too when it moved.
     screen.click("toolbar-restore");
     screen.assert_label("canvas-picture", "000.bmp");
     assert!(!screen.shows("canvas-message"));
@@ -168,14 +164,12 @@ fn the_button_asks_first(cx: &mut TestAppContext) {
     screen.click("toolbar-delete");
     screen.click("delete-image-confirm");
     assert_eq!(places(&folder, "000.bmp"), MOVED);
-    // This one cannot be shown.
     screen.assert_label("canvas-message", "001.bmp\n無法顯示這張圖片");
     screen.click("toolbar-delete");
     screen.press("enter");
     assert_eq!(places(&folder, "001.bmp"), MOVED);
     screen.assert_label("canvas-picture", "002.bmp");
 
-    // The user was asked about another image.
     screen.click("toolbar-delete");
     screen.list_only(Some(&[]));
     screen.click("delete-image-confirm");
@@ -203,7 +197,6 @@ fn delete_needs_a_picture_and_the_window(cx: &mut TestAppContext) {
     screen.click("toolbar-mode");
     screen.press("delete");
     screen.press("escape");
-    // This dialog has a text field with the focus.
     screen.press("ctrl-f");
     screen.press("delete");
     screen.press("backspace");
@@ -258,7 +251,6 @@ fn a_filter_waits_for_the_move(cx: &mut TestAppContext) {
     screen.open(&folder);
     screen.press("right");
 
-    // While the image is on its way, the filter takes it for a deleted one.
     let held = hold(&folder.join("001.bmp"));
     screen.press_without_waiting("delete");
     screen.list_only_without_waiting(Some(&[2]));

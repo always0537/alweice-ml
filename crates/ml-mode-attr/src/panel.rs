@@ -1,5 +1,3 @@
-//! The plates and their items, with the choices of the current image.
-
 use gpui_kit::component::ActiveTheme;
 use gpui_kit::prelude::*;
 use gpui_kit::{
@@ -26,7 +24,6 @@ impl Panel {
     pub fn new(board: Board, read_only: bool, cx: &mut Context<Self>) -> Self {
         let subscriptions = [
             cx.observe(&board.state, |_, _, cx| cx.notify()),
-            // Nothing can be edited until the picture is ready.
             cx.observe(&board.canvas, |_, _, cx| cx.notify()),
         ];
         Self {
@@ -62,7 +59,6 @@ impl Panel {
             }))
     }
 
-    /// What there is to say besides the plates.
     fn messages(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let message = |id: &'static str, text: SharedString| {
             div()
@@ -81,7 +77,6 @@ impl Panel {
             Stage::Reading(_) => Some(message("attributes-message", texts::reading().into())),
             Stage::Failed(problem) => Some(message("attributes-message", problem.text().into())),
             Stage::Ready(sheet) => match sheet.labels.read(cx).set().get(state.index) {
-                // There is nothing to see of an image that was deleted.
                 Label::Ready(_) | Label::Removed => None,
                 Label::Foreign(attributes) => {
                     Some(self.foreign(attributes, state.index).into_any_element())

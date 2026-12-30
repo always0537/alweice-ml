@@ -7,8 +7,6 @@ use ml_session::{Job, Label, LabelSet, ReadLabels};
 
 const BATCH: usize = 64;
 
-/// The labels of a folder, read in the background until all are there. Observers
-/// are notified after each batch and each change.
 pub struct Labels<D> {
     set: LabelSet<D>,
     current: usize,
@@ -31,7 +29,6 @@ impl<D: Clone + PartialEq + Default + Send + 'static> Labels<D> {
         this
     }
 
-    /// Does nothing when labels are being read: that goes on until none is left.
     fn read_unread(&mut self, cx: &mut Context<Self>) {
         if self.is_reading || self.next_batch().is_empty() {
             return;
@@ -51,7 +48,6 @@ impl<D: Clone + PartialEq + Default + Send + 'static> Labels<D> {
         });
     }
 
-    /// Reads these before the others, from the next batch on.
     pub fn first(&mut self, current: usize, visible: Vec<usize>) {
         self.current = current;
         self.visible = visible;
@@ -61,12 +57,10 @@ impl<D: Clone + PartialEq + Default + Send + 'static> Labels<D> {
         &self.set
     }
 
-    /// How many labels are read, and how many there are. Deleted images do not count.
     pub fn progress(&self) -> (usize, usize) {
         progress(&self.set)
     }
 
-    /// Also starts reading again when a label is `Unread` after that.
     pub fn change<R>(
         &mut self,
         cx: &mut Context<Self>,
@@ -78,7 +72,6 @@ impl<D: Clone + PartialEq + Default + Send + 'static> Labels<D> {
         result
     }
 
-    /// `None` when every label was read, which ends the reading.
     fn next_read(&mut self) -> Option<Job<ReadLabels<D>>> {
         let batch = self.next_batch();
         self.is_reading = !batch.is_empty();
@@ -92,7 +85,6 @@ impl<D: Clone + PartialEq + Default + Send + 'static> Labels<D> {
     }
 }
 
-/// See `Labels::progress`.
 pub fn progress<D: Clone + PartialEq + Default + Send + 'static>(
     set: &LabelSet<D>,
 ) -> (usize, usize) {
@@ -111,7 +103,6 @@ pub fn progress<D: Clone + PartialEq + Default + Send + 'static>(
     (read, all)
 }
 
-/// The current image, then the visible ones, then the others in their order.
 fn next_batch(
     count: usize,
     current: usize,

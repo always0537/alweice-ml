@@ -12,7 +12,6 @@ use crate::keys::action;
 use crate::panel::Panel;
 use crate::toolbar::Toolbar;
 
-/// The labeling of one folder with attributes.
 pub struct AttrWork {
     board: Board,
     panel: AnyView,

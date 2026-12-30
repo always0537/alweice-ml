@@ -41,7 +41,6 @@ fn waiting_state_changes_are_put_together() {
     queue.push(state(Some("a"), &[("a", "first")]));
     queue.push(position("a", 1));
     queue.push(state(Some("b"), &[("b", "first")]));
-    // Switching the mode does not name a last folder.
     queue.push(state(None, &[("b", "second")]));
     assert_eq!(
         queue.waiting,
@@ -64,7 +63,6 @@ fn a_write_counts_until_it_has_ended() {
     assert!(queue.has_position("a"));
     assert!(!queue.is_done());
 
-    // The write being done is not changed any more.
     queue.push(position("a", 2));
     queue.end_current(true);
     assert!(queue.has_position("a"));
@@ -145,7 +143,6 @@ fn a_newer_text_decides_whether_a_file_failed() {
     queue.end_current(false);
     assert_eq!(queue.failures(), a);
 
-    // It stays until the new text is written.
     queue.push(text("a", Some("3")));
     assert_eq!(queue.failures(), a);
     queue.start_next();
@@ -200,7 +197,6 @@ fn retry_uses_the_newest_text() {
     queue.retry();
     assert_eq!(queue.waiting, [text("b", Some("2")), text("a", Some("1"))]);
 
-    // One that is being written may be about to fail, so it is tried again.
     queue.start_next();
     queue.retry();
     assert_eq!(queue.waiting, [text("a", Some("1")), text("b", Some("2"))]);
@@ -221,7 +217,6 @@ fn one_text_can_be_tried_again() {
     assert_eq!(queue.waiting, [text("a", Some("1"))]);
     assert!(queue.has_text("a"));
 
-    // The newer one is a retry already.
     queue.push(text("a", Some("2")));
     queue.retry_text("a");
     assert_eq!(queue.waiting, [text("a", Some("2"))]);
@@ -265,7 +260,6 @@ fn time_waits_next_to_the_rest_of_the_file_and_adds_up() {
     );
     assert_eq!(queue.unwritten_elapsed("a"), 3);
 
-    // The write being done is not changed any more.
     assert_eq!(queue.start_next(), Some(elapsed("a", 3)));
     assert!(queue.is_writing_elapsed("a"));
     assert!(!queue.is_writing_elapsed("b"));

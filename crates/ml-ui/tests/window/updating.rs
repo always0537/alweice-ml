@@ -1,5 +1,3 @@
-//! Newer versions of the app.
-
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -102,7 +100,6 @@ fn about_tells_the_result_of_a_check(cx: &mut TestAppContext) {
         screen.assert_label(ABOUT, text);
         assert!(!screen.shows(NOTICE));
     }
-    // The user was faster than the check after the start.
     screen.wait(10_000);
     assert_eq!(updates.checks(), 2);
 
@@ -115,7 +112,6 @@ fn about_tells_the_result_of_a_check(cx: &mut TestAppContext) {
 }
 
 impl<'a> Screen<'a> {
-    /// The app has found a newer version.
     fn start_with_newer(
         updates: &Arc<FakeUpdates>,
         place: &Place,
@@ -201,7 +197,6 @@ fn the_settings_can_update_too(cx: &mut TestAppContext) {
     screen.click_without_waiting("about-update-cancel");
     screen.assert_label(ABOUT, FOUND);
 
-    // Another command has this key, so the change cannot be saved either.
     screen.click("settings-shortcuts");
     screen.click(("shortcut", 1_usize));
     screen.press("left");
@@ -224,14 +219,11 @@ fn the_settings_can_update_too(cx: &mut TestAppContext) {
 const DOWNLOADED: &str = "已下載 1.3.0，關掉開著的視窗、等目前的工作做完就會安裝";
 
 impl Screen<'_> {
-    /// Other notices can cover the button in the one of the update.
     fn update_from_settings(&mut self) {
         self.open_about();
         self.click("about-update-now");
     }
 
-    /// Stops while the window is covered, before anything is saved. Calls `look` after
-    /// each step until then.
     fn wait_for_cover(&mut self, mut look: impl FnMut(&mut Self)) {
         for _ in 0..10_000 {
             if self.shows("updating") {
@@ -245,14 +237,11 @@ impl Screen<'_> {
         panic!("the window was never covered");
     }
 
-    /// Lets the update take the next steps: look whether the user is done, cover the
-    /// window, save and start.
     fn wait_for_update(&mut self) {
         self.wait(300);
     }
 }
 
-/// Sends what `look` finds when the installer starts.
 fn on_start<T: Send + 'static>(
     updates: &FakeUpdates,
     look: impl Fn() -> T + Send + Sync + 'static,
@@ -273,11 +262,9 @@ fn everything_is_saved_before_the_installer_starts(cx: &mut TestAppContext) {
     place.fill_trash(&folder, &["000-old"]);
     let updates = Arc::new(FakeUpdates::default());
     let mut screen = Screen::start_with_newer(&updates, &place, cx);
-    // It covers the button to restore an image.
     screen.close_notice(NOTICE);
     screen.open(&folder);
     let state_file = place.state_file();
-    // Another window of the app opened its folder after this one.
     screen.wait_until(|_| load_state(&state_file).unwrap().last_folder.is_some());
     let mut state = place.state();
     state.last_folder = Some(place.path("other"));
@@ -300,7 +287,6 @@ fn everything_is_saved_before_the_installer_starts(cx: &mut TestAppContext) {
     }
     screen.press("right");
     screen.press("x");
-    // The restored image comes before the current one.
     screen.click("toolbar-trash");
     screen.click("canvas-restore");
 
@@ -324,7 +310,6 @@ fn nothing_works_while_everything_is_saved(cx: &mut TestAppContext) {
     let mut screen = Screen::start_with_newer(&updates, &place, cx);
     screen.open(&folder);
     screen.press("delete");
-    // The system dialog holds up the update.
     screen.press("ctrl-o");
     screen.click("update-now");
     screen.assert_label(NOTICE, DOWNLOADED);
@@ -449,7 +434,6 @@ fn other_windows_have_to_close(cx: &mut TestAppContext) {
     screen.click_without_waiting("update-others-retry");
     assert!(!screen.shows("update-others"));
     screen.assert_label(NOTICE, "正在下載 1.3.0：0%");
-    // Another one opens during the download.
     updates.set_others(true);
     screen.wait_for_update();
     assert_eq!(updates.downloads(), 1);
@@ -481,7 +465,6 @@ fn the_update_waits_for_the_user(cx: &mut TestAppContext) {
     let mut screen = Screen::start_with_newer(&updates, &place, cx);
     screen.open(&folder);
 
-    // Both ways to stop work while it waits.
     screen.click("toolbar-settings");
     screen.click("update-now");
     screen.wait_for_update();
@@ -492,7 +475,6 @@ fn the_update_waits_for_the_user(cx: &mut TestAppContext) {
     screen.wait_for_update();
     screen.assert_label(NOTICE, FOUND);
 
-    // The system dialog, and then the scan.
     screen.press("ctrl-o");
     screen.click("update-now");
     screen.wait_for_update();

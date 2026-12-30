@@ -1,5 +1,3 @@
-//! Puts the modes into the main window, and knows where the app keeps its files.
-
 pub mod running;
 #[cfg(test)]
 mod tests;
@@ -36,8 +34,6 @@ icon_assets!(
     ]
 );
 
-/// The icons of the app. GPUI Kit only brings the ones of its own components, and
-/// the source with all of its icons would make the program much larger.
 pub struct Icons;
 
 impl AssetSource for Icons {
@@ -55,14 +51,10 @@ impl AssetSource for Icons {
     }
 }
 
-/// The app suggests the first mode that fits a folder, so the one that fits
-/// every folder goes last.
 pub fn modes() -> Vec<Arc<dyn ModeView>> {
     vec![Arc::new(AttrMode), Arc::new(CharMode), Arc::new(BoxMode)]
 }
 
-/// `app_data` is the value of the environment variable `APPDATA`, and `program` the path
-/// of the program that runs. The installer puts the licenses next to it.
 pub fn files(app_data: impl Into<PathBuf>, program: &Path) -> Files {
     let app_data = app_data.into();
     Files {
@@ -80,8 +72,6 @@ pub fn settings_file(app_data: impl Into<PathBuf>) -> PathBuf {
     app_data.into().join("Alweice-ML").join("settings.json")
 }
 
-/// `local_app_data` is the value of the environment variable `LOCALAPPDATA`. The
-/// uninstaller removes this folder.
 pub fn update_folder(local_app_data: impl Into<PathBuf>) -> PathBuf {
     local_app_data.into().join("Alweice-ML").join("update")
 }

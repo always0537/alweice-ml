@@ -31,7 +31,6 @@ fn other_classes_have_calculated_colors() {
     }
 }
 
-/// The class comes from a file, so it can be any number.
 #[test]
 fn the_largest_class_has_a_color() {
     assert_ne!(class_color(u32::MAX), WHITE);

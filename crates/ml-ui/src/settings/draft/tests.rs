@@ -78,7 +78,6 @@ fn keys_go_back_to_the_defaults() {
 
     draft.reset(Command::Next);
     assert!(draft.is_default(Command::Next));
-    // The other command has that key now.
     let used = KeyProblem::Used(vec![Command::Clear]);
     assert_eq!(draft.problems().get(&Command::Next), Some(&used));
 

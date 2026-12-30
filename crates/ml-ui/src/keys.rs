@@ -1,5 +1,3 @@
-//! The keys that the user can choose, and the ones that are always the same.
-
 #[cfg(test)]
 mod tests;
 
@@ -10,7 +8,6 @@ use gpui_kit::{App, Global, Keystroke};
 
 use crate::texts;
 
-/// What the user can choose a key for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Command {
     Previous,
@@ -67,7 +64,6 @@ impl Command {
     }
 }
 
-/// The key of every command, by the name that GPUI has for it, in lower case.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Keys(BTreeMap<Command, String>);
 
@@ -81,9 +77,6 @@ impl Default for Keys {
 }
 
 impl Keys {
-    /// `shortcuts` is what the settings say. When a key in there cannot be used, all
-    /// commands get their default keys: replacing only that one could take the key of
-    /// another command.
     pub fn new(shortcuts: &BTreeMap<String, String>) -> Self {
         let mut keys = Self::default();
         for (command, key) in &mut keys.0 {
@@ -98,7 +91,6 @@ impl Keys {
         }
     }
 
-    /// The keys in use now.
     pub fn current(cx: &App) -> &Self {
         static DEFAULT: LazyLock<Keys> = LazyLock::new(Keys::default);
         cx.try_global().unwrap_or(&DEFAULT)
@@ -108,7 +100,6 @@ impl Keys {
         &self.0[&command]
     }
 
-    /// The command that the key is for. Shift makes no difference.
     pub fn command(&self, key: &Keystroke) -> Option<Command> {
         if has_modifier(key) {
             return None;
@@ -116,7 +107,6 @@ impl Keys {
         self.user_of(&key.key.to_ascii_lowercase())
     }
 
-    /// The command that has the key with this name.
     pub fn user_of(&self, key: &str) -> Option<Command> {
         let mut keys = self.0.iter();
         keys.find(|(_, own)| *own == key)
@@ -124,15 +114,12 @@ impl Keys {
     }
 }
 
-/// Changes the keys in use, also the ones in the texts of buttons.
 pub fn set_keys(keys: Keys, cx: &mut App) {
     cx.set_global(keys);
     cx.refresh_windows();
 }
 
-/// The key as if the character that AltGr types had its own key. Windows reports AltGr as
-/// Ctrl and Alt, and some keyboards have no other way to type `[` or `]`. Call it once
-/// where a key comes in, so that nothing after that has to know about AltGr.
+/// Windows reports AltGr as Ctrl and Alt, and some keyboards need it to type `[` or `]`.
 pub fn without_alt_gr(key: &Keystroke) -> Keystroke {
     let modifiers = key.modifiers;
     let is_alt_gr = modifiers.control && modifiers.alt && !modifiers.platform;
@@ -150,24 +137,18 @@ pub fn without_alt_gr(key: &Keystroke) -> Keystroke {
     }
 }
 
-/// Whether a modifier is down that makes the key another one. Shift does not.
 pub fn has_modifier(key: &Keystroke) -> bool {
     let modifiers = key.modifiers;
     modifiers.control || modifiers.alt || modifiers.platform
 }
 
-/// Why a command cannot have its key.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum KeyProblem {
-    /// This one of `FIXED_KEYS` always does the same.
     Fixed(&'static str),
-    /// These other commands have it too.
     Used(Vec<Command>),
-    /// It is not one key that is pressed alone.
     NotSingle,
 }
 
-/// The commands that cannot have their key. The keys can only be saved without any.
 pub fn check(keys: &BTreeMap<Command, String>) -> Vec<(Command, KeyProblem)> {
     let problem = |command: Command, key: &str| {
         if !is_single(key) {
@@ -188,13 +169,11 @@ pub fn check(keys: &BTreeMap<Command, String>) -> Vec<(Command, KeyProblem)> {
         .collect()
 }
 
-/// A key with a modifier is written like `ctrl-d`, and `-` is a key too.
 fn is_single(key: &str) -> bool {
     let is_modifier = matches!(key, "shift" | "control" | "alt" | "platform" | "function");
     !key.is_empty() && !is_modifier && (key == "-" || !key.contains('-'))
 }
 
-/// The keys that nobody can change, in the order in which the settings show them.
 pub const FIXED_KEYS: &[&str] = &[
     "home",
     "end",
@@ -215,17 +194,14 @@ pub const FIXED_KEYS: &[&str] = &[
     "ctrl-t",
 ];
 
-/// The key as it is in `FIXED_KEYS`.
 pub fn fixed_key(key: &str) -> Option<&'static str> {
     FIXED_KEYS.iter().copied().find(|fixed| *fixed == key)
 }
 
-/// What a fixed key does. `None` for the other keys.
 pub fn fixed_label(key: &str) -> Option<&'static str> {
     fixed_key(key).and_then(texts::fixed_key)
 }
 
-/// The key as the user knows it: `left` is `←`, and `ctrl-z` is `Ctrl+Z`.
 pub fn key_text(key: &str) -> String {
     if let Some((modifier, key)) = key.split_once('-').filter(|(first, _)| !first.is_empty()) {
         return format!("{}+{}", key_text(modifier), key_text(key));

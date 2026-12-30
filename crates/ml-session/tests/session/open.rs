@@ -20,7 +20,6 @@ fn choices(first: Fit) -> Vec<Choice> {
 fn a_new_folder_asks_and_suggests_the_first_fit() {
     let place = Place::new();
     let root = place.image_folder("a");
-    // The mode gets the text as it is, with the byte order mark.
     fs::write(root.join(FIRST_FILE), "\u{feff}car").unwrap();
 
     let prepared = place.session().prepare(root.clone(), images(&root, 2))();

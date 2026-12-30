@@ -1,5 +1,3 @@
-//! Turns a built program into an installer.
-
 mod inno_setup;
 pub(crate) mod program;
 #[cfg(test)]
@@ -11,7 +9,6 @@ use std::process::Command;
 
 use crate::{licenses, workspace_root};
 
-/// `fail` makes an installer that fails on purpose, for the installer test.
 pub fn run(exe: &str, version: &str, fail: Option<&str>) -> Result<(), String> {
     let root = workspace_root()?;
     build(&root, &root.join("target"), Path::new(exe), version, fail)
@@ -24,7 +21,6 @@ fn build(
     version: &str,
     fail: Option<&str>,
 ) -> Result<(), String> {
-    // The names differ so that nobody releases an installer that fails.
     let (kind, define) = match fail {
         None => ("setup", None),
         Some("hash") => ("fail-hash", Some("/DFailHash")),

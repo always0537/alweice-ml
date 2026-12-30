@@ -1,5 +1,3 @@
-//! An update that is about to install while the user is in the middle of something.
-
 use std::time::Duration;
 
 use gpui_kit::TestAppContext;
@@ -12,12 +10,9 @@ const DOWNLOADED: &str = "已下載 1.3.0，關掉開著的視窗、等目前的
 const FILTER: &str = "labels-filter";
 
 const A: [f64; 4] = [10.0, 10.0, 30.0, 30.0];
-/// On the tag of `A`.
 const TAG: (f64, f64) = (11.0, 11.0);
 
 impl Screen<'_> {
-    /// Downloads the newer version while the system dialog holds it up, so that `open`
-    /// comes before it is installed. Then checks that the update waits.
     fn update_during(&mut self, open: impl FnOnce(&mut Self)) {
         self.click("toolbar-open");
         self.click("update-now");
@@ -77,7 +72,6 @@ fn the_update_waits_for_open_windows(cx: &mut TestAppContext) {
     screen.press("escape");
     screen.assert_label(FILTER, "bus");
 
-    // Now nothing is in the way, not even a box that is being drawn.
     screen.down(50.0, 40.0);
     screen.drag_to(70.0, 60.0);
     for _ in 0..100 {

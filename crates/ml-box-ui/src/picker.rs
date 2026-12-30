@@ -1,5 +1,3 @@
-//! The window next to the mouse in which the user chooses a class.
-
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::input::{Input, InputEvent, InputState};
@@ -23,13 +21,10 @@ use crate::texts;
 
 const WIDTH: Pixels = px(288.0);
 const MAX_LIST_HEIGHT: Pixels = px(240.0);
-/// From the edges of the main window.
 const MARGIN: Pixels = px(10.0);
 
-/// A class could not be added.
 pub struct ClassesNotice;
 
-/// Draws nothing while it is closed.
 pub struct Picker {
     board: Board,
     open: Option<Open>,
@@ -40,9 +35,7 @@ struct Open {
     target: Target,
     at: Point<Pixels>,
     input: Entity<InputState>,
-    /// Without the text that an input method is still composing.
     search: String,
-    /// What Enter chooses.
     highlighted: Option<Choice>,
     mouse: Point<Pixels>,
     scroll: ScrollHandle,
@@ -73,7 +66,6 @@ impl Picker {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) {
-        // A menu that asked for this has given the focus back by now.
         let focus_before = window.focused(cx);
         let input = cx.new(|cx| InputState::new(window, cx).placeholder(texts::search_class()));
         let changes = cx.subscribe(&input, |this, input, event, cx| {
@@ -82,8 +74,7 @@ impl Picker {
                 this.search(search, cx);
             }
         });
-        // Key bindings, such as the one of Tab, go before the listeners of an
-        // element.
+        // Key bindings, such as the one of Tab, go before the listeners of an element.
         let this = cx.weak_entity();
         let keys = cx.intercept_keystrokes(move |event, window, cx| {
             this.update(cx, |this, cx| this.key(&event.keystroke, window, cx))
@@ -105,7 +96,6 @@ impl Picker {
         cx.notify();
     }
 
-    /// Without this, nothing would have the focus, and the keys would do nothing.
     fn close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> Option<Open> {
         let open = self.open.take()?;
         if let Some(focus) = &open.focus_before {
@@ -125,7 +115,6 @@ impl Picker {
         cx.notify();
     }
 
-    /// The classes may be read only now.
     fn check_highlighted(&mut self, cx: &mut Context<Self>) {
         let Some(open) = &mut self.open else {
             return;
@@ -171,13 +160,11 @@ impl Picker {
         let state = self.board.state.read(cx);
         let known = state.classes.names.clone();
         let (file, saver) = (classes_file(&state.root), state.saver.clone());
-        // Another program may have changed the file since it was read.
         let reading = cx.background_spawn(async move { saver.read(&file) });
         cx.spawn_in(window, async move |this, cx| {
             let text = reading.await;
             this.update_in(cx, |this, window, cx| {
                 if this.board.state.read(cx).classes.names != known {
-                    // Another class was added meanwhile, and `text` may be older.
                     this.add_class(name, target, window, cx);
                     return;
                 }
@@ -197,12 +184,10 @@ impl Picker {
         .detach();
     }
 
-    /// Hears each key before the text field.
     fn key(&mut self, key: &Keystroke, window: &mut Window, cx: &mut Context<Self>) {
         let Some(open) = &self.open else {
             return;
         };
-        // The text field has a menu of its own.
         if !open.input.focus_handle(cx).is_focused(window) {
             return;
         }
@@ -227,15 +212,12 @@ impl Picker {
                     self.choose(choice, window, cx);
                 }
             }
-            // The focus must not leave: the main window would get the keys.
             "tab" => {}
             _ => return,
         }
         cx.stop_propagation();
     }
 
-    /// The list can move under a mouse that rests, and that must not change what
-    /// Enter chooses.
     fn mouse_over(&mut self, choice: Choice, event: &MouseMoveEvent, cx: &mut Context<Self>) {
         if let Some(open) = &mut self.open
             && open.mouse != event.position
@@ -329,7 +311,6 @@ impl Picker {
             .border_color(theme.border)
             .rounded(theme.radius)
             .shadow_lg()
-            // A press in here is not one outside.
             .on_any_mouse_down(|_, _, cx| cx.stop_propagation())
             .child(
                 div()
@@ -384,7 +365,6 @@ impl Render for Picker {
         };
         let lines = lines(&self.board.state.read(cx).classes, &open.search);
         let view = window.viewport_size();
-        // Covers the main window, so that nothing below hears of the mouse.
         let cover = div()
             .occlude()
             .w(view.width)

@@ -1,5 +1,3 @@
-//! The way from choosing a folder to showing its images.
-
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -20,8 +18,6 @@ use super::mode_picker::Question;
 use super::notice::{self, FolderNotice};
 use crate::texts;
 
-/// The scan screen is there from the start of the scan until everything about
-/// the folder is known. Also for the deleted images of the open folder.
 pub struct Scanning {
     cancel: Arc<AtomicBool>,
     found: usize,
@@ -46,7 +42,6 @@ impl MainView {
         });
         self.system_dialog_open = true;
         cx.spawn_in(window, async move |this, cx| {
-            // A dialog that cannot be shown counts as cancelled.
             let chosen = match choice.await {
                 Ok(Ok(Some(folders))) => folders.into_iter().next(),
                 _ => None,
@@ -77,8 +72,6 @@ impl MainView {
         );
     }
 
-    /// Shows the scan screen while `look` runs. `end` is not called when the user
-    /// cancels.
     pub(super) fn scan<T: 'static>(
         &mut self,
         look: impl AsyncFnOnce(&Arc<AtomicBool>, &WeakEntity<Self>, &mut AsyncWindowContext) -> T
@@ -210,8 +203,6 @@ impl MainView {
     }
 }
 
-/// Everything slow about opening a folder. Changes nothing but the count on the
-/// scan screen.
 async fn look_into(
     root: &Path,
     cancel: &Arc<AtomicBool>,
@@ -222,12 +213,9 @@ async fn look_into(
         ScanEnd::Done(images) => images,
         ScanEnd::Cancelled => return Outcome::Cancelled,
         ScanEnd::NotFound => return Outcome::NotFound,
-        // The reason is in the language of the system.
         ScanEnd::Failed(_) => return Outcome::Unreadable,
     };
     let prepare = view.update_in(cx, |this, window, cx| {
-        // Saves the position with the restored images. It is read now when this is
-        // the same folder.
         this.leave_trash(window, cx);
         this.session.prepare(root.to_path_buf(), images)
     });
@@ -237,7 +225,6 @@ async fn look_into(
     }
 }
 
-/// Keeps the count on the scan screen up to date.
 pub async fn find_images(
     root: &Path,
     cancel: &Arc<AtomicBool>,
@@ -249,12 +236,10 @@ pub async fn find_images(
         let (root, cancel) = (root.to_path_buf(), cancel.clone());
         async move {
             ml_files::scan(&root, &cancel, &|count| {
-                // Fails only when the window is gone.
                 let _ = sender.try_send(count);
             })
         }
     });
-    // Ends when the scan drops the sender.
     while let Ok(count) = counts.recv().await {
         view.update(cx, |this, cx| this.set_found(count, cx)).ok();
     }
@@ -266,7 +251,6 @@ pub async fn find_images(
     end
 }
 
-/// `problem` is one of the texts about a folder.
 pub fn show_problem(
     problem: fn(&Path) -> String,
     folder: PathBuf,

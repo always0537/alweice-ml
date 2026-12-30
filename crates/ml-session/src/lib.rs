@@ -1,7 +1,3 @@
-//! The folder that is open: its images, the mode it is labeled in and the
-//! current image, which images are listed, its trash, the label of each image and
-//! the time spent. Knows nothing about the screen.
-
 mod clock;
 mod label_set;
 mod listing;

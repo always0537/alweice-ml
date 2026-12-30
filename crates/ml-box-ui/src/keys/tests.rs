@@ -187,7 +187,6 @@ fn characters_go_before_the_other_single_keys() {
 
 const TAKEN_AS_SHORTCUTS: [(u32, char); 4] = [(0, 'g'), (1, 'h'), (2, 'i'), (3, 'u')];
 
-/// The keys as they are when no class has their character.
 #[track_caller]
 fn assert_no_class_is_typed(names: &[&str]) {
     let own = [
@@ -320,7 +319,6 @@ fn other_keys_are_no_characters() {
     }
 }
 
-/// Every command that the modes with boxes know has another key.
 fn chosen_keys() -> Keys {
     let shortcuts = [
         ("next", "d"),
@@ -359,7 +357,6 @@ fn chosen_keys_replace_the_defaults() {
             ("shift-x", Some(Action::Clear)),
             ("w", Some(Action::SelectPrevious)),
             ("s", Some(Action::SelectNext)),
-            // For the main window, also with a class that wants one of them.
             ("d", None),
             ("a", None),
             ("p", None),

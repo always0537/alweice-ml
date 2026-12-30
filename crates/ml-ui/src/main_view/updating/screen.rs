@@ -1,6 +1,3 @@
-//! How an update looks: in its notice, on the button of the settings and in the
-//! settings.
-
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::notification::NotificationType;
 use gpui_kit::component::{ActiveTheme, Disableable, Sizable};
@@ -35,7 +32,6 @@ impl MainView {
         notice::show_update(type_, closable, content, window, cx);
     }
 
-    /// For the button of the settings.
     pub(in crate::main_view) fn settings_text(&self) -> String {
         match self.updating.newer() {
             Some(version) => texts::settings_with_update(version),
@@ -43,7 +39,6 @@ impl MainView {
         }
     }
 
-    /// A dot in the corner of the button of the settings.
     pub(in crate::main_view) fn settings_badge(
         &self,
         cx: &Context<Self>,
@@ -61,7 +56,6 @@ impl MainView {
         })
     }
 
-    /// Covers the whole window, so that nothing below hears of the mouse.
     pub(in crate::main_view) fn update_screen(
         &self,
         cx: &Context<Self>,
@@ -83,7 +77,6 @@ impl MainView {
     }
 }
 
-/// Empty while a notice disappears that has nothing to say any more.
 fn notice_content(main_view: &WeakEntity<MainView>, cx: &App) -> AnyElement {
     let state = main_view
         .read_with(cx, |this, _| {
@@ -117,8 +110,6 @@ fn notice_content(main_view: &WeakEntity<MainView>, cx: &App) -> AnyElement {
         .into_any_element()
 }
 
-/// The part of the settings about updates. Updating closes them, so it has to wait while
-/// `keys_changed`: the user would lose the keys that are not saved.
 pub fn about(
     main_view: &Entity<MainView>,
     keys_changed: bool,

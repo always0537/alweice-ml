@@ -1,5 +1,3 @@
-//! Choosing the mode, for a folder on its way and from the toolbar.
-
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -19,13 +17,10 @@ use crate::texts;
 pub struct Question {
     pub choices: Vec<Choice>,
     pub selected: ModeId,
-    /// Whether to say why the selected mode suits the folder.
     pub is_suggestion: bool,
-    /// Why the mode used last time cannot be used any more.
     pub lost: Option<String>,
 }
 
-/// One mode as it is shown.
 struct Line {
     id: ModeId,
     name: SharedString,
@@ -35,7 +30,6 @@ struct Line {
 }
 
 impl MainView {
-    /// Nothing changes unless the user confirms.
     pub(super) fn ask_for_mode(
         &mut self,
         question: Question,
@@ -115,7 +109,6 @@ impl MainView {
         cx.spawn_in(window, async move |this, cx| {
             let choices = cx.background_spawn(async move { choices() }).await;
             this.update_in(cx, |this, window, cx| {
-                // The user may have done something else meanwhile.
                 if this.is_busy() || window.has_active_dialog(cx) {
                     return;
                 }
@@ -140,20 +133,16 @@ impl MainView {
     }
 
     fn switch_mode(&mut self, mode: ModeId, window: &mut Window, cx: &mut Context<Self>) {
-        // The work holds the steps to undo and the filter. Confirming the mode it is
-        // in already must not lose them.
         if self.mode().is_none_or(|current| current.id() == mode) {
             return;
         }
         self.session.switch_mode(mode);
         notice::clear(window, cx);
         self.start_work(window, cx);
-        // All images are listed again.
         self.show_current(cx);
         self.check_labels(window, cx);
     }
 
-    /// Warns when the label files are not in the format of the current mode.
     pub(super) fn check_labels(&self, window: &mut Window, cx: &mut Context<Self>) {
         let checked = self.opened_mode();
         let look_wrong = self.session.labels_look_wrong();
@@ -179,7 +168,6 @@ impl MainView {
         .detach();
     }
 
-    /// Which time a folder was opened, and its mode now.
     pub(super) fn opened_mode(&self) -> Option<(u64, ModeId)> {
         let folder = self.session.folder()?;
         Some((folder.opened, folder.mode?))

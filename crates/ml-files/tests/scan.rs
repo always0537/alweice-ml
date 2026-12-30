@@ -7,7 +7,6 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use ml_files::{ImageFile, ScanEnd, scan};
 use tempfile::tempdir;
 
-/// Creates the file and its folders. A scan does not decode, so any bytes do.
 fn add(root: &Path, file: &str, bytes: &[u8]) {
     let path = root.join(file);
     fs::create_dir_all(path.parent().unwrap()).unwrap();

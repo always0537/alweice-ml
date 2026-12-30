@@ -1,5 +1,3 @@
-//! The language at the start, and what is on the screen when it changes.
-
 use std::fs;
 
 use gpui_kit::TestAppContext;

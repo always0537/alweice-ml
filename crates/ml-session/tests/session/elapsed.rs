@@ -9,7 +9,6 @@ fn conf(root: &Path) -> PathBuf {
     root.join(".labeler.conf")
 }
 
-/// Writes a file that says 1000 ms were spent on the folder.
 fn write_thousand(root: &Path) -> PathBuf {
     let conf = conf(root);
     fs::write(&conf, r#"{"theme": "dark", "totalElapsedMs": 1000}"#).unwrap();

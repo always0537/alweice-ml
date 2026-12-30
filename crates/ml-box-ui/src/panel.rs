@@ -1,5 +1,3 @@
-//! The list of the boxes of the current image.
-
 use std::ops::Range;
 use std::rc::Rc;
 
@@ -31,9 +29,7 @@ pub struct Panel {
     board: Board,
     read_only: bool,
     scroll: UniformListScrollHandle,
-    /// The image and the box that the list has scrolled to.
     shown: (usize, Option<usize>),
-    /// For each box of the image, whether another one overlaps it.
     overlaps: Vec<bool>,
     _subscriptions: [Subscription; 3],
 }
@@ -54,7 +50,6 @@ impl Panel {
                 this.compare(cx);
                 cx.notify();
             }),
-            // Nothing can be edited until the picture is ready.
             cx.observe(canvas, |_, _, cx| cx.notify()),
         ];
         Self {
@@ -72,8 +67,6 @@ impl Panel {
         boxes(self.board.labels.read(cx).set(), index)
     }
 
-    /// Scrolls only when something else is selected, so that the user can look at
-    /// the rest of the list.
     fn follow(&mut self, cx: &App) {
         let state = self.board.state.read(cx);
         let now = (state.index, state.gesture.selected());
@@ -91,7 +84,6 @@ impl Panel {
         }
     }
 
-    /// Every box with every other, so this is not done for each frame.
     fn compare(&mut self, cx: &App) {
         self.overlaps = overlaps(self.boxes(cx));
     }
@@ -134,7 +126,6 @@ impl Panel {
             )
     }
 
-    /// What there is to say besides the list.
     fn messages(&self, cx: &Context<Self>) -> Vec<AnyElement> {
         let index = self.board.state.read(cx).index;
         let message = |id: &'static str, text: SharedString| {
@@ -152,7 +143,6 @@ impl Panel {
         let mut messages = Vec::new();
         match self.board.labels.read(cx).set().get(index) {
             Label::Unread => messages.push(message("labels-message", texts::reading().into())),
-            // There is nothing to see of an image that was deleted.
             Label::Removed => {}
             Label::Unreadable(problem) => {
                 let reason = match problem {
@@ -245,7 +235,6 @@ impl Panel {
                     .test_support()
             }))
             .on_click(move |_, _, cx| click.tell(cx, |gesture| gesture.select(index)))
-            // The menu opens after this, for the selected box.
             .on_mouse_down(MouseButton::Right, move |_, _, cx| {
                 press.tell(cx, |gesture| gesture.select(index));
             })
@@ -327,7 +316,6 @@ fn class_name(classes: &Classes, class: u32) -> String {
     }
 }
 
-/// For the box that is selected.
 fn row_menu(menu: PopupMenu, board: &Board, index: usize) -> PopupMenu {
     let item = |id: &'static str, text: &'static str| {
         PopupMenuItem::element(move |_, _| div().id(id).aria_label(text).child(text).test_support())

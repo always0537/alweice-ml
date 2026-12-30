@@ -8,7 +8,6 @@ use ml_ui::keys::{Command, Keys};
 use crate::classes::{Classes, Reading};
 use crate::gesture::{Action, CharacterKeys};
 
-/// `None` leaves the key to the main window.
 pub fn action(
     key: &Keystroke,
     classes: &Classes,
@@ -53,14 +52,12 @@ pub fn action(
         }
         Some(Command::Erase) | None => {}
     }
-    // Before the erasing, so that a class can have its key.
     match shortcut_class(&name, &classes.settings) {
         Some(class) => Some(Action::SetClass(class)),
         None => (command == Some(Command::Erase)).then_some(Action::ToggleErasing),
     }
 }
 
-/// The key when it is pressed alone.
 pub fn keystroke(key: impl ToString) -> Keystroke {
     Keystroke {
         key: key.to_string(),
@@ -68,7 +65,6 @@ pub fn keystroke(key: impl ToString) -> Keystroke {
     }
 }
 
-/// Whether a class can have the key as its shortcut.
 pub fn is_free(key: char, keys: &Keys) -> bool {
     let classes = Classes {
         settings: ClassSettings {
@@ -80,14 +76,12 @@ pub fn is_free(key: char, keys: &Keys) -> bool {
     action(&keystroke(key), &classes, CharacterKeys::None, keys) == Some(Action::SetClass(0))
 }
 
-/// `None` when the key has no character, or no class has it as its name.
 fn character(name: &str, classes: &Classes) -> Option<Action> {
     let is_character = matches!(name.as_bytes(), [b'a'..=b'z' | b'0'..=b'9']);
     if !is_character {
         return None;
     }
     if classes.names_read != Reading::Done {
-        // Otherwise the user could mean the class `u` and clear the image.
         return Some(Action::Nothing);
     }
     let mut names = classes.names.iter();
@@ -95,7 +89,6 @@ fn character(name: &str, classes: &Classes) -> Option<Action> {
     Some(Action::SetClass(u32::try_from(class).ok()?))
 }
 
-/// The lowest class when several have the key.
 fn shortcut_class(name: &str, classes: &ClassSettings) -> Option<u32> {
     let mut chars = name.chars();
     let key = chars.next()?;

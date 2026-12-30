@@ -1,5 +1,3 @@
-//! Which images the user wants to see, by the classes of their boxes.
-
 #[cfg(test)]
 mod tests;
 
@@ -17,18 +15,13 @@ use crate::colors::class_color;
 use crate::paint::{dot, gray_dot, hollow_dot};
 use crate::texts;
 
-/// Something that can be chosen in the filter. An image has to match only one of
-/// those that are chosen.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Pick {
-    /// Every image. Never chosen together with something else.
     All,
-    /// Images without a box.
     Unlabeled,
     Class(u32),
 }
 
-/// Labels that are not boxes match nothing: what is in the image is not known.
 pub fn matches(picks: &[Pick], label: Label<BoxLabels>) -> bool {
     let Label::Ready(labels) = label else {
         return false;
@@ -40,7 +33,6 @@ pub fn matches(picks: &[Pick], label: Label<BoxLabels>) -> bool {
     })
 }
 
-/// What is chosen after a click on `clicked`.
 pub fn picks_after(before: &[Pick], clicked: Pick) -> Vec<Pick> {
     if clicked == Pick::All {
         return vec![Pick::All];
@@ -62,14 +54,12 @@ pub fn picks_after(before: &[Pick], clicked: Pick) -> Vec<Pick> {
 #[derive(Clone)]
 pub struct Item {
     pick: Pick,
-    /// Empty when it is not a class.
     class_name: SharedString,
 }
 
 impl SearchableListItem for Item {
     type Value = Pick;
 
-    // Not kept, so that it follows the language.
     fn title(&self) -> SharedString {
         match self.pick {
             Pick::All => texts::all_images().into(),
@@ -97,11 +87,9 @@ impl SearchableListItem for Item {
     }
 }
 
-/// Everything that can be chosen, in the order of the list.
 pub struct Items(Vec<Item>);
 
 impl Items {
-    /// Also has the disabled classes: there can still be boxes with them.
     pub fn new(names: &[String]) -> Self {
         let item = |pick, class_name: &str| Item {
             pick,

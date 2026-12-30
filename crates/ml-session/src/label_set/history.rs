@@ -3,12 +3,9 @@ use std::mem;
 
 const MAX_STEPS: usize = 50;
 
-/// Content that can go back. Keeps the whole content of each step.
 pub struct History<D> {
     content: D,
-    /// The oldest first.
     before: VecDeque<D>,
-    /// The next one to redo last.
     undone: Vec<D>,
 }
 
@@ -25,8 +22,6 @@ impl<D: PartialEq> History<D> {
         &self.content
     }
 
-    /// Like the other functions that change it, returns whether the content is
-    /// another one now. The oldest step is lost when there are too many.
     pub fn edit(&mut self, new: D) -> bool {
         if new == self.content {
             return false;

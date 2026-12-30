@@ -17,7 +17,6 @@ enum Shown {
 }
 
 impl Screen<'_> {
-    /// Checks that the count in the corner is the number of boxes.
     #[track_caller]
     fn thumbnail(&mut self, index: usize) -> Shown {
         assert!(self.shows(("thumbnail-picture", index)), "{index}");

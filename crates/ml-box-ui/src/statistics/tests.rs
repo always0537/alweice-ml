@@ -3,7 +3,6 @@ use ml_session::Label;
 
 use super::*;
 
-/// One box for each class, and the lines that are not boxes.
 fn labels(classes: &[u32], kept: &[&str]) -> BoxLabels {
     let lines: Vec<_> = classes
         .iter()

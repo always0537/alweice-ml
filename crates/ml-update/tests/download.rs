@@ -37,7 +37,6 @@ fn download_from(server: &Server, folder: &Path) -> Result<Installer, Problem> {
     )
 }
 
-/// The files of a signed release, with another answer at `path`.
 fn release_with(installer: &[u8], path: &str, reply: Reply) -> Vec<(String, Reply)> {
     let mut files = release_files(VERSION, installer);
     files.retain(|(known, _)| known != path);
@@ -54,14 +53,12 @@ fn names_in(folder: &Path) -> Vec<String> {
     names
 }
 
-/// The folder of the only download in `folder`.
 fn only_download(folder: &Path) -> PathBuf {
     let names = names_in(folder);
     assert_eq!(names.len(), 1, "{names:?}");
     folder.join(&names[0])
 }
 
-/// Downloads from `files`, which has to fail and leave nothing.
 fn failed_download(files: Vec<(String, Reply)>) -> (Problem, Vec<String>) {
     let server = Server::start(files);
     let folder = tempdir().unwrap();
@@ -199,7 +196,6 @@ fn a_broken_download_is_thrown_away() {
 
 #[test]
 fn an_installer_that_is_too_large_is_not_read() {
-    // Reading would fail as `Offline`, because nothing follows.
     let huge = Reply::file("").with_length(Some(500 * 1024 * 1024 + 1));
     let files = release_with(b"setup", &installer_path(VERSION), huge);
 
@@ -250,7 +246,6 @@ fn only_old_downloads_are_cleared() {
         fs::write(folder.join(other).join("setup.exe"), "old").unwrap();
         fs::write(folder.join(other).join("notes.txt"), "old").unwrap();
     }
-    // Somebody else is still downloading this one.
     let in_use = OpenOptions::new()
         .write(true)
         .create_new(true)

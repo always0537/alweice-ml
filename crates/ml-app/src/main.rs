@@ -1,4 +1,3 @@
-// A release build is a window without a console next to it.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::env;
@@ -8,14 +7,11 @@ use gpui_kit::{App, TitlebarOptions, WindowBounds, WindowOptions, px, size};
 use ml_app::OnlineUpdates;
 use ml_app::running::{self, HeldMutex};
 
-/// Never dropped, unlike the main window. Files can still be written after the window
-/// closed, and the installer must not start before that is done. `None` when there is
-/// no mutex: only the installer needs it, so the app opens anyway.
+/// Never dropped: files can still be written after the window closed, and the installer waits.
 static MUTEX: OnceLock<Option<HeldMutex>> = OnceLock::new();
 
 fn main() {
-    // The installer and its tests expect exactly this line, so they refuse a program
-    // that takes updates from anywhere else.
+    // The installer refuses a program that does not print exactly this line.
     if env::args_os().nth(1).is_some_and(|arg| arg == "--version") {
         let source = if cfg!(feature = "test-source") {
             " test-source"
@@ -28,7 +24,6 @@ fn main() {
     let mutex = MUTEX.get_or_init(|| running::hold_mutex(running::MUTEX_NAME).ok());
 
     let app_data = env::var_os("APPDATA").expect("Windows sets APPDATA");
-    // Without it, only the licenses cannot be shown.
     let program = env::current_exe().unwrap_or_default();
     let files = ml_app::files(app_data, &program);
     let local_app_data = env::var_os("LOCALAPPDATA").expect("Windows sets LOCALAPPDATA");

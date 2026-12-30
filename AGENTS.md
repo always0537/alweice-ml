@@ -91,3 +91,9 @@ The build uses the file as it is, so you can also replace it with your own icon.
 7. Do not set `panic = "abort"` in any profile. Image decoding relies on catching panics.
 8. The mode ids `box`, `char` and `attr` may only appear as strings in `ml-mode-*`, `ml-app` and tests. `cargo xtask check-modes` checks this.
 9. Pin every action in a workflow to a full commit, with its version in a comment. A test in `xtask` checks this.
+10. Write no comments. When code needs explaining, change the code: a better name, a smaller function, a test. Never excuse bad code in a comment. Only these may stay, in one line if possible:
+    - a limit from outside (Windows, GPUI, a package, a file format, another tool) that the code cannot show and someone would break without knowing it, `SAFETY` included;
+    - where ported code comes from and how it differs;
+    - doc comments that the program itself shows.
+
+    Reasons for our own choices go in the commit message.

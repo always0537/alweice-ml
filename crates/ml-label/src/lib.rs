@@ -1,7 +1,3 @@
-//! The text formats of label files, and the math of their boxes. This crate only
-//! works on strings and numbers; reading and writing the files is up to the
-//! caller.
-
 mod boxes;
 mod choices;
 #[cfg(test)]
@@ -20,9 +16,7 @@ pub struct Plate {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PlateError {
-    /// Counts from 1 and includes blank lines.
     pub line: usize,
-    /// For developers; not meant to be shown on screen.
     pub reason: String,
 }
 
@@ -35,9 +29,7 @@ pub fn parse_class_names(text: &str) -> Vec<String> {
         .collect()
 }
 
-/// Labels refer to classes by their position, so the new class goes last and the
-/// text before it stays as it is. The caller checks that the name is one trimmed,
-/// non-empty line that is not in the list yet.
+/// Labels refer to classes by their position, so the new class goes last.
 pub fn append_class_name(text: &str, name: &str) -> String {
     let line_break = if without_bom(text).is_empty() || text.ends_with('\n') {
         ""
@@ -55,8 +47,7 @@ pub fn has_single_character_class(names: &[String]) -> bool {
         .any(|name| name.len() == 1 && name.chars().all(|c| c.is_ascii_alphanumeric()))
 }
 
-/// One plate per line, such as `single text GENDER Male Female`. Names and items
-/// become upper case, like in other labeling tools that read the same folder.
+/// Names and items become upper case, as in other tools that read the same folder.
 pub fn parse_plates(text: &str) -> Result<Vec<Plate>, PlateError> {
     let mut plates = Vec::new();
     for (index, line) in without_bom(text).lines().enumerate() {
@@ -108,9 +99,7 @@ fn too_few_fields(found: usize) -> String {
     format!("expected at least 4 fields, found {found}")
 }
 
-/// Whether the first line with text is a YOLO box: a class index, then four
-/// numbers from 0 to 1. More columns may follow, because some tools add a
-/// timestamp.
+/// More columns may follow, because some tools add a timestamp.
 pub fn is_yolo(text: &str) -> bool {
     let Some(line) = without_bom(text)
         .lines()
@@ -132,8 +121,6 @@ fn is_ratio(field: &str) -> bool {
         .is_ok_and(|number| (0.0..=1.0).contains(&number))
 }
 
-/// Whether the text is only 0s and 1s, ignoring whitespace. Text such as
-/// `0 1 1 1 1` is also a YOLO box, and counts as that instead.
 pub fn is_bit_string(text: &str) -> bool {
     let mut characters = without_bom(text)
         .chars()

@@ -7,8 +7,6 @@ use serde_json::Value;
 
 use crate::metadata::{array, metadata, text};
 
-/// Each crate with the workspace crates it may depend on. An entry may name a
-/// crate that does not exist yet.
 const ALLOWED: &[(&str, &[&str])] = &[
     ("ml-label", &[]),
     ("ml-files", &[]),

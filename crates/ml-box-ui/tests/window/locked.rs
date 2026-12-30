@@ -1,5 +1,3 @@
-//! What the panel says about labels that cannot be shown or edited.
-
 use std::fs::{self, OpenOptions};
 use std::os::windows::fs::OpenOptionsExt;
 
@@ -14,7 +12,6 @@ const NOT_BOXES: &str = "標註檔的內容不是框，這張圖片不能編輯�
 #[gpui_kit::test]
 fn hidden_lines_are_mentioned_and_kept(cx: &mut TestAppContext) {
     let place = Place::new();
-    // A polygon, a box outside the image and something else.
     let hidden = "0 1 2 3 4 5 6 7\n0 0.9 0.5 0.4 0.1\nnote";
     let labels = format!("{}\n{hidden}", text(&[(0, A)]));
     let folder = place.image_folder("a", 1, &[("0.txt", &labels)]);
@@ -51,7 +48,6 @@ fn another_format_is_replaced_only_after_an_edit(cx: &mut TestAppContext) {
     assert!(!screen.shows("locked-reason"));
     screen.assert_label("labels-message", "此圖片尚無標註");
     assert!(screen.shows(("thumbnail-empty", 0_usize)));
-    // It is read again.
     screen.open_folder(&folder);
     screen.assert_label("locked-reason", NOT_BOXES);
     assert_eq!(label_files(&folder), before);
@@ -67,7 +63,6 @@ fn another_format_is_replaced_only_after_an_edit(cx: &mut TestAppContext) {
     assert!(!folder.join("0.txt").exists());
 }
 
-/// Confirmed, but closed before the first edit.
 #[gpui_kit::test]
 fn starting_over_alone_writes_nothing(cx: &mut TestAppContext) {
     let place = Place::new();
@@ -88,7 +83,6 @@ fn unreadable_labels_cannot_be_replaced(cx: &mut TestAppContext) {
     let bytes = [0xff, 0xfe, 0x30];
     fs::write(folder.join("0.txt"), bytes).unwrap();
     let before = label_files(&folder);
-    // Nobody else can open the file.
     let held = OpenOptions::new()
         .read(true)
         .share_mode(0)

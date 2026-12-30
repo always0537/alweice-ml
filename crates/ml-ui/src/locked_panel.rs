@@ -8,7 +8,6 @@ use gpui_kit::{App, SharedString, TestSupportExt, Window, div};
 use crate::dialog::{Act, Buttons, ask, closer};
 use crate::texts;
 
-/// Tells why an image cannot be edited, in the panel of any mode.
 #[derive(IntoElement)]
 pub struct LockedPanel {
     reason: SharedString,
@@ -23,9 +22,6 @@ impl LockedPanel {
         }
     }
 
-    /// Offers to replace the label with an empty one, for a file in the format of
-    /// another mode. `start_over` is called once the user has confirmed it, and
-    /// must not write the file before the first edit: the user is told so.
     pub fn on_start_over(mut self, start_over: impl Fn(&mut Window, &mut App) + 'static) -> Self {
         self.start_over = Some(Rc::new(start_over));
         self

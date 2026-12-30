@@ -4,10 +4,8 @@ use gpui_kit::{App, RenderImage};
 use image::{Frame, RgbaImage};
 use ml_image::Picture;
 
-/// A picture that GPUI can draw.
 pub struct Loaded {
     pub image: Arc<RenderImage>,
-    /// The size in the file. The image itself may have been scaled down.
     pub original: (u32, u32),
 }
 

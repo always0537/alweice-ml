@@ -1,5 +1,3 @@
-//! Choosing the classes of the images to list.
-
 use std::fs::{File, OpenOptions};
 use std::os::windows::fs::OpenOptionsExt;
 use std::path::{Path, PathBuf};
@@ -15,16 +13,13 @@ const READING: &str = "labels-filter-reading";
 const TITLE: &str = "thumbnails-title";
 
 const A: [f64; 4] = [10.0, 10.0, 30.0, 30.0];
-/// On the tag of `A`, and on nothing.
 const TAG: (f64, f64) = (11.0, 11.0);
 const NOTHING: (f64, f64) = (45.0, 60.0);
 
 const NAMES: (&str, &str) = ("class.name", "car\nbus\nvan\n");
-/// More labels than are read at once.
 pub const MANY: usize = 100;
 
 impl Screen<'_> {
-    /// Clicks an item of the open list.
     pub fn pick(&mut self, title: &str) {
         self.pick_without_waiting(title);
         self.cx.run_until_parked();
@@ -39,12 +34,10 @@ impl Screen<'_> {
         });
     }
 
-    /// Whether the list is open and has this item.
     pub fn has_item(&mut self, title: &str) -> bool {
         self.frame(|window, _| item(window, title).is_some())
     }
 
-    /// The numbers of the first images in the list of thumbnails.
     fn listed(&mut self) -> Vec<usize> {
         self.frame(|window, _| {
             (0..MANY)
@@ -53,7 +46,6 @@ impl Screen<'_> {
         })
     }
 
-    /// Opens the folder again and chooses a class before all labels are read.
     fn filter_early(&mut self, folder: &Path, class: &str) {
         self.open_without_waiting(folder);
         self.tick_until(|screen| screen.shows("scan"));
@@ -65,7 +57,6 @@ impl Screen<'_> {
     }
 }
 
-/// An item of the open list. Other elements can have the same text.
 fn item(window: &Window, title: &str) -> Option<ElementSnapshot> {
     let is_popup =
         |id: &ElementId| matches!(id, ElementId::NamedInteger(name, _) if name == "combobox-popup");
@@ -75,7 +66,6 @@ fn item(window: &Window, title: &str) -> Option<ElementSnapshot> {
         .find(|element| element.path().iter().any(is_popup))
 }
 
-/// Images of a car at even numbers and of a bus at odd ones.
 pub fn many_images(place: &Place, name: &str) -> PathBuf {
     let labels = [text(&[(0, A)]), text(&[(1, A)])];
     let names: Vec<_> = (0..MANY).map(|index| format!("{index}.txt")).collect();
@@ -86,7 +76,6 @@ pub fn many_images(place: &Place, name: &str) -> PathBuf {
     place.image_folder(name, MANY, &files)
 }
 
-/// Other programs can only read the file as long as the result exists.
 fn hold(file: &Path) -> File {
     const FILE_SHARE_READ: u32 = 1;
     OpenOptions::new()
@@ -133,7 +122,6 @@ fn images_are_filtered_by_class(cx: &mut TestAppContext) {
         let before = screen.is_on("labels-crosshair");
         screen.press("g");
         assert_eq!(screen.is_on("labels-crosshair"), !before);
-        // There is no filter panel to open.
         let canvas = screen.bounds("canvas");
         screen.press("f");
         assert_eq!(screen.bounds("canvas"), canvas);
@@ -255,7 +243,6 @@ fn the_filter_survives_deleting(cx: &mut TestAppContext) {
     screen.assert_label(FILTER, "car");
     screen.assert_label("thumbnails-count", "50 張 / 100 張");
 
-    // The first image is one with a car. It cannot be moved, and the next time it can.
     for (is_held, count, first) in [(true, "50 張 / 100 張", 0), (false, "49 張 / 99 張", 2)] {
         let held = is_held.then(|| hold(&folder.join("0.bmp")));
         screen.filter_early(&folder, "car");
@@ -284,7 +271,6 @@ fn the_filter_changes_its_language(cx: &mut TestAppContext) {
     let mut screen = Screen::open(&place, &folder, cx);
     screen.click(FILTER);
 
-    // First only the images without labels, and then also those with a car.
     for (title, chinese, english, listed) in [
         ("無標註", "無標註", "No labels", &[2][..]),
         ("car", "已選 2 項", "2 selected", &[0, 2]),

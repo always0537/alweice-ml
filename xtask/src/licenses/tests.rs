@@ -5,7 +5,6 @@ use super::*;
 
 const MIT: &str = "MIT License\n\nCopyright (c) Someone\n\nTHE SOFTWARE IS\nPROVIDED \"AS IS\".\n";
 
-/// A published package with these files.
 fn package(name: &str, license: &str, files: &[(&str, &str)]) -> (TempDir, Package) {
     let folder = tempfile::tempdir().unwrap();
     for (file, text) in files {
@@ -120,7 +119,6 @@ fn texts_come_from_the_package_and_its_source() {
 fn the_apache_license_is_added_when_it_is_missing() {
     let apache = &*clean(APACHE);
     assert_eq!(texts("Apache-2.0", &[]), [apache]);
-    // Icons with their own license, in a package without its own.
     assert_eq!(
         texts("Apache-2.0", &[("LICENSE", MIT)]),
         [MIT.trim_end(), apache]

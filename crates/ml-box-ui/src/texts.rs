@@ -1,5 +1,3 @@
-//! Every text of this crate that is on the screen, in each language.
-
 use ml_ui::keys::fixed_label;
 use ml_ui::{plural, text, text_format, with_key};
 
@@ -272,7 +270,6 @@ pub fn object_count(count: usize) -> String {
     text_format!("{count} 個物件", "{count} {objects}")
 }
 
-/// Of the whole folder. The count can still grow while labels are read.
 pub fn object_total(count: usize, is_reading: bool) -> String {
     let more = if is_reading { "…" } else { "" };
     format!("{}{more}", object_count(count))
@@ -299,7 +296,6 @@ pub fn class_number(class: u32) -> String {
     format!("#{class}")
 }
 
-/// How many items of the filter are chosen.
 pub fn chosen(count: usize) -> String {
     text_format!("已選 {count} 項", "{count} selected")
 }
@@ -311,7 +307,6 @@ pub fn reading_labels(read: usize, all: usize) -> String {
     )
 }
 
-/// For a class that is not in the list.
 pub fn unnamed_class(class: u32) -> String {
     format!("Class {class}")
 }

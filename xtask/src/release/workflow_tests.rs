@@ -1,6 +1,3 @@
-//! The workflow of a release cannot run on a pull request, so these tests keep
-//! what protects the private key and the repo.
-
 use std::fs;
 
 use yaml_rust2::{Yaml, YamlLoader};
@@ -44,7 +41,6 @@ fn jobs(workflow: &Yaml) -> Vec<(&str, &Yaml)> {
         .collect()
 }
 
-/// Empty for a job that calls another workflow.
 fn steps(job: &Yaml) -> &[Yaml] {
     job["steps"].as_vec().map_or(&[], Vec::as_slice)
 }
@@ -109,13 +105,11 @@ fn only_the_signing_step_gets_the_private_key() {
     let [step] = signing[..] else {
         panic!("{} steps get the key", signing.len());
     };
-    // The whole `env`, so that the step does not get the token of GitHub too.
     assert_eq!(
         step["env"],
         yaml("UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}")
     );
     assert!(step["uses"].is_badvalue());
-    // The whole command, so that nothing else runs next to the key.
     assert_eq!(
         step["run"].as_str(),
         Some(r#"target/debug/xtask release sign files "${GITHUB_REF_NAME#v}""#)

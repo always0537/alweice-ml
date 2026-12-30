@@ -11,24 +11,15 @@ const DELETED_FOLDER: &str = ".deleted";
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Deleted {
-    /// Where the image is now, inside `.deleted`.
     pub image: PathBuf,
 }
 
-/// Why nothing was moved, and which file is the reason.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum MoveProblem {
-    /// This file is in the way.
     Exists(PathBuf),
-    /// This file cannot be moved. When it is a label that is not next to its
-    /// image, the label was moved, could not be moved back and is still there.
     Failed(PathBuf),
 }
 
-/// Moves an image and its label to the same subfolder of `<root>\.deleted`.
-/// Moves both or neither. When the name is taken there, both get a new one:
-/// `a.jpg` becomes `a.deleted-2.jpg`. The label is copied instead when another
-/// image uses it too. Nothing may be writing the label meanwhile.
 pub fn delete_image(root: &Path, image: &Path) -> Result<Deleted, MoveProblem> {
     let failed = || MoveProblem::Failed(image.to_path_buf());
     let source = Source::find(root, image)?;
@@ -44,17 +35,10 @@ pub fn delete_image(root: &Path, image: &Path) -> Result<Deleted, MoveProblem> {
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Restored {
-    /// Where the image is now.
     pub image: PathBuf,
-    /// The image uses a label that was already there. Its own label, if it has
-    /// one, is still in `.deleted`.
     pub kept_label: bool,
 }
 
-/// Moves an image and its label from `.deleted` back to where they were, and
-/// takes off the number that `delete_image` added. `deleted_root` is the
-/// `.deleted` folder. Moves both or neither, and never replaces a file. Nothing
-/// may be writing the label meanwhile.
 pub fn restore_image(deleted_root: &Path, image: &Path) -> Result<Restored, MoveProblem> {
     let failed = || MoveProblem::Failed(image.to_path_buf());
     let source = Source::find(deleted_root, image)?;
@@ -71,7 +55,6 @@ pub fn restore_image(deleted_root: &Path, image: &Path) -> Result<Restored, Move
     let label = match other {
         Some(_) if kept_label => None,
         None if kept_label => return Err(MoveProblem::Exists(to_label)),
-        // The label would become the label of that image too.
         Some(other) if source.label.is_some() => return Err(MoveProblem::Exists(other)),
         _ => source.label_move(&folder, stem)?,
     };
@@ -82,7 +65,6 @@ pub fn restore_image(deleted_root: &Path, image: &Path) -> Result<Restored, Move
     })
 }
 
-/// An image that is about to be moved.
 struct Source<'a> {
     image: &'a Path,
     subfolder: &'a Path,
@@ -94,7 +76,6 @@ impl<'a> Source<'a> {
     fn find(root: &Path, image: &'a Path) -> Result<Self, MoveProblem> {
         let failed = || MoveProblem::Failed(image.to_path_buf());
         let relative = image.strip_prefix(root).map_err(|_| failed())?;
-        // `..` could lead out of the folder.
         if !relative
             .components()
             .all(|part| matches!(part, Component::Normal(_)))
@@ -117,8 +98,7 @@ impl<'a> Source<'a> {
         })
     }
 
-    /// The name of the image with another stem. `with_extension` would take the
-    /// `.deleted-2` of a stem for an extension.
+    /// `with_extension` would take the `.deleted-2` of a stem for an extension.
     fn image_name(&self, stem: &OsStr) -> OsString {
         let mut name = stem.to_os_string();
         if let Some(extension) = self.image.extension() {
@@ -146,7 +126,6 @@ impl<'a> Source<'a> {
 struct LabelMove {
     from: PathBuf,
     to: PathBuf,
-    /// Another image needs the label to stay.
     copy: bool,
 }
 
@@ -164,8 +143,6 @@ impl LabelMove {
 
     fn undo(&self) -> Result<(), MoveProblem> {
         if self.copy {
-            // The label itself never moved, so there is nothing to tell if the
-            // copy stays.
             let _ = fs::remove_file(&self.to);
             return Ok(());
         }
@@ -179,7 +156,6 @@ impl LabelMove {
     }
 }
 
-/// The label goes first: if the image then stays, the label can go back.
 fn move_together(
     image: &Path,
     to_image: &Path,
@@ -217,8 +193,6 @@ fn is_present(path: &Path) -> io::Result<bool> {
     }
 }
 
-/// An image next to `image`, other than `image` itself, that has this stem and
-/// so uses the same label. `image` does not have to exist.
 fn other_image(image: &Path, stem: &OsStr) -> io::Result<Option<PathBuf>> {
     let own_name = image.file_name().map(lower_case);
     let stem = lower_case(stem);
@@ -236,9 +210,6 @@ fn other_image(image: &Path, stem: &OsStr) -> io::Result<Option<PathBuf>> {
     Ok(None)
 }
 
-/// The stem for an image that is moved to `folder`, which no image or label
-/// there has. A different extension counts too: an image must not end up next
-/// to the label of another one.
 fn free_stem(folder: &Path, stem: &OsStr) -> io::Result<OsString> {
     let mut taken = HashSet::new();
     for entry in fs::read_dir(folder)? {
@@ -247,8 +218,6 @@ fn free_stem(folder: &Path, stem: &OsStr) -> io::Result<OsString> {
             taken.extend(path.file_stem().map(lower_case));
         }
     }
-    // Restoring takes one number off, so a stem that already looks numbered
-    // needs another one to come back unchanged.
     if without_number(stem).is_none() && !taken.contains(&lower_case(stem)) {
         return Ok(stem.to_os_string());
     }
@@ -263,7 +232,6 @@ fn free_stem(folder: &Path, stem: &OsStr) -> io::Result<OsString> {
     }
 }
 
-/// `a` for `a.deleted-2`.
 fn without_number(stem: &OsStr) -> Option<&OsStr> {
     let stem = Path::new(stem);
     let number = stem.extension()?.to_str()?.strip_prefix("deleted-")?;

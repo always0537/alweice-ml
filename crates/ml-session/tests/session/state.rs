@@ -10,8 +10,6 @@ fn next(session: &Session, root: &Path) -> Next {
     session.prepare(root.to_path_buf(), images(root, 3))().next
 }
 
-/// Opens the folder in the second mode, which `prepare` never suggests while
-/// the first one fits.
 fn open_in_second(session: &mut Session, root: &Path) {
     fs::write(root.join(FIRST_FILE), "car").unwrap();
     let prepared = session.prepare(root.to_path_buf(), images(root, 3))();
@@ -118,7 +116,6 @@ fn an_empty_folder_is_remembered_without_a_mode() {
     let mut session = place.session();
     let root = place.image_folder("empty");
     open(&mut session, &root, 0);
-    // There is no mode to switch.
     session.switch_mode(SECOND);
     assert_eq!(session.folder().unwrap().mode, None);
     session.finish();
