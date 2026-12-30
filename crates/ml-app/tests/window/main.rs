@@ -204,3 +204,45 @@ fn another_mode_has_no_filter(cx: &mut TestAppContext) {
     screen.open_in(&other, "mode-box");
     assert_no_filter(&mut screen);
 }
+
+#[gpui_kit::test]
+fn a_conflict_names_the_mode(cx: &mut TestAppContext) {
+    const NEXT: usize = 1;
+    const PREVIOUS_BOX: usize = 4;
+    let place = Place::new();
+    let mut screen = Screen::start(&place, cx);
+    screen.click("toolbar-settings");
+    screen.click("settings-shortcuts");
+    screen.assert_label(
+        ("shortcut-note", 1_usize),
+        "車牌字元：打字選類別時，英文字母與數字先當成字元，這裡設的同一個鍵沒有作用。",
+    );
+    // `Home` is for every mode.
+    screen.assert_label(("fixed-key", 0_usize), "第一張");
+    screen.assert_label(("fixed-key", 8_usize), "十字準線（車牌字元、物件框）");
+
+    screen.click(("shortcut", NEXT));
+    screen.press("f");
+    screen.assert_label(
+        ("shortcut-problem", NEXT),
+        "F 固定是「屬性篩選面板」（圖片屬性），不能改用",
+    );
+    screen.press("up");
+    screen.assert_label(
+        ("shortcut-problem", NEXT),
+        "跟「上一個框」（車牌字元、物件框）衝突",
+    );
+    screen.assert_label(("shortcut-problem", PREVIOUS_BOX), "跟「下一張」衝突");
+    screen.assert_label("settings-conflict", "有按鍵衝突，還不能儲存");
+    assert!(screen.is_disabled("settings-save"));
+    screen.press("enter");
+    assert!(screen.shows("settings"));
+
+    screen.click(("shortcut", PREVIOUS_BOX));
+    screen.press("w");
+    assert!(!screen.shows("settings-conflict"));
+    assert!(!screen.is_disabled("settings-save"));
+    screen.press("enter");
+    assert!(!screen.shows("settings"));
+    screen.close();
+}

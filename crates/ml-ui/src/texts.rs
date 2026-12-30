@@ -259,6 +259,77 @@ pub fn general() -> &'static str {
     text("一般", "General")
 }
 
+pub fn shortcuts() -> &'static str {
+    text("快捷鍵", "Shortcuts")
+}
+
+pub fn save() -> &'static str {
+    text("儲存", "Save")
+}
+
+pub fn keys_conflict() -> &'static str {
+    text(
+        "有按鍵衝突，還不能儲存",
+        "Some keys conflict, so nothing can be saved yet",
+    )
+}
+
+pub fn settings_not_saved(reason: &str) -> String {
+    text_format!("沒有存起來：{reason}", "Not saved: {reason}")
+}
+
+pub fn press_a_key() -> &'static str {
+    text("按一個鍵…", "Press a key…")
+}
+
+pub fn reset_key() -> &'static str {
+    text("回預設", "Reset")
+}
+
+pub fn reset_all_keys() -> &'static str {
+    text("全部回預設", "Reset all")
+}
+
+pub fn fixed_keys() -> &'static str {
+    text("固定的按鍵", "Keys that cannot be changed")
+}
+
+pub fn only_one_key() -> &'static str {
+    text(
+        "只能用一個鍵，不能加 Ctrl 或 Alt",
+        "Only a single key works, without Ctrl or Alt",
+    )
+}
+
+/// `used` tells what the key does, in quotes.
+pub fn key_is_fixed(key: &str, used: &str) -> String {
+    text_format!(
+        "{key} 固定是{used}，不能改用",
+        "{key} is always {used} and cannot be used here"
+    )
+}
+
+/// `others` are the commands with the same key, in quotes.
+pub fn key_is_used(others: &str) -> String {
+    text_format!("跟{others}衝突", "Conflicts with {others}")
+}
+
+/// `modes` are the only ones that have it. `None` for all.
+pub fn quoted(label: &str, modes: Option<&str>) -> String {
+    with_modes(&text_format!("「{label}」", "“{label}”"), modes)
+}
+
+pub fn with_modes(label: &str, modes: Option<&str>) -> String {
+    match modes {
+        Some(modes) => text_format!("{label}（{modes}）", "{label} ({modes})"),
+        None => label.to_string(),
+    }
+}
+
+pub fn mode_note(mode: &str, note: &str) -> String {
+    text_format!("{mode}：{note}", "{mode}: {note}")
+}
+
 pub fn about() -> &'static str {
     text("關於", "About")
 }

@@ -61,10 +61,17 @@ fn the_english_app_has_no_chinese(cx: &mut TestAppContext) {
     check(&mut screen, "main-message");
 
     screen.click("toolbar-settings");
-    for tab in ["settings-general", "settings-about"] {
+    for tab in ["settings-general", "settings-about", "settings-shortcuts"] {
         screen.click(tab);
         check(&mut screen, tab);
     }
+    screen.click(("shortcut", 1_usize));
+    for key in ["ctrl-k", "g"] {
+        screen.press(key);
+        check(&mut screen, "settings");
+    }
+    screen.press("up");
+    check(&mut screen, "settings-conflict");
     screen.press("escape");
     screen.let_animations_end();
 
@@ -76,13 +83,13 @@ fn the_english_app_has_no_chinese(cx: &mut TestAppContext) {
             check(&mut screen, "mode-reason-attr");
             check(&mut screen, "mode-reason-char");
         }
-        screen.click(mode);
+        screen.click(*mode);
         screen.click("mode-confirm");
         check(&mut screen, "canvas-picture");
         check(&mut screen, "notice-labels");
         // It covers the panel.
         screen.close_notice("notice-labels");
-        screen.click(filter);
+        screen.click(*filter);
         check(&mut screen, filter);
         // Closes the list of classes, or the panel.
         screen.press(if *mode == "mode-attr" { "f" } else { "escape" });

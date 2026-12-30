@@ -216,6 +216,7 @@ impl MainView {
 
     fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
         settings::open(
+            self.modes.clone(),
             self.settings_file.clone(),
             self.dialog_closer(cx),
             window,

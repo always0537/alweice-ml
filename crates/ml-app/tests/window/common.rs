@@ -6,7 +6,8 @@ use gpui_kit::base::Root;
 use gpui_kit::prelude::*;
 use gpui_kit::test::{TestEventExt, TestQueryExt, TestWindowExt};
 use gpui_kit::{
-    AnyWindowHandle, App, MouseButton, TestAppContext, VisualTestContext, Window, px, size,
+    AnyWindowHandle, App, ElementId, MouseButton, TestAppContext, VisualTestContext, Window, px,
+    size,
 };
 use image::{Rgb, RgbImage};
 use ml_ui::Files;
@@ -107,7 +108,7 @@ impl<'a> Screen<'a> {
         self.cx.run_until_parked();
     }
 
-    pub fn click(&mut self, id: &'static str) {
+    pub fn click(&mut self, id: impl Into<ElementId>) {
         self.frame(|window, cx| window.click(id, cx));
         self.cx.run_until_parked();
     }
@@ -148,8 +149,12 @@ impl<'a> Screen<'a> {
         self.cx.run_until_parked();
     }
 
-    pub fn shows(&mut self, id: &'static str) -> bool {
+    pub fn shows(&mut self, id: impl Into<ElementId>) -> bool {
         self.frame(|window, _| window.try_find(id).is_some())
+    }
+
+    pub fn is_disabled(&mut self, id: &'static str) -> bool {
+        self.frame(|window, _| window.find(id).disabled()) == Some(true)
     }
 
     pub fn is_chosen(&mut self, id: &'static str) -> bool {
@@ -157,9 +162,11 @@ impl<'a> Screen<'a> {
     }
 
     #[track_caller]
-    pub fn assert_label(&mut self, id: &'static str, expected: &str) {
+    pub fn assert_label(&mut self, id: impl Into<ElementId>, expected: &str) {
+        let id = id.into();
+        let name = format!("{id:?}");
         let label = self.frame(|window, _| Some(window.try_find(id)?.label()?.to_string()));
-        assert_eq!(label.as_deref(), Some(expected), "{id}");
+        assert_eq!(label.as_deref(), Some(expected), "{name}");
     }
 
     /// The label and the description of every element that has one.
