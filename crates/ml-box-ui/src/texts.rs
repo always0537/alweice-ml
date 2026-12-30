@@ -53,8 +53,25 @@ pub const FILTER: &str = "依類別篩選";
 pub const ALL_IMAGES: &str = "全部";
 pub const UNLABELED: &str = "無標註";
 
+pub const FOLDER_STATISTICS: &str = "專案物件統計";
+pub const OBJECT_TOTAL: &str = "物件總計";
+pub const OBJECTS_PER_HOUR: &str = "平均 / 小時";
+pub const CLASS_COLUMN: &str = "類別名稱";
+pub const COUNT_COLUMN: &str = "數量 / 比例";
+pub const NO_OBJECTS: &str = "尚未偵測到任何標註物件";
+
 pub fn object_count(count: usize) -> String {
     format!("{count} 個物件")
+}
+
+/// Of the whole folder. The count can still grow while labels are read.
+pub fn object_total(count: usize, is_reading: bool) -> String {
+    let more = if is_reading { "…" } else { "" };
+    format!("{}{more}", object_count(count))
+}
+
+pub fn class_count(count: usize) -> String {
+    format!("{count} 類別")
 }
 
 pub fn hidden_lines(count: usize) -> String {
@@ -79,6 +96,6 @@ pub fn reading_labels(read: usize, all: usize) -> String {
 }
 
 /// For a class that is not in the list.
-pub fn unnamed_drawing_class(class: u32) -> String {
+pub fn unnamed_class(class: u32) -> String {
     format!("Class {class}")
 }

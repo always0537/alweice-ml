@@ -20,11 +20,11 @@ const NOTHING: (f64, f64) = (45.0, 60.0);
 
 const NAMES: (&str, &str) = ("class.name", "car\nbus\nvan\n");
 /// More labels than are read at once.
-const MANY: usize = 100;
+pub const MANY: usize = 100;
 
 impl Screen<'_> {
     /// Clicks an item of the open list.
-    fn pick(&mut self, title: &str) {
+    pub fn pick(&mut self, title: &str) {
         self.pick_without_waiting(title);
         self.cx.run_until_parked();
     }
@@ -62,12 +62,6 @@ impl Screen<'_> {
         self.pick_without_waiting(class);
         assert!(self.shows(READING), "all labels were read before");
     }
-
-    fn tick_until(&mut self, is_done: impl Fn(&mut Self) -> bool) {
-        while !is_done(self) {
-            assert!(self.cx.executor().tick(), "nothing is left to do");
-        }
-    }
 }
 
 /// An item of the open list. Other elements can have the same text.
@@ -81,7 +75,7 @@ fn item(window: &Window, title: &str) -> Option<ElementSnapshot> {
 }
 
 /// Images of a car at even numbers and of a bus at odd ones.
-fn many_images(place: &Place, name: &str) -> PathBuf {
+pub fn many_images(place: &Place, name: &str) -> PathBuf {
     let labels = [text(&[(0, A)]), text(&[(1, A)])];
     let names: Vec<_> = (0..MANY).map(|index| format!("{index}.txt")).collect();
     let mut files: Vec<_> = (0..MANY)

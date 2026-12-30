@@ -1,10 +1,12 @@
 use std::rc::Rc;
+use std::time::Duration;
 
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{Disableable, Selectable, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Pixels, Window, div, px};
+use ml_ui::statistics::{self, Summary};
 
 use crate::board::{Board, Target};
 use crate::classes::Reading;
@@ -13,6 +15,7 @@ use crate::filter_menu::FilterMenu;
 use crate::gesture::{Action, CharacterKeys, Visibility};
 use crate::paint::dot;
 use crate::picker::Picker;
+use crate::statistics::{count, statistics};
 use crate::{settings_dialog, texts};
 
 const MAX_NAME_WIDTH: Pixels = px(140.0);
@@ -23,6 +26,9 @@ pub struct Toolbar {
     filter: Entity<FilterMenu>,
     /// Here and not in the panel, because the panel can be hidden.
     picker: Entity<Picker>,
+    /// Of the whole folder.
+    summary: Entity<Summary<u32>>,
+    elapsed: Rc<dyn Fn(&App) -> Duration>,
 }
 
 impl Toolbar {
@@ -30,6 +36,7 @@ impl Toolbar {
     pub fn new(
         board: Board,
         list_only: Rc<dyn Fn(Option<Vec<usize>>, &mut App)>,
+        elapsed: Rc<dyn Fn(&App) -> Duration>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -37,10 +44,14 @@ impl Toolbar {
         cx.observe(&board.labels, |_, _, cx| cx.notify()).detach();
         let filter = cx.new(|cx| FilterMenu::new(board.clone(), list_only, window, cx));
         let picker = cx.new(|cx| Picker::new(board.clone(), window, cx));
+        let summary = Summary::watch(&board.labels, count, cx);
+        cx.observe(&summary, |_, _, cx| cx.notify()).detach();
         Self {
             board,
             filter,
             picker,
+            summary,
+            elapsed,
         }
     }
 
@@ -70,7 +81,7 @@ impl Toolbar {
         let class = state.gesture.drawing_class();
         let name = match state.classes.name(class) {
             Some(name) => name.to_string(),
-            None => texts::unnamed_drawing_class(class),
+            None => texts::unnamed_class(class),
         };
         let board = self.board.clone();
         Button::new("labels-class")
@@ -82,6 +93,26 @@ impl Toolbar {
             .child(div().max_w(MAX_NAME_WIDTH).truncate().child(name))
             .on_click(move |_, window, cx| {
                 board.choose_class(Target::Drawing, window.mouse_position(), cx);
+            })
+    }
+
+    fn total_button(&self, cx: &Context<Self>) -> Button {
+        let summary = self.summary.read(cx);
+        let text = texts::object_total(summary.totals.sum, summary.is_reading());
+        let (summary, elapsed) = (self.summary.clone(), self.elapsed.clone());
+        let state = self.board.state.clone();
+        Button::new("labels-total")
+            .small()
+            .ghost()
+            .tooltip(texts::FOLDER_STATISTICS)
+            .accessibility_label(text.clone())
+            .label(text)
+            .on_click(move |_, window, cx| {
+                let state = state.clone();
+                let content = move |summary: &Summary<u32>, cx: &App| {
+                    statistics(&summary.totals, &state.read(cx).classes)
+                };
+                statistics::open(summary.clone(), elapsed.clone(), content, window, cx);
             })
     }
 
@@ -166,6 +197,7 @@ impl Render for Toolbar {
             .child(self.filter.clone())
             .child(self.settings_button(cx))
             .child(self.class_button(cx))
+            .child(self.total_button(cx))
             .child(self.picker.clone())
     }
 }

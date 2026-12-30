@@ -11,5 +11,6 @@ mod filtering;
 mod locked;
 mod panel;
 mod picker;
+mod statistics;
 mod thumbnails;
 mod toolbar;
