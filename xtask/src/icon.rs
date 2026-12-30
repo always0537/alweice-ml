@@ -16,10 +16,11 @@ const SIZES: [u32; 14] = [16, 20, 24, 30, 32, 36, 40, 48, 60, 64, 72, 80, 96, 25
 const HEADER_BYTES: usize = 6;
 const ENTRY_BYTES: usize = 16;
 
-const LOGO: &str = include_str!("../../crates/ml-app/assets/logo/alweice-mark.svg");
-const LOGO_WITH_THICK_LINES: &str =
-    include_str!("../../crates/ml-app/assets/logo/alweice-mark-small.svg");
-const LARGEST_SIZE_WITH_THICK_LINES: u32 = 48;
+const LOGO: &str = include_str!("../../crates/ml-ui/assets/alweice-mark-white.svg");
+const LOGO_SHARE_OF_THE_SIDE: f32 = 0.84;
+const SQUARE: &str = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <rect width="100" height="100" rx="20" fill="#2F8F83"/>
+</svg>"##;
 
 pub fn write() -> Result<(), String> {
     let path = workspace_root()?.join("crates/ml-app/assets/icon.ico");
@@ -56,18 +57,18 @@ fn icon() -> Result<Vec<u8>, String> {
 }
 
 fn draw(size: u32) -> Result<Vec<u8>, String> {
-    let logo = if size <= LARGEST_SIZE_WITH_THICK_LINES {
-        LOGO_WITH_THICK_LINES
-    } else {
-        LOGO
-    };
-    let logo = Tree::from_str(logo, &Options::default())
-        .map_err(|error| format!("cannot read the logo: {error}"))?;
     let mut picture = Pixmap::new(size, size).ok_or("the icon has no size")?;
-    let scale = Transform::from_scale(
-        size as f32 / logo.size().width(),
-        size as f32 / logo.size().height(),
-    );
-    resvg::render(&logo, scale, &mut picture.as_mut());
+    for (drawing, share) in [(SQUARE, 1.0), (LOGO, LOGO_SHARE_OF_THE_SIDE)] {
+        let drawing = Tree::from_str(drawing, &Options::default())
+            .map_err(|error| format!("cannot read a drawing of the icon: {error}"))?;
+        let side = size as f32 * share;
+        let margin = (size as f32 - side) / 2.0;
+        let place = Transform::from_scale(
+            side / drawing.size().width(),
+            side / drawing.size().height(),
+        )
+        .post_translate(margin, margin);
+        resvg::render(&drawing, place, &mut picture.as_mut());
+    }
     Ok(picture.take_demultiplied())
 }
