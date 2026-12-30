@@ -34,7 +34,7 @@ pub fn check() -> Result<(), String> {
     }
 }
 
-fn collect_rust_files(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
+pub fn collect_rust_files(folder: &Path, files: &mut Vec<PathBuf>) -> Result<(), String> {
     let cannot_read = |error| format!("cannot read {}: {error}", folder.display());
     for entry in fs::read_dir(folder).map_err(cannot_read)? {
         let path = entry.map_err(cannot_read)?.path();

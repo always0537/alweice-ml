@@ -2,6 +2,7 @@
 //! its own temporary folder for the images and the state file.
 
 mod common;
+mod english;
 
 use std::fs;
 

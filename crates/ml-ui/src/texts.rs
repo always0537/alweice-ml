@@ -1,4 +1,4 @@
-//! Every text on the screen, so that another language only changes this file.
+//! Every text of this crate that is on the screen, in each language.
 
 #[cfg(test)]
 mod tests;
@@ -8,88 +8,275 @@ use std::time::Duration;
 
 use ml_files::ImageFile;
 
-pub const LOADING: &str = "正在載入圖片…";
+use crate::language::{plural, text, with_key};
+use crate::text_format;
 
-pub const SHOW_LEFT_PANEL: &str = "顯示縮圖面板";
-pub const HIDE_LEFT_PANEL: &str = "隱藏縮圖面板";
-pub const SHOW_RIGHT_PANEL: &str = "顯示標註面板";
-pub const HIDE_RIGHT_PANEL: &str = "隱藏標註面板";
-pub const OPEN_FOLDER: &str = "開啟資料夾 (Ctrl+O)";
-pub const FIRST: &str = "第一張 (Home)";
-pub const PREVIOUS: &str = "上一張 (←)";
-pub const NEXT: &str = "下一張 (→)";
-pub const LAST: &str = "最後一張 (End)";
-pub const GO_TO_BUTTON: &str = "跳轉 (Ctrl+F)";
-pub const INFO: &str = "圖片資訊 (I)";
-pub const SWITCH_MODE: &str = "切換工作模式";
-pub const FIT: &str = "符合視窗大小";
+pub fn loading() -> &'static str {
+    text("正在載入圖片…", "Loading the image…")
+}
 
-pub const IMAGE_LIST: &str = "圖片列表";
-pub const FILTERED_LIST: &str = "篩選結果";
-pub const NO_FOLDER_IN_LIST: &str = "尚未開啟資料夾";
-pub const NO_FOLDER: &str = "請先開啟圖片資料夾";
-pub const NO_IMAGES: &str = "資料夾內沒有圖片";
-pub const NO_DELETED_IMAGES: &str = "沒有刪除的圖片";
-pub const NO_MATCHES: &str = "篩選結果為空";
+pub fn show_left_panel() -> &'static str {
+    text("顯示縮圖面板", "Show the thumbnail panel")
+}
 
-pub const SCANNING: &str = "正在掃描資料夾...";
-pub const CANCEL: &str = "取消";
-pub const CONFIRM: &str = "確定";
-pub const CHOOSE_MODE: &str = "選擇工作模式";
-pub const GO_TO: &str = "跳轉";
+pub fn hide_left_panel() -> &'static str {
+    text("隱藏縮圖面板", "Hide the thumbnail panel")
+}
 
-pub const NOT_SAVED: &str = "這些檔案沒有存成功：";
-pub const CLOSE_UNSAVED: &str = "還有檔案沒有存成功";
-pub const CLOSE_UNSAVED_WARNING: &str = "現在關閉會失去這些檔案最後的修改。";
-pub const RETRY: &str = "重試";
-pub const DISCARD_AND_CLOSE: &str = "放棄並關閉";
+pub fn show_right_panel() -> &'static str {
+    text("顯示標註面板", "Show the label panel")
+}
 
-pub const DELETE_IMAGE_BUTTON: &str = "刪除目前圖片 (Delete)";
-pub const DELETE_IMAGE: &str = "刪除目前圖片";
-pub const DELETE: &str = "刪除";
-pub const RESTORE_IMAGE: &str = "復原此圖片";
-pub const RESTORE_LAST: &str = "還原上一次刪除";
-pub const OPEN_TRASH: &str = "瀏覽 .deleted 資料夾";
-pub const LEAVE_TRASH: &str = "離開 .deleted 檢視";
-pub const TRY_IN_TRASH: &str = "可以按「瀏覽 .deleted 資料夾」處理。";
+pub fn hide_right_panel() -> &'static str {
+    text("隱藏標註面板", "Hide the label panel")
+}
 
-pub const PACK: &str = "打包當前資料夾為 ZIP";
-pub const SAVING: &str = "正在存檔…";
-pub const PACKING: &str = "打包中…";
-pub const CANCEL_PACKING: &str = "取消打包";
-pub const NO_MOVE_WHILE_PACKING: &str = "打包中不能刪除或還原圖片";
-pub const REPLACE_FILE: &str = "取代檔案";
-pub const REPLACE: &str = "取代";
-pub const NOT_PACKED_UNSAVED: &str = "這些檔案沒有存成功，所以沒有打包：";
-pub const PACKING_CANCELLED: &str = "已取消打包";
-pub const CLOSE_PACKING: &str = "還在打包";
-pub const CLOSE_PACKING_WARNING: &str = "現在關閉會取消打包，不會留下沒做完的檔案。";
-pub const GO_ON_PACKING: &str = "繼續打包";
-pub const CANCEL_PACKING_AND_CLOSE: &str = "取消打包並關閉";
+pub fn open_folder() -> &'static str {
+    text("開啟資料夾 (Ctrl+O)", "Open a folder (Ctrl+O)")
+}
 
-pub const IMAGE_TOTAL: &str = "圖片總數";
-pub const TIME_SPENT: &str = "總耗時";
-pub const NO_DATA: &str = "無數據";
-pub const CLOSE: &str = "關閉";
+pub fn first() -> &'static str {
+    text("第一張 (Home)", "First image (Home)")
+}
 
-pub const START_OVER: &str = "改用這個格式";
-pub const START_OVER_WARNING: &str =
-    "標註檔原本的內容會被換掉，而且不能用復原救回。還沒編輯之前，檔案不會變。";
+pub fn previous(key: Option<&str>) -> String {
+    with_key(text("上一張", "Previous image"), key)
+}
+
+pub fn next(key: Option<&str>) -> String {
+    with_key(text("下一張", "Next image"), key)
+}
+
+pub fn last() -> &'static str {
+    text("最後一張 (End)", "Last image (End)")
+}
+
+pub fn go_to_button() -> &'static str {
+    text("跳轉 (Ctrl+F)", "Go to an image (Ctrl+F)")
+}
+
+pub fn info_button() -> &'static str {
+    text("圖片資訊 (I)", "Image details (I)")
+}
+
+pub fn switch_mode() -> &'static str {
+    text("切換工作模式", "Switch the mode")
+}
+
+pub fn fit() -> &'static str {
+    text("符合視窗大小", "Fit to the window")
+}
+
+pub fn image_list() -> &'static str {
+    text("圖片列表", "Images")
+}
+
+pub fn filtered_list() -> &'static str {
+    text("篩選結果", "Filtered")
+}
+
+pub fn no_folder_in_list() -> &'static str {
+    text("尚未開啟資料夾", "No folder is open")
+}
+
+pub fn no_folder() -> &'static str {
+    text("請先開啟圖片資料夾", "Open a folder of images first")
+}
+
+pub fn no_images() -> &'static str {
+    text("資料夾內沒有圖片", "No images in this folder")
+}
+
+pub fn no_deleted_images() -> &'static str {
+    text("沒有刪除的圖片", "No deleted images")
+}
+
+pub fn no_matches() -> &'static str {
+    text("篩選結果為空", "No images match the filter")
+}
+
+pub fn scanning() -> &'static str {
+    text("正在掃描資料夾...", "Scanning the folder…")
+}
+
+pub fn cancel() -> &'static str {
+    text("取消", "Cancel")
+}
+
+pub fn confirm() -> &'static str {
+    text("確定", "OK")
+}
+
+pub fn choose_mode() -> &'static str {
+    text("選擇工作模式", "Choose a mode")
+}
+
+pub fn go_to() -> &'static str {
+    text("跳轉", "Go to")
+}
+
+pub fn not_saved() -> &'static str {
+    text("這些檔案沒有存成功：", "These files could not be saved:")
+}
+
+pub fn close_unsaved() -> &'static str {
+    text("還有檔案沒有存成功", "Some files are not saved")
+}
+
+pub fn close_unsaved_warning() -> &'static str {
+    text(
+        "現在關閉會失去這些檔案最後的修改。",
+        "If you close now, the last changes to these files are lost.",
+    )
+}
+
+pub fn retry() -> &'static str {
+    text("重試", "Try again")
+}
+
+pub fn discard_and_close() -> &'static str {
+    text("放棄並關閉", "Discard and close")
+}
+
+pub fn delete_image_button() -> &'static str {
+    text("刪除目前圖片 (Delete)", "Delete this image (Delete)")
+}
+
+pub fn delete_image_title() -> &'static str {
+    text("刪除目前圖片", "Delete this image")
+}
+
+pub fn delete() -> &'static str {
+    text("刪除", "Delete")
+}
+
+pub fn restore_image() -> &'static str {
+    text("復原此圖片", "Restore this image")
+}
+
+pub fn restore_last() -> &'static str {
+    text("還原上一次刪除", "Restore the last deleted image")
+}
+
+pub fn open_trash() -> &'static str {
+    text("瀏覽 .deleted 資料夾", "Show deleted images")
+}
+
+pub fn leave_trash() -> &'static str {
+    text("離開 .deleted 檢視", "Leave the deleted images")
+}
+
+pub fn try_in_trash() -> &'static str {
+    text(
+        "可以按「瀏覽 .deleted 資料夾」處理。",
+        "“Show deleted images” lets you look into it.",
+    )
+}
+
+pub fn pack() -> &'static str {
+    text("打包當前資料夾為 ZIP", "Pack this folder into a ZIP file")
+}
+
+pub fn saving() -> &'static str {
+    text("正在存檔…", "Saving…")
+}
+
+pub fn packing() -> &'static str {
+    text("打包中…", "Packing…")
+}
+
+pub fn cancel_packing() -> &'static str {
+    text("取消打包", "Cancel packing")
+}
+
+pub fn no_move_while_packing() -> &'static str {
+    text(
+        "打包中不能刪除或還原圖片",
+        "Images cannot be deleted or restored while packing",
+    )
+}
+
+pub fn replace_file_title() -> &'static str {
+    text("取代檔案", "Replace the file")
+}
+
+pub fn replace() -> &'static str {
+    text("取代", "Replace")
+}
+
+pub fn not_packed_unsaved() -> &'static str {
+    text(
+        "這些檔案沒有存成功，所以沒有打包：",
+        "The folder was not packed, because these files could not be saved:",
+    )
+}
+
+pub fn packing_cancelled() -> &'static str {
+    text("已取消打包", "Packing was cancelled")
+}
+
+pub fn close_packing() -> &'static str {
+    text("還在打包", "Still packing")
+}
+
+pub fn close_packing_warning() -> &'static str {
+    text(
+        "現在關閉會取消打包，不會留下沒做完的檔案。",
+        "If you close now, packing is cancelled. No unfinished file is left behind.",
+    )
+}
+
+pub fn go_on_packing() -> &'static str {
+    text("繼續打包", "Keep packing")
+}
+
+pub fn cancel_packing_and_close() -> &'static str {
+    text("取消打包並關閉", "Cancel packing and close")
+}
+
+pub fn image_total() -> &'static str {
+    text("圖片總數", "Images")
+}
+
+pub fn time_spent() -> &'static str {
+    text("總耗時", "Time spent")
+}
+
+pub fn no_data() -> &'static str {
+    text("無數據", "No data")
+}
+
+pub fn close() -> &'static str {
+    text("關閉", "Close")
+}
+
+pub fn start_over() -> &'static str {
+    text("改用這個格式", "Use this format")
+}
+
+pub fn start_over_warning() -> &'static str {
+    text(
+        "標註檔原本的內容會被換掉，而且不能用復原救回。還沒編輯之前，檔案不會變。",
+        "The current content of the label file will be replaced, and undo cannot bring it back. The file does not change before you edit.",
+    )
+}
 
 /// `listed` of `all` images are in the list. A filter is on when that is not all.
 pub fn list_title(listed: usize, all: usize) -> &'static str {
     if listed < all {
-        FILTERED_LIST
+        filtered_list()
     } else {
-        IMAGE_LIST
+        image_list()
     }
 }
 
 pub fn image_count(listed: usize, all: usize) -> String {
     if listed < all {
-        format!("{listed} 張 / {all} 張")
+        // Longer English does not fit next to the title.
+        text_format!("{listed} 張 / {all} 張", "{listed} of {all}")
     } else {
-        format!("{all} 張")
+        let images = plural(all, "image", "images");
+        text_format!("{all} 張", "{all} {images}")
     }
 }
 
@@ -108,95 +295,140 @@ pub fn out_of(total: usize) -> String {
 }
 
 pub fn images_found(count: usize) -> String {
-    format!("已找到 {count} 張圖片")
+    let images = plural(count, "image", "images");
+    text_format!("已找到 {count} 張圖片", "{count} {images} found")
 }
 
 pub fn folder_not_found(folder: &Path) -> String {
-    format!("找不到資料夾：{}", folder.display())
+    text_format!("找不到資料夾：{}", "Folder not found: {}", folder.display())
 }
 
 pub fn folder_unreadable(folder: &Path) -> String {
-    format!("無法讀取資料夾：{}", folder.display())
+    text_format!(
+        "無法讀取資料夾：{}",
+        "The folder cannot be read: {}",
+        folder.display()
+    )
 }
 
 pub fn suggested(reason: &str) -> String {
-    format!("建議：{reason}")
+    text_format!("建議：{reason}", "Suggested: {reason}")
 }
 
 pub fn not_usable(missing: &str) -> String {
-    format!("不能使用：{missing}")
+    text_format!("不能使用：{missing}", "Cannot be used: {missing}")
 }
 
 pub fn lost_mode(reason: &str) -> String {
-    format!("上次的工作模式不能用了：{reason}")
+    text_format!(
+        "上次的工作模式不能用了：{reason}",
+        "The last mode cannot be used any more: {reason}"
+    )
 }
 
 pub fn labels_look_wrong(mode: &str) -> String {
-    format!("標註檔的格式跟「{mode}」不同，可能選錯工作模式")
+    text_format!(
+        "標註檔的格式跟「{mode}」不同，可能選錯工作模式",
+        "The label files are not in the format of “{mode}”. This may be the wrong mode."
+    )
 }
 
 pub fn more_files(count: usize) -> String {
-    format!("還有 {count} 個")
+    text_format!("還有 {count} 個", "and {count} more")
 }
 
 pub fn delete_image(name: &str) -> String {
-    format!("確定要刪除「{name}」嗎？圖片會移到 .deleted 資料夾，可以用「還原上一次刪除」復原。")
+    text_format!(
+        "確定要刪除「{name}」嗎？圖片會移到 .deleted 資料夾，可以用「還原上一次刪除」復原。",
+        "Delete “{name}”? The image moves to the .deleted folder. “Restore the last deleted image” brings it back."
+    )
 }
 
 pub fn not_deleted_unsaved(label: &Path) -> String {
-    format!("標註存不進去，所以沒有刪除圖片：{}", label.display())
+    text_format!(
+        "標註存不進去，所以沒有刪除圖片：{}",
+        "The image was not deleted, because its label could not be saved: {}",
+        label.display()
+    )
 }
 
 pub fn not_deleted(file: &Path) -> String {
-    format!(
+    text_format!(
         "沒有刪除，因為這個檔案搬不動，可能正被其他程式使用：{}",
+        "The image was not deleted, because this file could not be moved. Another program may be using it: {}",
         file.display()
     )
 }
 
 pub fn not_restored_unsaved(label: &Path) -> String {
-    format!("標註存不進去，所以沒有還原圖片：{}", label.display())
+    text_format!(
+        "標註存不進去，所以沒有還原圖片：{}",
+        "The image was not restored, because its label could not be saved: {}",
+        label.display()
+    )
 }
 
 pub fn not_restored(file: &Path) -> String {
-    format!(
+    text_format!(
         "沒有還原，因為這個檔案搬不動，可能不見了或正被其他程式使用：{}",
+        "The image was not restored, because this file could not be moved. It may be gone, or another program may be using it: {}",
         file.display()
     )
 }
 
 pub fn not_restored_file_exists(file: &Path) -> String {
-    format!("沒有還原，因為原本的位置已經有檔案：{}", file.display())
+    text_format!(
+        "沒有還原，因為原本的位置已經有檔案：{}",
+        "The image was not restored, because there is already a file in its old place: {}",
+        file.display()
+    )
 }
 
 pub fn kept_label(name: &str) -> String {
-    format!("已還原「{name}」，沿用現在的標註，.deleted 裡的標註檔留著。")
+    text_format!(
+        "已還原「{name}」，沿用現在的標註，.deleted 裡的標註檔留著。",
+        "“{name}” was restored and keeps the label it has now. The label file in .deleted stays there."
+    )
 }
 
 pub fn replace_file(name: &str) -> String {
-    format!("「{name}」已經存在，要取代它嗎？")
+    text_format!(
+        "「{name}」已經存在，要取代它嗎？",
+        "“{name}” already exists. Replace it?"
+    )
 }
 
-pub fn packing(done: usize, total: usize) -> String {
-    format!("打包中 {done} / {total}")
+pub fn packing_progress(done: usize, total: usize) -> String {
+    text_format!("打包中 {done} / {total}", "Packing {done} / {total}")
 }
 
 pub fn packed(count: usize) -> String {
-    format!("已打包 {count} 個檔案")
+    let files = plural(count, "file", "files");
+    text_format!("已打包 {count} 個檔案", "{count} {files} packed")
 }
 
 pub fn not_packed(file: &Path, reason: &str) -> String {
-    format!("打包失敗：{}\n{reason}", file.display())
+    text_format!(
+        "打包失敗：{}\n{reason}",
+        "Packing failed: {}\n{reason}",
+        file.display()
+    )
 }
 
 pub fn unreadable(name: &str) -> String {
-    format!("{name}\n無法顯示這張圖片")
+    text_format!(
+        "{name}\n無法顯示這張圖片",
+        "{name}\nThis image cannot be shown"
+    )
 }
 
 pub fn info(file: &ImageFile, (width, height): (u32, u32), brightness: u16) -> String {
     let name = &file.name;
     let size = file_size(file.bytes);
-    format!("{name}\n{width} × {height} px\n{size}\n亮度 {brightness}%")
+    text_format!(
+        "{name}\n{width} × {height} px\n{size}\n亮度 {brightness}%",
+        "{name}\n{width} × {height} px\n{size}\nBrightness {brightness}%"
+    )
 }
 
 /// `size` is `None` while it is not known.
@@ -219,11 +451,23 @@ pub fn file_size(bytes: u64) -> String {
 }
 
 pub fn still_reading(read: usize, all: usize) -> String {
-    format!("正在讀取標註 {read} / {all}，下面的數字還會變")
+    text_format!(
+        "正在讀取標註 {read} / {all}，下面的數字還會變",
+        "Reading labels {read} / {all}. The numbers below can still change."
+    )
 }
 
 pub fn uncounted(images: usize) -> String {
-    format!("{images} 張圖有內容沒有算進去：不是這個模式的格式、讀不到，或有不能顯示的行。")
+    let images_word = plural(images, "image", "images");
+    text_format!(
+        "{images} 張圖有內容沒有算進去：不是這個模式的格式、讀不到，或有不能顯示的行。",
+        "{images} {images_word} with something that is not counted: a label that is not in the format of this mode or cannot be read, or lines that cannot be shown."
+    )
+}
+
+/// Between the parts of a list.
+pub fn separator() -> &'static str {
+    text("、", ", ")
 }
 
 /// Hours, minutes and whole seconds.

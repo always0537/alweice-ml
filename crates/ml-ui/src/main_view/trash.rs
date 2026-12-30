@@ -36,7 +36,7 @@ impl MainView {
                 ScanEnd::NotFound => this.enter_trash(Vec::new(), window, cx),
                 ScanEnd::Cancelled => {}
                 ScanEnd::Failed(_) => {
-                    show_problem(texts::folder_unreadable(&trash), window, cx);
+                    show_problem(texts::folder_unreadable, trash, window, cx);
                 }
             },
             window,

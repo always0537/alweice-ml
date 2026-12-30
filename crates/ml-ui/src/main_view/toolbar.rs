@@ -11,14 +11,14 @@ use crate::texts;
 impl MainView {
     pub(super) fn toolbar(&self, cx: &mut Context<Self>) -> impl IntoElement {
         let (left_icon, left_text) = if self.left_open {
-            (IconName::PanelLeftClose, texts::HIDE_LEFT_PANEL)
+            (IconName::PanelLeftClose, texts::hide_left_panel())
         } else {
-            (IconName::PanelLeftOpen, texts::SHOW_LEFT_PANEL)
+            (IconName::PanelLeftOpen, texts::show_left_panel())
         };
         let (right_icon, right_text) = if self.right_open {
-            (IconName::PanelRightClose, texts::HIDE_RIGHT_PANEL)
+            (IconName::PanelRightClose, texts::hide_right_panel())
         } else {
-            (IconName::PanelRightOpen, texts::SHOW_RIGHT_PANEL)
+            (IconName::PanelRightOpen, texts::show_right_panel())
         };
         div()
             .flex()
@@ -38,7 +38,7 @@ impl MainView {
                     })),
             )
             .child(
-                tool("toolbar-open", texts::OPEN_FOLDER)
+                tool("toolbar-open", texts::open_folder())
                     .icon(IconName::FolderOpen)
                     .on_click(Self::on_free(cx, Self::choose_folder)),
             )
@@ -55,7 +55,7 @@ impl MainView {
                     .small()
                     .ghost()
                     .label(mode.name().to_string())
-                    .tooltip(texts::SWITCH_MODE)
+                    .tooltip(texts::switch_mode())
                     .on_click(Self::on_free(cx, Self::choose_mode))
             }))
             .children(self.pack_tools(cx))
@@ -82,7 +82,7 @@ impl MainView {
             .items_center()
             .gap_1()
             .child(
-                tool("toolbar-first", texts::FIRST)
+                tool("toolbar-first", texts::first())
                     .label("«")
                     .disabled(at_start)
                     .on_click(Self::on_free(cx, |this, window, cx| {
@@ -90,7 +90,7 @@ impl MainView {
                     })),
             )
             .child(
-                tool("toolbar-previous", texts::PREVIOUS)
+                tool("toolbar-previous", texts::previous(Some("←")))
                     .label("‹")
                     .disabled(at_start)
                     .on_click(Self::on_free(cx, |this, window, cx| {
@@ -107,7 +107,7 @@ impl MainView {
                     .test_support(),
             )
             .child(
-                tool("toolbar-next", texts::NEXT)
+                tool("toolbar-next", texts::next(Some("→")))
                     .label("›")
                     .disabled(at_end)
                     .on_click(Self::on_free(cx, |this, window, cx| {
@@ -115,7 +115,7 @@ impl MainView {
                     })),
             )
             .child(
-                tool("toolbar-last", texts::LAST)
+                tool("toolbar-last", texts::last())
                     .label("»")
                     .disabled(at_end)
                     .on_click(Self::on_free(cx, |this, window, cx| {
@@ -123,13 +123,13 @@ impl MainView {
                     })),
             )
             .child(
-                tool("toolbar-goto", texts::GO_TO_BUTTON)
+                tool("toolbar-goto", texts::go_to_button())
                     .label("#")
                     .disabled(total == 0)
                     .on_click(Self::on_free(cx, Self::ask_for_image)),
             )
             .child(
-                tool("toolbar-info", texts::INFO)
+                tool("toolbar-info", texts::info_button())
                     .icon(IconName::Info)
                     .on_click(Self::on_free(cx, Self::toggle_info)),
             );
@@ -141,7 +141,7 @@ impl MainView {
     fn file_tools(&self, cx: &mut Context<Self>) -> Option<impl IntoElement> {
         self.session.folder()?;
         if self.outside.is_some() {
-            let leave = trash_button(texts::LEAVE_TRASH, true)
+            let leave = trash_button(texts::leave_trash(), true)
                 .on_click(Self::on_free(cx, Self::close_trash));
             return Some(div().child(leave));
         }
@@ -151,7 +151,7 @@ impl MainView {
         let is_packing = self.is_packing();
         let text = |text| {
             if is_packing {
-                texts::NO_MOVE_WHILE_PACKING
+                texts::no_move_while_packing()
             } else {
                 text
             }
@@ -161,30 +161,31 @@ impl MainView {
             .items_center()
             .gap_1()
             .child(
-                tool("toolbar-delete", text(texts::DELETE_IMAGE_BUTTON))
+                tool("toolbar-delete", text(texts::delete_image_button()))
                     .icon(IconName::ImageMinus)
                     .disabled(is_packing || self.current().is_none())
                     .on_click(Self::on_free(cx, Self::ask_to_delete)),
             )
             .child(
-                tool("toolbar-restore", text(texts::RESTORE_LAST))
+                tool("toolbar-restore", text(texts::restore_last()))
                     .icon(IconName::RotateCcw)
                     .disabled(is_packing || self.deleted.is_empty())
                     .on_click(Self::on_free(cx, Self::restore_last)),
             )
             .child(
-                trash_button(texts::OPEN_TRASH, false)
+                trash_button(texts::open_trash(), false)
                     .on_click(Self::on_free(cx, Self::open_trash)),
             );
         Some(tools)
     }
 }
 
-pub fn tool(id: &'static str, text: &'static str) -> Button {
+pub fn tool(id: &'static str, text: impl Into<SharedString>) -> Button {
+    let text = text.into();
     Button::new(id)
         .small()
         .ghost()
-        .tooltip(text)
+        .tooltip(text.clone())
         .accessibility_label(text)
 }
 

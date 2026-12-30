@@ -66,12 +66,12 @@ pub fn lines(classes: &Classes, search: &str) -> Vec<Line> {
 
     let mut messages = Vec::new();
     if is_disabled {
-        messages.push(texts::CLASS_DISABLED);
+        messages.push(texts::class_disabled());
     } else if lines.is_empty() {
-        messages.push(texts::NO_CLASS_FOUND);
+        messages.push(texts::no_class_found());
     }
     if classes.names_read == Reading::Failed {
-        messages.push(texts::CLASSES_UNREADABLE);
+        messages.push(texts::classes_unreadable());
     }
     if !messages.is_empty() {
         lines.push(Line::Message(messages.join("\n")));

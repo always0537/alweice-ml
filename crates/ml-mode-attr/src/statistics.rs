@@ -33,11 +33,11 @@ pub fn count(plates: &[Plate], attributes: &Attributes) -> Count<Kind> {
 
 pub fn statistics(summary: &Summary<Kind>, plates: &[Plate]) -> Statistics {
     Statistics {
-        title: texts::STATISTICS,
-        total: (texts::CHOICE_TOTAL, summary.totals.sum),
+        title: texts::statistics(),
+        total: (texts::choice_total(), summary.totals.sum),
         // All images on purpose, also those without a label, like in other labeling
         // tools that read the same folder.
-        per_hour: (texts::IMAGES_PER_HOUR, summary.images),
+        per_hour: (texts::images_per_hour(), summary.images),
         uncounted: summary.totals.uncounted,
         empty: None,
         groups: groups(&summary.totals, plates),
@@ -47,9 +47,9 @@ pub fn statistics(summary: &Summary<Kind>, plates: &[Plate]) -> Statistics {
 fn groups(totals: &Totals<Kind>, plates: &[Plate]) -> Vec<Group> {
     let group = |(index, plate): (usize, &Plate)| {
         let (kind, total) = if plate.multiple {
-            (texts::MULTIPLE, texts::CHOICES)
+            (texts::MULTIPLE, texts::choices())
         } else {
-            (texts::SINGLE, texts::IMAGES_WITH_CHOICE)
+            (texts::SINGLE, texts::images_with_choice())
         };
         let row = |(item, name): (usize, &String)| Row {
             name: name.clone().into(),

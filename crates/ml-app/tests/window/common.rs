@@ -9,6 +9,7 @@ use gpui_kit::{
     AnyWindowHandle, App, MouseButton, TestAppContext, VisualTestContext, Window, px, size,
 };
 use image::{Rgb, RgbImage};
+use ml_ui::Files;
 use serde_json::Value;
 use tempfile::TempDir;
 
@@ -29,6 +30,17 @@ impl Place {
 
     pub fn state_file(&self) -> PathBuf {
         self.folder.path().join("state.json")
+    }
+
+    pub fn settings_file(&self) -> PathBuf {
+        self.folder.path().join("settings.json")
+    }
+
+    fn files(&self) -> Files {
+        Files {
+            state: self.state_file(),
+            settings: self.settings_file(),
+        }
     }
 
     /// The mode ids in the state file.
@@ -69,9 +81,9 @@ impl<'a> Screen<'a> {
         cx.executor().allow_parking();
         cx.update(gpui_kit::init);
         cx.update(|cx| cx.set_reduce_motion(true));
-        let state_file = place.state_file();
+        let files = place.files();
         let window = cx.open_window(size(px(1200.0), px(800.0)), |window, cx| {
-            let view = ml_app::main_view(state_file, window, cx);
+            let view = ml_app::main_view(files, window, cx);
             Root::new(view, window, cx)
         });
         cx.run_until_parked();
@@ -150,7 +162,31 @@ impl<'a> Screen<'a> {
         assert_eq!(label.as_deref(), Some(expected), "{id}");
     }
 
-    /// Lets closed notices disappear.
+    /// The label and the description of every element that has one.
+    pub fn texts(&mut self) -> Vec<String> {
+        self.frame(|window, _| {
+            window
+                .elements()
+                .iter()
+                .flat_map(|element| [element.label(), element.description()])
+                .flatten()
+                .map(str::to_string)
+                .collect()
+        })
+    }
+
+    /// Closes a notice like the user does it.
+    pub fn close_notice(&mut self, id: &'static str) {
+        self.let_animations_end();
+        self.frame(|window, cx| {
+            let center = window.find(id).bounds().center();
+            window.pointer_down(center, MouseButton::Middle, cx);
+            window.pointer_up(center, MouseButton::Middle, cx);
+        });
+        self.let_animations_end();
+    }
+
+    /// Lets closed notices and dialogs disappear.
     pub fn let_animations_end(&mut self) {
         for _ in 0..4 {
             self.frame(|_, _| ());

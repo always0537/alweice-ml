@@ -40,12 +40,14 @@ impl MainView {
 
     /// Also for another folder, because that changes how the files are written.
     pub(super) fn update_save_notice(&self, window: &mut Window, cx: &mut Context<Self>) {
-        if let Some(files) = self.failed_saves() {
-            let text = format!("{}\n{files}", texts::NOT_SAVED);
-            notice::show_failed_saves(text, window, cx);
-        } else {
+        let files = self.session.saver().failures();
+        if files.is_empty() {
             notice::clear_failed_saves(window, cx);
+            return;
         }
+        let root = self.session.folder().map(|folder| folder.root.clone());
+        let text = move || format!("{}\n{}", texts::not_saved(), list(&files, root.as_deref()));
+        notice::show_failed_saves(text, window, cx);
     }
 
     /// Whether the window can close. It cannot while files are being moved; it
@@ -106,12 +108,12 @@ impl MainView {
         });
         let buttons = Buttons {
             cancel_id: "unsaved-discard",
-            cancel_label: texts::DISCARD_AND_CLOSE,
+            cancel_label: texts::discard_and_close(),
             // Does not ask again.
             cancel: Rc::new(|window, _| window.remove_window()),
             escape: go_back,
             confirm_id: "unsaved-retry",
-            confirm_label: texts::RETRY,
+            confirm_label: texts::retry(),
             confirm: retry,
         };
         let focus = cx.focus_handle();
@@ -126,10 +128,10 @@ impl MainView {
                 .flex()
                 .flex_col()
                 .gap_3()
-                .child(texts::CLOSE_UNSAVED_WARNING)
+                .child(texts::close_unsaved_warning())
                 .child(files)
                 .test_support();
-            buttons.add_to(dialog.title(texts::CLOSE_UNSAVED).child(body), true)
+            buttons.add_to(dialog.title(texts::close_unsaved()).child(body), true)
         });
         // Otherwise the dialog focuses the button that discards, and Enter would
         // press it.

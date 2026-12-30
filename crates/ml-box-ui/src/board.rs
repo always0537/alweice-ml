@@ -51,6 +51,24 @@ pub enum Target {
     Drawing,
 }
 
+/// Why a class was not added.
+#[derive(Debug, Clone, Copy)]
+pub enum ClassProblem {
+    /// The file of the classes cannot be read.
+    Unreadable,
+    /// It does not begin with the known classes any more.
+    Changed,
+}
+
+impl ClassProblem {
+    pub fn text(self) -> &'static str {
+        match self {
+            Self::Unreadable => texts::classes_unreadable(),
+            Self::Changed => texts::classes_changed(),
+        }
+    }
+}
+
 /// The user wants to choose a class.
 pub struct ChooseClass {
     pub target: Target,
@@ -205,18 +223,18 @@ impl Board {
     }
 
     /// Adds a class to `text`, which is what the file of the classes says now,
-    /// and returns its number. The error is for the user.
+    /// and returns its number.
     pub fn add_class(
         &self,
         text: io::Result<Option<String>>,
         name: &str,
         cx: &mut App,
-    ) -> Result<u32, &'static str> {
-        let text = text.map_err(|_| texts::CLASSES_UNREADABLE)?;
+    ) -> Result<u32, ClassProblem> {
+        let text = text.map_err(|_| ClassProblem::Unreadable)?;
         self.state.update(cx, |state, cx| {
             let known = &state.classes.names;
             let added =
-                add_class(&text.unwrap_or_default(), known, name).ok_or(texts::CLASSES_CHANGED)?;
+                add_class(&text.unwrap_or_default(), known, name).ok_or(ClassProblem::Changed)?;
             if added.text.is_some() {
                 state.saver.save(&classes_file(&state.root), added.text);
             }

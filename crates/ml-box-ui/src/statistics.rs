@@ -24,14 +24,14 @@ pub fn count(labels: &BoxLabels) -> Count<u32> {
 pub fn statistics(totals: &Totals<u32>, classes: &Classes) -> Statistics {
     let rows = rows(totals, classes);
     Statistics {
-        title: texts::FOLDER_STATISTICS,
-        total: (texts::OBJECT_TOTAL, totals.sum),
-        per_hour: (texts::OBJECTS_PER_HOUR, totals.sum),
+        title: texts::folder_statistics(),
+        total: (texts::total_objects(), totals.sum),
+        per_hour: (texts::objects_per_hour(), totals.sum),
         uncounted: totals.uncounted,
-        empty: Some(texts::NO_OBJECTS),
+        empty: Some(texts::no_objects()),
         groups: vec![Group {
             heading: None,
-            columns: Some((texts::CLASS_COLUMN, texts::COUNT_COLUMN)),
+            columns: Some((texts::class_column(), texts::count_column())),
             center: Some(texts::class_count(rows.len()).into()),
             rows,
         }],

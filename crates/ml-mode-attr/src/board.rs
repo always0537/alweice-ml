@@ -58,8 +58,26 @@ pub enum Stage {
     Reading(Vec<Change>),
     /// Nothing can be labeled, and this is why. Stays like this until the folder
     /// is opened again.
-    Failed(String),
+    Failed(PlatesProblem),
     Ready(Sheet),
+}
+
+/// What is wrong with `plate.names`.
+#[derive(Debug, Clone, Copy)]
+pub enum PlatesProblem {
+    /// It is gone or cannot be read.
+    Unreadable,
+    /// The number of the first line that is not in the right format.
+    Line(usize),
+}
+
+impl PlatesProblem {
+    pub fn text(self) -> String {
+        match self {
+            Self::Unreadable => texts::plates_unreadable().to_string(),
+            Self::Line(line) => texts::broken_plates(line),
+        }
+    }
 }
 
 /// What there is to say about the filter.
@@ -107,9 +125,9 @@ impl State {
             let saver = desk.saver.clone();
             async move {
                 let Ok(Some(text)) = saver.read(&file) else {
-                    return Err(texts::PLATES_UNREADABLE.to_string());
+                    return Err(PlatesProblem::Unreadable);
                 };
-                parse_plates(&text).map_err(|error| texts::broken_plates(error.line))
+                parse_plates(&text).map_err(|error| PlatesProblem::Line(error.line))
             }
         });
         cx.spawn(async move |this, cx| {
@@ -118,7 +136,7 @@ impl State {
             this.update(cx, |this, cx| {
                 let stage = match plates {
                     Ok(plates) => Stage::Ready(Sheet::new(plates.into(), desk, cx)),
-                    Err(reason) => Stage::Failed(reason),
+                    Err(problem) => Stage::Failed(problem),
                 };
                 if let Stage::Reading(changes) = mem::replace(&mut this.stage, stage) {
                     for change in changes {

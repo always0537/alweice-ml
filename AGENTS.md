@@ -6,18 +6,18 @@ Alweice-ML is a Windows desktop app for labeling images, written in Rust with GP
 
 | Path | What it is |
 | :--- | :--- |
-| `crates/ml-files/` | Scans folders for images, moves an image and its label to `.deleted` and back, packs a folder into a zip file, and reads and writes text files, the position, the class settings, the time spent on a folder and the app state |
+| `crates/ml-files/` | Scans folders for images, moves an image and its label to `.deleted` and back, packs a folder into a zip file, and reads and writes text files, the position, the class settings, the time spent on a folder, the app state and the settings of the app |
 | `crates/ml-image/` | Decodes and scales images; does not schedule work or draw |
 | `crates/ml-label/` | Reads and writes the text formats of label files, and calculates where boxes go; does not touch files itself |
 | `crates/ml-session/` | Keeps the open folder, its mode and the current image, and decides when to save them; keeps which images are listed, switches to the trash of the folder and back, and counts the time spent; keeps the label of every image and undoes edits, saves label files in the background and keeps what fails; does not depend on GPUI |
 | `crates/ml-update/` | Looks for a newer version, downloads its installer, checks that we signed it and starts it; does not decide when, and draws nothing; the tool that makes a release uses its format of the signature |
-| `crates/ml-ui/` | Draws the user interface with GPUI, except for the zoom and pan math in `src/view.rs`; lets a mode put a tool on the canvas (`Tool`) and reads the labels of a folder in the background (`Labels`); has the dialogs (`dialog`) and the explanation of locked images (`LockedPanel`) that modes share; moves images to `.deleted` and back, shows the deleted images of a folder, packs the folder into a zip file in the background, waits for the labels before a filter looks at them (`Filter`), and tells when the user is working, for the time spent; has the colors of the classes (`colors`), adds up the labels of a folder (`Totals`) and shows its statistics (`statistics`) |
+| `crates/ml-ui/` | Draws the user interface with GPUI, except for the zoom and pan math in `src/view.rs`; lets a mode put a tool on the canvas (`Tool`) and reads the labels of a folder in the background (`Labels`); has the dialogs (`dialog`) and the explanation of locked images (`LockedPanel`) that modes share; moves images to `.deleted` and back, shows the deleted images of a folder, packs the folder into a zip file in the background, waits for the labels before a filter looks at them (`Filter`), and tells when the user is working, for the time spent; has the colors of the classes (`colors`), adds up the labels of a folder (`Totals`) and shows its statistics (`statistics`); knows the language of the app (`language`), which every text on the screen follows |
 | `crates/ml-box-ui/` | Draws boxes on the canvas, lists them in the right panel, and turns the mouse and the keys into edits of them; lets the user choose, add and set up their classes. For every mode whose labels are boxes; does not know the modes |
 | `crates/ml-mode-attr/` | The mode that picks attributes for a whole image |
 | `crates/ml-mode-char/` | The mode that draws a box around each character of a license plate |
 | `crates/ml-mode-box/` | The mode that draws boxes around objects and gives each a class |
-| `crates/ml-app/` | The program: lists the modes, decides where the state file is and opens the window |
-| `xtask/` | The checks behind `cargo xtask`, and the commands that build the installer, check a release and sign it |
+| `crates/ml-app/` | The program: lists the modes, decides where the state and settings files are and opens the window |
+| `xtask/` | The checks behind `cargo xtask`, such as the one that every text is in both languages, and the commands that build the installer, check a release and sign it |
 | `installer/` | The Inno Setup script of the installer, its test, and `test-app/`, a small program that stands in for the app in that test |
 | `.github/workflows/ci.yml` | Runs the same checks on pull requests and `main` |
 | `.github/workflows/installer.yml` | Builds the installer and runs `installer/test.ps1` on pull requests that can change it, and for every release |
@@ -30,7 +30,7 @@ Add a row when you add a crate.
 
 ## Adding a mode
 
-1. Add a `crates/ml-mode-<id>/` crate that implements `Mode` and `ModeView`. `ModeView::start` returns the `Work` for one folder, which holds all the state of the mode; it is called again for each folder and each change of the mode. The app state stores the id, so it can never change.
+1. Add a `crates/ml-mode-<id>/` crate that implements `Mode` and `ModeView`. `ModeView::start` returns the `Work` for one folder, which holds all the state of the mode; it is called again for each folder and each change of the mode. The app state stores the id, so it can never change. The name, the description and the reasons in `Fit` need both languages, like every text (rule 6).
 2. In `xtask/src/layers.rs`, add a row for the crate and allow `ml-app` to depend on it. In `xtask/src/modes.rs`, add the id to `MODE_IDS`.
 3. Add the mode to the list in `crates/ml-app/src/lib.rs`. The app suggests the first mode in the list that fits the folder.
 
@@ -80,7 +80,7 @@ The build uses the file as it is, so you can also replace it with your own icon.
 3. Put a test at the lowest level that can see the behavior: `tests.rs` next to the module for unit tests, `crates/<crate>/tests/` for tests that need a temporary folder or a UI without a window. Do not write speed tests.
 4. Tests generate the images they need; do not commit image files. Tests never touch the real `%APPDATA%\Alweice-ML`.
 5. This repo is public. Keep out any company's name, logo, data, e-mail addresses or internal paths.
-6. Write docs, comments and commit messages in English, and on-screen text in Traditional Chinese. The one exception is `.github/release-notes.md`, which also has a part in Chinese for the people who install the app. Commit titles are imperative and at most 72 characters.
+6. Write docs, comments and commit messages in English. Write on-screen text in Traditional Chinese and in English, side by side, with `text` or `text_format!` of `ml-ui`; `cargo xtask check-texts` checks this. Make the text while drawing and do not keep it, or it stays the same when the language changes. The one exception to English docs is `.github/release-notes.md`, which also has a part in Chinese for the people who install the app. Commit titles are imperative and at most 72 characters.
 7. Do not set `panic = "abort"` in any profile. Image decoding relies on catching panics.
 8. The mode ids `box`, `char` and `attr` may only appear as strings in `ml-mode-*`, `ml-app` and tests. `cargo xtask check-modes` checks this.
 9. Pin every action in a workflow to a full commit, with its version in a comment. A test in `xtask` checks this.

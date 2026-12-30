@@ -79,11 +79,11 @@ impl MainView {
         });
         let buttons = Buttons {
             cancel_id: "mode-cancel",
-            cancel_label: texts::CANCEL,
+            cancel_label: texts::cancel(),
             cancel: self.dialog_closer(cx),
             escape: self.dialog_closer(cx),
             confirm_id: "mode-confirm",
-            confirm_label: texts::CONFIRM,
+            confirm_label: texts::confirm(),
             confirm,
         };
         let focus = cx.focus_handle();
@@ -99,7 +99,7 @@ impl MainView {
                 &picker_focus,
                 cx,
             );
-            let dialog = dialog.title(texts::CHOOSE_MODE).child(body);
+            let dialog = dialog.title(texts::choose_mode()).child(body);
             buttons.add_to(dialog, can_confirm)
         });
         // Otherwise the dialog focuses the button that cancels, and Enter would
@@ -162,13 +162,14 @@ impl MainView {
                 return;
             }
             this.update_in(cx, |this, window, cx| {
-                let Some(mode) = this.mode().filter(|_| this.opened_mode() == checked) else {
+                let mode = this.mode().filter(|_| this.opened_mode() == checked);
+                let Some(mode) = mode.cloned() else {
                     return;
                 };
                 notice::show::<LabelsNotice>(
                     "notice-labels",
                     NotificationType::Warning,
-                    texts::labels_look_wrong(mode.name()),
+                    move || texts::labels_look_wrong(mode.name()),
                     window,
                     cx,
                 );

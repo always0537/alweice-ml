@@ -131,8 +131,8 @@ impl MainView {
     ) {
         let problem = match outcome {
             Outcome::Cancelled => return,
-            Outcome::NotFound => texts::folder_not_found(root),
-            Outcome::Unreadable => texts::folder_unreadable(root),
+            Outcome::NotFound => texts::folder_not_found,
+            Outcome::Unreadable => texts::folder_unreadable,
             Outcome::Ready(prepared) => {
                 match &prepared.next {
                     Next::Empty => self.open(prepared, None, window, cx),
@@ -156,7 +156,7 @@ impl MainView {
                 return;
             }
         };
-        show_problem(problem, window, cx);
+        show_problem(problem, root.to_path_buf(), window, cx);
     }
 
     fn open(
@@ -182,7 +182,7 @@ impl MainView {
         let found: SharedString = texts::images_found(scanning.found).into();
         let screen = div()
             .id("scan")
-            .aria_label(texts::SCANNING)
+            .aria_label(texts::scanning())
             .occlude()
             .absolute()
             .inset_0()
@@ -192,7 +192,7 @@ impl MainView {
             .justify_center()
             .gap_3()
             .bg(cx.theme().background.opacity(0.9))
-            .child(texts::SCANNING)
+            .child(texts::scanning())
             .child(
                 div()
                     .id("scan-found")
@@ -202,7 +202,7 @@ impl MainView {
             )
             .child(
                 Button::new("scan-cancel")
-                    .label(texts::CANCEL)
+                    .label(texts::cancel())
                     .on_click(cx.listener(|this, _, _, cx| this.cancel_scan(cx))),
             )
             .test_support();
@@ -266,11 +266,17 @@ pub async fn find_images(
     end
 }
 
-pub fn show_problem(problem: String, window: &mut Window, cx: &mut App) {
+/// `problem` is one of the texts about a folder.
+pub fn show_problem(
+    problem: fn(&Path) -> String,
+    folder: PathBuf,
+    window: &mut Window,
+    cx: &mut App,
+) {
     notice::show::<FolderNotice>(
         "notice-folder",
         NotificationType::Error,
-        problem,
+        move || problem(&folder),
         window,
         cx,
     );

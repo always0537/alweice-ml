@@ -152,7 +152,7 @@ pub fn open<K: Ord + 'static>(
             .footer(
                 DialogFooter::new().child(
                     Button::new("statistics-close")
-                        .label(texts::CLOSE)
+                        .label(texts::close())
                         .on_click(move |_, window, cx| click(window, cx)),
                 ),
             )
@@ -214,11 +214,11 @@ impl<K: Ord + 'static> Render for Content<K> {
         let numbers = [
             (
                 "statistics-images",
-                texts::IMAGE_TOTAL,
+                texts::image_total(),
                 summary.images.to_string(),
             ),
             ("statistics-total", total_name, total.to_string()),
-            ("statistics-time", texts::TIME_SPENT, texts::time(elapsed)),
+            ("statistics-time", texts::time_spent(), texts::time(elapsed)),
             (
                 "statistics-rate",
                 rate_name,
@@ -304,14 +304,14 @@ fn group_view(index: usize, group: Group, cx: &App) -> impl IntoElement {
     let pie = if sum == 0 {
         div()
             .id(("statistics-no-data", index))
-            .aria_label(texts::NO_DATA)
+            .aria_label(texts::no_data())
             .flex_none()
             .size(PIE)
             .flex()
             .items_center()
             .justify_center()
             .text_color(muted)
-            .child(texts::NO_DATA)
+            .child(texts::no_data())
             .test_support()
             .into_any_element()
     } else {
@@ -391,7 +391,7 @@ fn pie(index: usize, rows: &[Row], sum: usize, center: Option<SharedString>) -> 
         .appear(false);
     div()
         .id(("statistics-pie", index))
-        .aria_label(shares.join("、"))
+        .aria_label(shares.join(texts::separator()))
         .relative()
         .flex_none()
         .size(PIE)

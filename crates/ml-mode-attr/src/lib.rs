@@ -34,19 +34,19 @@ impl Mode for AttrMode {
     }
 
     fn name(&self) -> &str {
-        texts::ATTRIBUTES
+        texts::attributes()
     }
 
     fn description(&self) -> &str {
-        texts::DESCRIPTION
+        texts::description()
     }
 
     fn fit(&self, root_file: &dyn Fn(&str) -> Option<String>) -> Fit {
         let Some(text) = root_file(PLATES_FILE) else {
-            return Fit::Missing(texts::PLATES_MISSING.to_string());
+            return Fit::Missing(texts::plates_missing().to_string());
         };
         match parse_plates(&text) {
-            Ok(_) => Fit::Fits(texts::PLATES_FOUND.to_string()),
+            Ok(_) => Fit::Fits(texts::plates_found().to_string()),
             Err(error) => Fit::Missing(texts::broken_plates_do_not_fit(error.line)),
         }
     }

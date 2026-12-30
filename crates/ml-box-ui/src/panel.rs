@@ -100,6 +100,7 @@ impl Panel {
         let count = SharedString::from(texts::object_count(count));
         let can_clear = !boxes.is_empty() && self.board.can_edit(cx);
         let board = self.board.clone();
+        let clear = SharedString::from(texts::clear_button(Some("U")));
         div()
             .flex()
             .flex_none()
@@ -107,7 +108,7 @@ impl Panel {
             .gap_2()
             .px_3()
             .py_2()
-            .child(texts::LIST)
+            .child(texts::list())
             .child(
                 div()
                     .id("labels-count")
@@ -123,8 +124,8 @@ impl Panel {
                     .small()
                     .ghost()
                     .icon(IconName::Trash)
-                    .tooltip(texts::CLEAR_BUTTON)
-                    .accessibility_label(texts::CLEAR_BUTTON)
+                    .tooltip(clear.clone())
+                    .accessibility_label(clear)
                     .disabled(!can_clear)
                     .on_click(move |_, window, cx| ask_to_clear(&board, window, cx)),
             )
@@ -147,18 +148,18 @@ impl Panel {
         };
         let mut messages = Vec::new();
         match self.board.labels.read(cx).set().get(index) {
-            Label::Unread => messages.push(message("labels-message", texts::READING.into())),
+            Label::Unread => messages.push(message("labels-message", texts::reading().into())),
             // There is nothing to see of an image that was deleted.
             Label::Removed => {}
             Label::Unreadable(problem) => {
                 let reason = match problem {
-                    ReadProblem::NotText => texts::NOT_TEXT,
-                    ReadProblem::Other => texts::UNREADABLE,
+                    ReadProblem::NotText => texts::not_text(),
+                    ReadProblem::Other => texts::unreadable(),
                 };
                 messages.push(LockedPanel::new(reason.into()).into_any_element());
             }
             Label::Foreign(_) => {
-                let mut panel = LockedPanel::new(texts::NOT_BOXES.into());
+                let mut panel = LockedPanel::new(texts::not_boxes().into());
                 if !self.read_only {
                     let board = self.board.clone();
                     panel = panel.on_start_over(move |_, cx| board.start_over(index, cx));
@@ -167,7 +168,7 @@ impl Panel {
             }
             Label::Ready(labels) => {
                 if labels.boxes.is_empty() {
-                    messages.push(message("labels-message", texts::NO_BOXES.into()));
+                    messages.push(message("labels-message", texts::no_boxes().into()));
                 }
                 if !labels.kept.is_empty() {
                     let text = texts::hidden_lines(labels.kept.len());
@@ -176,7 +177,7 @@ impl Panel {
             }
         }
         if self.read_only {
-            messages.push(message("labels-read-only", texts::READ_ONLY.into()));
+            messages.push(message("labels-read-only", texts::read_only().into()));
         }
         messages
     }
@@ -233,10 +234,10 @@ impl Panel {
             .children(overlaps.then(|| {
                 div()
                     .id(("label-overlap", index))
-                    .aria_label(texts::OVERLAP)
+                    .aria_label(texts::overlap())
                     .flex_none()
                     .text_color(warning)
-                    .tooltip(|window, cx| Tooltip::new(texts::OVERLAP).build(window, cx))
+                    .tooltip(|window, cx| Tooltip::new(texts::overlap()).build(window, cx))
                     .child(Icon::new(IconName::TriangleAlert).small())
                     .test_support()
             }))
@@ -287,7 +288,7 @@ impl Panel {
             .py_2()
             .border_t_1()
             .border_color(cx.theme().border)
-            .child(texts::STATISTICS)
+            .child(texts::statistics())
             .children(lines);
         Some(statistics)
     }
@@ -298,7 +299,7 @@ impl Render for Panel {
         let boxes = self.boxes(cx);
         div()
             .id("labels-panel")
-            .aria_label(texts::LIST)
+            .aria_label(texts::list())
             .size_full()
             .flex()
             .flex_col()
@@ -331,14 +332,14 @@ fn row_menu(menu: PopupMenu, board: &Board, index: usize) -> PopupMenu {
     };
     let (change, delete) = (board.clone(), board.clone());
     menu.item(
-        item("label-menu-class", texts::CHANGE_CLASS).on_click(move |_, window, cx| {
+        item("label-menu-class", texts::change_class()).on_click(move |_, window, cx| {
             if let Some(target) = change.box_target(index, cx) {
                 change.choose_class(target, window.mouse_position(), cx);
             }
         }),
     )
     .item(
-        item("label-menu-delete", texts::DELETE).on_click(move |_, _, cx| {
+        item("label-menu-delete", texts::delete()).on_click(move |_, _, cx| {
             delete.act(Action::Delete, cx);
         }),
     )
@@ -355,17 +356,17 @@ fn ask_to_clear(board: &Board, window: &mut Window, cx: &mut App) {
     });
     let buttons = Buttons {
         cancel_id: "clear-cancel",
-        cancel_label: texts::CANCEL,
+        cancel_label: texts::cancel(),
         cancel: close.clone(),
         escape: close,
         confirm_id: "clear-confirm",
-        confirm_label: texts::CLEAR,
+        confirm_label: texts::clear(),
         confirm: clear,
     };
     ask(
         "clear",
-        texts::CLEAR_TITLE,
-        texts::CLEAR_QUESTION,
+        texts::clear_title(),
+        texts::clear_question(),
         buttons,
         window,
         cx,

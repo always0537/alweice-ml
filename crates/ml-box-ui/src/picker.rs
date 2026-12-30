@@ -75,7 +75,7 @@ impl Picker {
     ) {
         // A menu that asked for this has given the focus back by now.
         let focus_before = window.focused(cx);
-        let input = cx.new(|cx| InputState::new(window, cx).placeholder(texts::SEARCH_CLASS));
+        let input = cx.new(|cx| InputState::new(window, cx).placeholder(texts::search_class()));
         let changes = cx.subscribe(&input, |this, input, event, cx| {
             if matches!(event, InputEvent::Change) {
                 let search = input.read(cx).value().to_string();
@@ -186,7 +186,7 @@ impl Picker {
                     Err(problem) => show_notice::<ClassesNotice>(
                         "notice-classes",
                         NotificationType::Error,
-                        problem.to_string(),
+                        move || problem.text().to_string(),
                         window,
                         cx,
                     ),
@@ -278,7 +278,7 @@ impl Picker {
                 Choice::Class(REDACT),
                 Some(class_color(REDACT)),
                 texts::REDACT.to_string(),
-                Some(texts::REDACT_HINT.to_string()),
+                Some(texts::redact_hint().to_string()),
             ),
         };
         let is_highlighted = open.highlighted == Some(choice);
@@ -316,7 +316,7 @@ impl Picker {
         let theme = cx.theme();
         div()
             .id("class-picker")
-            .aria_label(texts::CHOOSE_CLASS)
+            .aria_label(texts::choose_class())
             .w(WIDTH)
             .flex()
             .flex_col()
@@ -336,14 +336,14 @@ impl Picker {
                     .flex()
                     .items_center()
                     .justify_between()
-                    .child(texts::CHOOSE_CLASS)
+                    .child(texts::choose_class())
                     .child(
                         Button::new("class-picker-close")
                             .xsmall()
                             .ghost()
                             .icon(IconName::Close)
-                            .tooltip(texts::CLOSE)
-                            .accessibility_label(texts::CLOSE)
+                            .tooltip(texts::close())
+                            .accessibility_label(texts::close())
                             .on_click(cx.listener(|this, _, window, cx| {
                                 this.close(window, cx);
                             })),
@@ -352,7 +352,7 @@ impl Picker {
             .child(
                 Input::new(&open.input)
                     .id("class-picker-input")
-                    .aria_label(texts::SEARCH_CLASS)
+                    .aria_label(texts::search_class())
                     .small(),
             )
             .child(

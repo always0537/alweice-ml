@@ -2,21 +2,11 @@
 
 use std::fs;
 use std::path::{Path, PathBuf};
-use std::thread;
 
 use gpui_kit::test::{TestEventExt, TestQueryExt, TestWindowExt};
 use gpui_kit::{MouseButton, TestAppContext};
 
 use crate::common::{MODE_FILE, Place, Screen, hold};
-
-/// Writes happen on a real thread, so waiting for the window is not enough.
-fn wait_until(screen: &mut Screen, condition: impl Fn(&mut Screen) -> bool) {
-    screen.cx.run_until_parked();
-    while !condition(screen) {
-        thread::yield_now();
-        screen.cx.run_until_parked();
-    }
-}
 
 fn notice(files: &str) -> String {
     format!("這些檔案沒有存成功：\n{files}")
@@ -24,9 +14,7 @@ fn notice(files: &str) -> String {
 
 fn wait_for_notice(screen: &mut Screen, files: &str) {
     let expected = notice(files);
-    wait_until(screen, |screen| {
-        screen.label("notice-save").as_deref() == Some(&expected)
-    });
+    screen.wait_until(|screen| screen.label("notice-save").as_deref() == Some(&expected));
 }
 
 /// Like `known_folder`, with a label file for each image.
@@ -81,7 +69,7 @@ fn the_notice_goes_away_once_saved(cx: &mut TestAppContext) {
 
     drop(held);
     screen.press("x");
-    wait_until(&mut screen, |screen| {
+    screen.wait_until(|screen| {
         screen.let_animations_end();
         !screen.shows("notice-save")
     });

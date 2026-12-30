@@ -24,13 +24,15 @@ use gpui_kit::{
     App, Context, Entity, FocusHandle, KeyBinding, Pixels, Subscription, Task, TestSupportExt,
     Window, actions, div, px,
 };
+use ml_files::load_settings;
 use ml_session::{Mode, Session};
 
 use crate::canvas::Canvas;
 use crate::dialog::{self, Act};
+use crate::language::{Language, set_language};
 use crate::mode_view::ModeView;
 use crate::texts;
-use crate::thumbnails::{List, Picked, Thumbnails};
+use crate::thumbnails::{Empty, List, Picked, Thumbnails};
 
 pub use notice::show as show_notice;
 
@@ -55,6 +57,12 @@ const LEFT_WIDTH: Pixels = px(180.0);
 const RIGHT_WIDTH: Pixels = px(200.0);
 const MIN_PANEL_WIDTH: Pixels = px(150.0);
 const MAX_PANEL_WIDTH: Pixels = px(600.0);
+
+/// Where the app keeps what it remembers.
+pub struct Files {
+    pub state: PathBuf,
+    pub settings: PathBuf,
+}
 
 pub struct MainView {
     modes: Vec<Arc<dyn ModeView>>,
@@ -90,10 +98,14 @@ pub struct MainView {
 impl MainView {
     pub fn new(
         modes: Vec<Arc<dyn ModeView>>,
-        state_file: PathBuf,
+        files: Files,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
+        // Before anything asks for a text. The app works without the settings, so the
+        // user is not told when they cannot be read.
+        let settings = load_settings(&files.settings).unwrap_or_default();
+        set_language(Language::from_code(settings.language.as_deref()), cx);
         Theme::change(ThemeMode::Dark, Some(window), cx);
         bind_keys(cx);
         let focus = cx.focus_handle();
@@ -138,7 +150,7 @@ impl MainView {
         });
         let mut this = Self {
             modes,
-            session: Session::new(data_modes, state_file),
+            session: Session::new(data_modes, files.state),
             canvas: cx.new(|cx| Canvas::new(window, cx)),
             thumbnails,
             working: None,
@@ -220,7 +232,7 @@ impl MainView {
             all: self.image_count(),
             opened,
             current: index,
-            empty: self.empty_text(),
+            empty: self.empty(),
         };
         self.thumbnails
             .update(cx, |thumbnails, cx| thumbnails.show(list, cx));
@@ -229,19 +241,20 @@ impl MainView {
 
     fn message(&self) -> Option<&'static str> {
         match self.session.folder() {
-            None => Some(texts::NO_FOLDER),
-            Some(folder) if folder.shown.is_empty() => Some(self.empty_text()),
+            None => Some(texts::no_folder()),
+            Some(folder) if folder.shown.is_empty() => Some(self.empty().text()),
             Some(_) => None,
         }
     }
 
-    fn empty_text(&self) -> &'static str {
+    /// Why no image is listed, when none is.
+    fn empty(&self) -> Empty {
         if self.session.is_trash() {
-            texts::NO_DELETED_IMAGES
+            Empty::Trash
         } else if self.image_count() > 0 {
-            texts::NO_MATCHES
+            Empty::Filter
         } else {
-            texts::NO_IMAGES
+            Empty::Folder
         }
     }
 
@@ -286,15 +299,15 @@ impl MainView {
                                 Button::new("canvas-restore")
                                     .small()
                                     .icon(IconName::ArchiveRestore)
-                                    .label(texts::RESTORE_IMAGE)
+                                    .label(texts::restore_image())
                                     .when(self.is_packing(), |this| {
-                                        this.disabled(true).tooltip(texts::NO_MOVE_WHILE_PACKING)
+                                        this.disabled(true).tooltip(texts::no_move_while_packing())
                                     })
                                     .on_click(Self::on_free(cx, Self::restore_current)),
                             )
                         })
                         .child(
-                            tool("canvas-fit", texts::FIT)
+                            tool("canvas-fit", texts::fit())
                                 .icon(IconName::Maximize)
                                 .on_click(Self::on_free(cx, |this, _, cx| {
                                     this.canvas.update(cx, |canvas, cx| canvas.fit(cx));

@@ -1,4 +1,4 @@
-//! Puts the modes into the main window, and knows where the app keeps its state.
+//! Puts the modes into the main window, and knows where the app keeps its files.
 
 pub mod running;
 #[cfg(test)]
@@ -14,7 +14,7 @@ use gpui_kit::{App, AssetSource, Entity, Result, SharedString, Window};
 use ml_mode_attr::AttrMode;
 use ml_mode_box::BoxMode;
 use ml_mode_char::CharMode;
-use ml_ui::{MainView, ModeView};
+use ml_ui::{Files, MainView, ModeView};
 
 icon_assets!(
     MoreIcons,
@@ -58,10 +58,22 @@ pub fn modes() -> Vec<Arc<dyn ModeView>> {
 }
 
 /// `app_data` is the value of the environment variable `APPDATA`.
+pub fn files(app_data: impl Into<PathBuf>) -> Files {
+    let app_data = app_data.into();
+    Files {
+        state: state_file(&app_data),
+        settings: settings_file(&app_data),
+    }
+}
+
 pub fn state_file(app_data: impl Into<PathBuf>) -> PathBuf {
     app_data.into().join("Alweice-ML").join("state.json")
 }
 
-pub fn main_view(state_file: PathBuf, window: &mut Window, cx: &mut App) -> Entity<MainView> {
-    cx.new(|cx| MainView::new(modes(), state_file, window, cx))
+pub fn settings_file(app_data: impl Into<PathBuf>) -> PathBuf {
+    app_data.into().join("Alweice-ML").join("settings.json")
+}
+
+pub fn main_view(files: Files, window: &mut Window, cx: &mut App) -> Entity<MainView> {
+    cx.new(|cx| MainView::new(modes(), files, window, cx))
 }

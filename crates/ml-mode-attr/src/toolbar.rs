@@ -2,7 +2,7 @@ use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{Disableable, Selectable, Sizable};
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, TestSupportExt, Window, div};
+use gpui_kit::{App, Context, SharedString, TestSupportExt, Window, div};
 use ml_ui::statistics::{self, Summary};
 
 use crate::board::{Action, Board, FilterResult, Stage};
@@ -26,16 +26,17 @@ impl Toolbar {
         &self,
         id: &'static str,
         icon: IconName,
-        text: &'static str,
+        text: impl Into<SharedString>,
         action: Action,
         cx: &Context<Self>,
     ) -> Button {
         let board = self.board.clone();
+        let text = text.into();
         Button::new(id)
             .small()
             .ghost()
             .icon(icon)
-            .tooltip(text)
+            .tooltip(text.clone())
             .accessibility_label(text)
             .disabled(!self.board.has_effect(action, cx))
             .on_click(move |_, _, cx| {
@@ -47,9 +48,9 @@ impl Toolbar {
     fn filter_button(&self, cx: &Context<Self>) -> Button {
         let state = self.board.state.read(cx);
         let text = if state.is_filter_open {
-            texts::CLOSE_FILTER
+            texts::close_filter()
         } else {
-            texts::OPEN_FILTER
+            texts::open_filter()
         };
         let result = match state.filter_result(cx) {
             FilterResult::Off => None,
@@ -82,7 +83,7 @@ impl Toolbar {
         let button = Button::new("attributes-total")
             .small()
             .ghost()
-            .tooltip(texts::STATISTICS)
+            .tooltip(texts::statistics())
             .accessibility_label(text.clone())
             .label(text);
         let Stage::Ready(sheet) = &state.stage else {
@@ -106,21 +107,21 @@ impl Render for Toolbar {
             .child(self.button(
                 "attributes-undo",
                 IconName::Undo2,
-                texts::UNDO,
+                texts::undo(),
                 Action::Undo,
                 cx,
             ))
             .child(self.button(
                 "attributes-redo",
                 IconName::Redo2,
-                texts::REDO,
+                texts::redo(),
                 Action::Redo,
                 cx,
             ))
             .child(self.button(
                 "attributes-clear",
                 IconName::BrushCleaning,
-                texts::CLEAR,
+                texts::clear(Some("U")),
                 Action::Clear,
                 cx,
             ))

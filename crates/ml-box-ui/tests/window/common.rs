@@ -2,6 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
@@ -18,7 +19,7 @@ use ml_box_ui::{BoxWork, Characters};
 use ml_label::{BoxLabels, LabelBox};
 use ml_session::{Fit, Mode, ModeId, Saver};
 use ml_ui::view::{self, View};
-use ml_ui::{Desk, MainView, ModeView, Work};
+use ml_ui::{Desk, Files, Language, MainView, ModeView, Work, set_language};
 use tempfile::TempDir;
 
 /// The size of the images, unless a test needs another one.
@@ -103,6 +104,7 @@ pub fn text(boxes: &[(u32, [f64; 4])]) -> String {
 struct TestMode {
     characters: Characters,
     saver: Arc<Mutex<Option<Saver>>>,
+    lists: Arc<AtomicUsize>,
 }
 
 impl Mode for TestMode {
@@ -128,8 +130,13 @@ impl Mode for TestMode {
 }
 
 impl ModeView for TestMode {
-    fn start(&self, desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work> {
+    fn start(&self, mut desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work> {
         *self.saver.lock().unwrap() = Some(desk.saver.clone());
+        let (lists, list_only) = (self.lists.clone(), desk.list_only);
+        desk.list_only = Rc::new(move |matches, cx| {
+            lists.fetch_add(1, Ordering::Relaxed);
+            list_only(matches, cx);
+        });
         BoxWork::start(desk, self.characters, window, cx)
     }
 }
@@ -139,6 +146,7 @@ pub struct Screen<'a> {
     window: AnyWindowHandle,
     folder: PathBuf,
     saver: Arc<Mutex<Option<Saver>>>,
+    lists: Arc<AtomicUsize>,
     /// The size of the images.
     image: (u32, u32),
     /// Where the picture is on the canvas.
@@ -179,14 +187,19 @@ impl<'a> Screen<'a> {
         cx.executor().allow_parking();
         cx.update(gpui_kit::init);
         cx.update(|cx| cx.set_reduce_motion(true));
-        let state_file = place.path("state.json");
+        let files = Files {
+            state: place.path("state.json"),
+            settings: place.path("settings.json"),
+        };
         let saver = Arc::new(Mutex::new(None));
+        let lists = Arc::new(AtomicUsize::new(0));
         let mode = Arc::new(TestMode {
             characters,
             saver: saver.clone(),
+            lists: lists.clone(),
         });
         let window = cx.open_window(size(px(window.0), px(window.1)), |window, cx| {
-            let view = cx.new(|cx| MainView::new(vec![mode], state_file, window, cx));
+            let view = cx.new(|cx| MainView::new(vec![mode], files, window, cx));
             Root::new(view, window, cx)
         });
         cx.run_until_parked();
@@ -195,6 +208,7 @@ impl<'a> Screen<'a> {
             window: window.into(),
             folder: folder.to_path_buf(),
             saver,
+            lists,
             image,
             view: View {
                 scale: 1.0,
@@ -435,6 +449,17 @@ impl<'a> Screen<'a> {
             })
             .unwrap();
         assert_eq!(label.as_deref(), Some(expected));
+    }
+
+    /// What the settings of the app do.
+    pub fn set_language(&mut self, language: Language) {
+        self.cx.update(|cx| set_language(language, cx));
+        self.cx.run_until_parked();
+    }
+
+    /// How many times the work has said which images to list.
+    pub fn lists(&self) -> usize {
+        self.lists.load(Ordering::Relaxed)
     }
 
     /// One step of the work in the background after the other.

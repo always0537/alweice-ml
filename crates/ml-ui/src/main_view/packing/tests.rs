@@ -11,6 +11,7 @@ use ml_session::{Fit, Mode, ModeId};
 use tempfile::TempDir;
 
 use super::*;
+use crate::main_view::Files;
 use crate::mode_view::{Desk, Mark, ModeView, Work};
 use crate::tool::Tool;
 
@@ -109,7 +110,10 @@ impl<'a> Screen<'a> {
                 RgbImage::new(40, 20).save(file).unwrap();
             }
         }
-        let state_file = folder.path().join("state.json");
+        let files = Files {
+            state: folder.path().join("state.json"),
+            settings: folder.path().join("settings.json"),
+        };
         let state = AppState {
             last_folder: Some(roots[0].clone()),
             modes: roots
@@ -117,7 +121,7 @@ impl<'a> Screen<'a> {
                 .map(|root| (folder_key(root), MODE.to_string()))
                 .collect(),
         };
-        save_state(&state_file, &state).unwrap();
+        save_state(&files.state, &state).unwrap();
 
         // The thread that writes files wakes the window.
         cx.executor().allow_parking();
@@ -125,8 +129,7 @@ impl<'a> Screen<'a> {
         cx.update(|cx| cx.set_reduce_motion(true));
         let made = RefCell::new(None);
         let window = cx.open_window(size(px(1200.0), px(800.0)), |window, cx| {
-            let view =
-                cx.new(|cx| MainView::new(vec![Arc::new(PlainMode)], state_file, window, cx));
+            let view = cx.new(|cx| MainView::new(vec![Arc::new(PlainMode)], files, window, cx));
             made.replace(Some(view.clone()));
             Root::new(view, window, cx)
         });
