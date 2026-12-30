@@ -217,7 +217,7 @@ pub fn packing_cancelled() -> &'static str {
     text("已取消打包", "Packing was cancelled")
 }
 
-pub fn close_packing() -> &'static str {
+pub fn still_packing() -> &'static str {
     text("還在打包", "Still packing")
 }
 
@@ -226,6 +226,17 @@ pub fn close_packing_warning() -> &'static str {
         "現在關閉會取消打包，不會留下沒做完的檔案。",
         "If you close now, packing is cancelled. No unfinished file is left behind.",
     )
+}
+
+pub fn update_packing_warning() -> &'static str {
+    text(
+        "更新要先取消打包，不會留下沒做完的檔案。",
+        "To update, packing has to be cancelled. No unfinished file is left behind.",
+    )
+}
+
+pub fn cancel_packing_and_update() -> &'static str {
+    text("取消打包並更新", "Cancel packing and update")
 }
 
 pub fn go_on_packing() -> &'static str {
@@ -296,6 +307,38 @@ pub fn downloading(version: &Version, amount: &str) -> String {
         "正在下載 {version}：{amount}",
         "Downloading {version}: {amount}"
     )
+}
+
+pub fn downloaded(version: &Version) -> String {
+    text_format!(
+        "已下載 {version}，關掉開著的視窗、等目前的工作做完就會安裝",
+        "Version {version} is downloaded. It is installed once the open dialogs are closed and the current work is done"
+    )
+}
+
+pub fn installing() -> &'static str {
+    text(
+        "正在存檔並啟動安裝…",
+        "Saving everything and starting the installer…",
+    )
+}
+
+pub fn others_open() -> &'static str {
+    text(
+        "還有別的 Alweice-ML 開著",
+        "Another Alweice-ML is still open",
+    )
+}
+
+pub fn close_others() -> &'static str {
+    text(
+        "請先關掉其他的 Alweice-ML 視窗，再按「重試」。",
+        "Close the other Alweice-ML windows first, then press “Try again”.",
+    )
+}
+
+pub fn cancel_update() -> &'static str {
+    text("取消更新", "Cancel the update")
 }
 
 pub fn not_updated(reason: &str) -> String {

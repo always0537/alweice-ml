@@ -1,9 +1,10 @@
-//! Telling the user about a newer version, and downloading it.
+//! Telling the user about a newer version, downloading and installing it.
 //!
 //! The state is only here. The notice, the button of the settings and the settings
 //! themselves read it while they are drawn.
 
 mod download;
+mod install;
 mod screen;
 #[cfg(test)]
 mod tests;
@@ -11,6 +12,8 @@ mod tests;
 use std::sync::Arc;
 use std::time::Duration;
 
+use gpui_kit::component::WindowExt;
+use gpui_kit::component::dialog::DialogId;
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, Window};
 use ml_update::{Check, Problem, Release, Version};
@@ -22,6 +25,7 @@ use crate::updates::Updates;
 pub use screen::about;
 
 use download::Download;
+use install::{Reason, Waiting};
 
 /// Not at once, so that the check does not slow down the start.
 const CHECK_AFTER: Duration = Duration::from_secs(5);
@@ -29,6 +33,8 @@ const CHECK_AFTER: Duration = Duration::from_secs(5);
 pub struct Updating {
     updates: Arc<dyn Updates>,
     state: State,
+    /// The dialog that asks the user to close the other windows.
+    others: Option<DialogId>,
 }
 
 enum State {
@@ -42,16 +48,23 @@ enum State {
     UpToDate,
     CheckFailed(Problem),
     New(Release),
+    /// The user wants it, and is being asked something before the download.
+    Asking(Release),
     Downloading(Release, Download),
+    /// It is downloaded, and waits until the user has finished something else.
+    Waiting(Release, Waiting),
+    /// Everything is being saved and the installer started. Nothing can stop it now, and
+    /// the user cannot do anything.
+    Installing(Release),
     /// There was no update, and why.
-    Stopped(Release, Problem),
+    Stopped(Release, Reason),
 }
 
 /// What makes a notice another one. The rest only changes the text in it.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum Notice {
     New,
-    Downloading,
+    Running,
     Stopped,
 }
 
@@ -68,11 +81,16 @@ impl Updating {
         Self {
             updates,
             state: State::NotChecked,
+            others: None,
         }
     }
 
     pub fn current(&self) -> &Version {
         self.updates.current()
+    }
+
+    pub fn is_installing(&self) -> bool {
+        matches!(self.state, State::Installing(_))
     }
 
     /// The version that the user can get.
@@ -87,19 +105,25 @@ impl State {
             Self::NotChecked | Self::Checking { .. } | Self::UpToDate | Self::CheckFailed(_) => {
                 None
             }
-            Self::New(release) | Self::Downloading(release, _) | Self::Stopped(release, _) => {
-                Some(release)
-            }
+            Self::New(release)
+            | Self::Asking(release)
+            | Self::Downloading(release, _)
+            | Self::Waiting(release, _)
+            | Self::Installing(release)
+            | Self::Stopped(release, _) => Some(release),
         }
     }
 
     fn notice(&self) -> Option<Notice> {
         match self {
-            Self::NotChecked | Self::Checking { .. } | Self::UpToDate | Self::CheckFailed(_) => {
-                None
-            }
-            Self::New(_) => Some(Notice::New),
-            Self::Downloading(..) => Some(Notice::Downloading),
+            Self::NotChecked
+            | Self::Checking { .. }
+            | Self::UpToDate
+            | Self::CheckFailed(_)
+            | Self::Installing(_) => None,
+            // The button does nothing while the user is being asked.
+            Self::New(_) | Self::Asking(_) => Some(Notice::New),
+            Self::Downloading(..) | Self::Waiting(..) => Some(Notice::Running),
             Self::Stopped(..) => Some(Notice::Stopped),
         }
     }
@@ -107,7 +131,7 @@ impl State {
     fn offer(&self) -> Option<Offer> {
         self.notice().map(|notice| match notice {
             Notice::New => Offer::Update,
-            Notice::Downloading => Offer::Cancel,
+            Notice::Running => Offer::Cancel,
             Notice::Stopped => Offer::Retry,
         })
     }
@@ -124,16 +148,19 @@ impl State {
 
     fn text(&self) -> Option<String> {
         match self {
-            Self::NotChecked | Self::Checking { asked: false } => None,
+            Self::NotChecked | Self::Checking { asked: false } | Self::Installing(_) => None,
             Self::Checking { asked: true } => Some(texts::checking_for_updates().to_string()),
             Self::UpToDate => Some(texts::up_to_date().to_string()),
             Self::CheckFailed(problem) => Some(texts::not_checked(&texts::check_problem(problem))),
-            Self::New(release) => Some(texts::new_version(&release.version)),
+            Self::New(release) | Self::Asking(release) => {
+                Some(texts::new_version(&release.version))
+            }
             Self::Downloading(release, download) => Some(texts::downloading(
                 &release.version,
                 &download.amount.text(),
             )),
-            Self::Stopped(_, problem) => Some(texts::not_updated(&texts::update_problem(problem))),
+            Self::Waiting(release, _) => Some(texts::downloaded(&release.version)),
+            Self::Stopped(_, reason) => Some(texts::not_updated(&reason.text())),
         }
     }
 }
@@ -197,16 +224,30 @@ impl MainView {
 
     /// Does nothing while an update is on its way.
     fn update_now(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        // The user is closing the window, which would cancel the update.
+        if self.is_closing_after_packing() {
+            return;
+        }
         if let State::New(release) | State::Stopped(release, _) = &self.updating.state {
-            self.download_update(release.clone(), window, cx);
+            let release = release.clone();
+            self.set_updating(State::Asking(release), window, cx);
+            self.go_on_updating(window, cx);
         }
     }
 
-    /// The user can start it again later.
+    /// The user can start it again later. Does nothing when it is too late to stop.
     pub(super) fn stop_update(&mut self, window: &mut Window, cx: &mut Context<Self>) {
-        if let State::Downloading(release, _) = &self.updating.state {
-            self.set_updating(State::New(release.clone()), window, cx);
+        let (State::Asking(release) | State::Downloading(release, _) | State::Waiting(release, _)) =
+            &self.updating.state
+        else {
+            return;
+        };
+        let release = release.clone();
+        if let Some(dialog) = self.updating.others.take() {
+            window.close_dialog_by_id(dialog, cx);
         }
+        self.forget_update_after_packing(window, cx);
+        self.set_updating(State::New(release), window, cx);
     }
 
     /// A notice that the user closed stays closed until there is another one to show.

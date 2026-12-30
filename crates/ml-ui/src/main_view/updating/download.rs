@@ -5,6 +5,7 @@ use gpui_kit::prelude::*;
 use gpui_kit::{Context, Task, Window};
 use ml_update::{Problem, Release};
 
+use super::install::Reason;
 use super::{State, Updating};
 use crate::main_view::MainView;
 use crate::updates::Start;
@@ -126,13 +127,10 @@ impl MainView {
         let State::Downloading(release, _) = &self.updating.state else {
             return;
         };
-        let release = release.clone();
-        let state = match result {
-            // Nothing installs it yet.
-            Ok(_) | Err(Problem::Cancelled) => State::New(release),
-            Err(problem) => State::Stopped(release, problem),
-        };
-        self.set_updating(state, window, cx);
+        match result {
+            Ok(start) => self.wait_to_install(release.clone(), start, window, cx),
+            Err(problem) => self.end_update(Reason::Problem(problem), window, cx),
+        }
     }
 }
 

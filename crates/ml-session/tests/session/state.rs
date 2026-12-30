@@ -187,6 +187,33 @@ fn state_of_another_program_is_kept() {
 }
 
 #[test]
+fn the_folder_can_be_remembered_again() {
+    let place = Place::new();
+    let mut session = place.session();
+    session.remember_folder();
+    session.finish();
+    assert!(!place.state_file().exists());
+
+    let root = place.image_folder("a");
+    open(&mut session, &root, 3);
+    session.finish();
+    for in_trash in [false, true] {
+        if in_trash {
+            session.enter_trash(Vec::new());
+        }
+        let mut state = load_state(&place.state_file()).unwrap();
+        state.last_folder = Some("other".into());
+        state.modes.insert("other".to_string(), FIRST.to_string());
+        save_state(&place.state_file(), &state).unwrap();
+
+        session.remember_folder();
+        session.finish();
+        state.last_folder = Some(root.clone());
+        assert_eq!(load_state(&place.state_file()).unwrap(), state);
+    }
+}
+
+#[test]
 fn an_unreadable_state_file_is_left_alone() {
     let place = Place::new();
     let inside = place.state_file().join("inside.txt");

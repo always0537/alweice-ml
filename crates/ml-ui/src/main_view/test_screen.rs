@@ -1,11 +1,13 @@
 //! The main window for the tests of its parts, which can look inside.
 
+#[path = "../../tests/window/fake_updates.rs"]
+pub mod fake_updates;
+
 use std::cell::RefCell;
 use std::fs;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 
 use gpui_kit::base::Root;
 use gpui_kit::prelude::*;
@@ -17,14 +19,14 @@ use gpui_kit::{
 use image::RgbImage;
 use ml_files::{AppState, ImageFile, folder_key, save_state};
 use ml_session::{Fit, Mode, ModeId};
-use ml_update::{Check, Problem, Release, Version};
 use tempfile::TempDir;
+
+use fake_updates::FakeUpdates;
 
 use super::{Files, MainView};
 use crate::keys::Command;
 use crate::mode_view::{Desk, Mark, ModeView, Work};
 use crate::tool::Tool;
-use crate::updates::{Start, Updates};
 
 const MODE: ModeId = "plain";
 
@@ -109,44 +111,13 @@ impl Work for PlainWork {
     }
 }
 
-/// The app is always the newest one.
-#[derive(Default)]
-pub struct NoUpdates {
-    /// How many checks have begun.
-    pub checks: AtomicUsize,
-}
-
-impl Updates for NoUpdates {
-    fn current(&self) -> &Version {
-        const { &Version::new(1, 2, 3) }
-    }
-
-    fn check(&self) -> Result<Check, Problem> {
-        self.checks.fetch_add(1, Ordering::Relaxed);
-        Ok(Check::UpToDate)
-    }
-
-    fn download(
-        &self,
-        _: &Release,
-        _: &AtomicBool,
-        _: &dyn Fn(u64, u64),
-    ) -> Result<Start, Problem> {
-        panic!("this test does not download anything");
-    }
-
-    fn is_alone(&self) -> bool {
-        true
-    }
-}
-
 /// The main window with the folders `a` and `b`, of which `a` is open. Each has the
 /// images `0.bmp`, `1.bmp` and `2.bmp`.
 pub struct Screen<'a> {
     pub cx: &'a mut TestAppContext,
     window: AnyWindowHandle,
     pub view: Entity<MainView>,
-    pub updates: Arc<NoUpdates>,
+    pub updates: Arc<FakeUpdates>,
     folder: TempDir,
 }
 
@@ -178,7 +149,7 @@ impl<'a> Screen<'a> {
         cx.executor().allow_parking();
         cx.update(gpui_kit::init);
         cx.update(|cx| cx.set_reduce_motion(true));
-        let updates = Arc::new(NoUpdates::default());
+        let updates = Arc::new(FakeUpdates::default());
         let made = RefCell::new(None);
         let window = cx.open_window(size(px(1200.0), px(800.0)), |window, cx| {
             let modes: Vec<Arc<dyn ModeView>> = vec![Arc::new(PlainMode)];

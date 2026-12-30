@@ -159,16 +159,31 @@ impl ModeView for TestMode {
     }
 }
 
-/// These tests are not about updates.
-struct NoUpdates;
+/// The app is the newest one until a test says otherwise. Nothing here reaches the
+/// network or starts anything.
+#[derive(Default)]
+pub struct FakeUpdates {
+    has_newer: AtomicBool,
+}
 
-impl Updates for NoUpdates {
+impl FakeUpdates {
+    pub fn publish(&self) {
+        self.has_newer.store(true, Ordering::Relaxed);
+    }
+}
+
+impl Updates for FakeUpdates {
     fn current(&self) -> &Version {
         const { &Version::new(1, 2, 3) }
     }
 
     fn check(&self) -> Result<Check, Problem> {
-        Ok(Check::UpToDate)
+        Ok(if self.has_newer.load(Ordering::Relaxed) {
+            let version = Version::new(1, 3, 0);
+            Check::New(Release { version })
+        } else {
+            Check::UpToDate
+        })
     }
 
     fn download(
@@ -177,7 +192,8 @@ impl Updates for NoUpdates {
         _: &AtomicBool,
         _: &dyn Fn(u64, u64),
     ) -> Result<Start, Problem> {
-        panic!("this test does not download anything");
+        assert!(self.has_newer.load(Ordering::Relaxed), "nothing is newer");
+        Ok(Box::new(|| Ok(())))
     }
 
     fn is_alone(&self) -> bool {
@@ -191,6 +207,7 @@ pub struct Screen<'a> {
     folder: PathBuf,
     saver: Arc<Mutex<Option<Saver>>>,
     lists: Arc<AtomicUsize>,
+    pub updates: Arc<FakeUpdates>,
     /// The size of the images.
     image: (u32, u32),
     /// Where the picture is on the canvas.
@@ -242,9 +259,9 @@ impl<'a> Screen<'a> {
             saver: saver.clone(),
             lists: lists.clone(),
         });
-        let updates = Arc::new(NoUpdates);
+        let updates = Arc::<FakeUpdates>::default();
         let window = cx.open_window(size(px(window.0), px(window.1)), |window, cx| {
-            let view = cx.new(|cx| MainView::new(vec![mode], files, updates, window, cx));
+            let view = cx.new(|cx| MainView::new(vec![mode], files, updates.clone(), window, cx));
             Root::new(view, window, cx)
         });
         cx.run_until_parked();
@@ -254,6 +271,7 @@ impl<'a> Screen<'a> {
             folder: folder.to_path_buf(),
             saver,
             lists,
+            updates,
             image,
             view: View {
                 scale: 1.0,
@@ -529,6 +547,10 @@ impl<'a> Screen<'a> {
             self.cx.executor().advance_clock(Duration::from_secs(1));
             self.cx.run_until_parked();
         }
+    }
+
+    pub fn is_gone(&self) -> bool {
+        self.cx.windows().is_empty()
     }
 
     /// The way the user closes it. Everything is written after that.

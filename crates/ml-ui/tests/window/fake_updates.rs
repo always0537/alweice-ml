@@ -1,7 +1,10 @@
-//! Updates that a test decides about. Nothing here reaches the network.
+//! Updates that a test decides about. Nothing here reaches the network or starts
+//! anything. The unit tests of the main window use it too.
 
-use std::sync::Mutex;
+#![allow(dead_code, reason = "each test program uses another part of this")]
+
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 
 use ml_ui::{Check, Problem, Release, Start, Updates, Version};
 
@@ -21,6 +24,7 @@ pub struct FakeUpdates {
     checks: AtomicUsize,
     download: Mutex<Box<Download>>,
     downloads: AtomicUsize,
+    has_others: AtomicBool,
 }
 
 impl Default for FakeUpdates {
@@ -37,6 +41,7 @@ impl FakeUpdates {
             checks: AtomicUsize::new(0),
             download: Mutex::new(Box::new(|_| panic!("this test does not download anything"))),
             downloads: AtomicUsize::new(0),
+            has_others: AtomicBool::new(false),
         }
     }
 
@@ -49,6 +54,20 @@ impl FakeUpdates {
         download: impl FnMut(&dyn Fn(u64, u64)) -> Result<Start, Problem> + Send + 'static,
     ) {
         *self.download.lock().unwrap() = Box::new(download);
+    }
+
+    /// Downloads an installer that does this when it is started.
+    pub fn on_start(&self, start: impl Fn() -> Result<(), Problem> + Send + Sync + 'static) {
+        let start = Arc::new(start);
+        self.on_download(move |_| {
+            let start = start.clone();
+            Ok(Box::new(move || start()))
+        });
+    }
+
+    /// Whether another window of the app is open.
+    pub fn set_others(&self, has_others: bool) {
+        self.has_others.store(has_others, Ordering::Relaxed);
     }
 
     /// How many downloads have begun and were not cancelled before that.
@@ -87,6 +106,6 @@ impl Updates for FakeUpdates {
     }
 
     fn is_alone(&self) -> bool {
-        true
+        !self.has_others.load(Ordering::Relaxed)
     }
 }

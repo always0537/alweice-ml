@@ -1,5 +1,8 @@
 //! What the app draws.
 
+#[cfg(test)]
+extern crate self as ml_ui;
+
 mod canvas;
 pub mod colors;
 pub mod dialog;

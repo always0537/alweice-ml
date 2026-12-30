@@ -27,7 +27,7 @@ impl MainView {
         };
         let (type_, closable) = match notice {
             Notice::New => (NotificationType::Info, true),
-            Notice::Downloading => (NotificationType::Info, false),
+            Notice::Running => (NotificationType::Info, false),
             Notice::Stopped => (NotificationType::Error, true),
         };
         let this = cx.weak_entity();
@@ -57,6 +57,27 @@ impl MainView {
                 .size(px(7.0))
                 .rounded_full()
                 .bg(cx.theme().primary)
+                .test_support()
+        })
+    }
+
+    /// Covers the whole window, so that nothing below hears of the mouse.
+    pub(in crate::main_view) fn update_screen(
+        &self,
+        cx: &Context<Self>,
+    ) -> Option<impl IntoElement> {
+        self.updating.is_installing().then(|| {
+            div()
+                .id("updating")
+                .aria_label(texts::installing())
+                .occlude()
+                .absolute()
+                .inset_0()
+                .flex()
+                .items_center()
+                .justify_center()
+                .bg(cx.theme().background.opacity(0.9))
+                .child(texts::installing())
                 .test_support()
         })
     }

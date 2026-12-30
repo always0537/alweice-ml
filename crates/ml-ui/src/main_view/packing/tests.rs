@@ -8,7 +8,7 @@ use crate::main_view::test_screen::Screen;
 
 impl Screen<'_> {
     /// As if `a` was being packed, for as long as the test wants.
-    fn hold_packing(&mut self) {
+    pub fn hold_packing(&mut self) {
         let (root, to) = (self.root("a"), self.root("a.zip"));
         self.update(|view, _, cx| {
             view.packing = Some(Packing::new(root, to));
@@ -17,7 +17,19 @@ impl Screen<'_> {
     }
 
     fn end_packing(&mut self) {
-        self.update(|view, window, cx| view.end_packing(PackEnd::Done(12), window, cx));
+        self.end_packing_with(PackEnd::Done(12));
+    }
+
+    pub fn end_packing_with(&mut self, end: PackEnd) {
+        self.update(|view, window, cx| view.end_packing(end, window, cx));
+    }
+
+    /// Whether the packing was told to stop.
+    pub fn is_packing_cancelled(&mut self) -> bool {
+        let view = self.view.clone();
+        view.read_with(self.cx, |view, _| {
+            view.packing.as_ref().is_some_and(Packing::is_cancelled)
+        })
     }
 }
 
