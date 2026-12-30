@@ -19,6 +19,7 @@ mod scene;
 mod settings;
 mod settings_dialog;
 mod shape;
+mod statistics;
 mod tag;
 mod texts;
 mod tool;

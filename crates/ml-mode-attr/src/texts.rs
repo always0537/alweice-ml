@@ -31,6 +31,16 @@ pub const ANY: &str = "不指定";
 pub const HAS: &str = "必須有此屬性";
 pub const HAS_NOT: &str = "必須沒有此屬性";
 
+pub const STATISTICS: &str = "圖片屬性統計";
+pub const CHOICE_TOTAL: &str = "紀錄總數";
+pub const IMAGES_PER_HOUR: &str = "圖片 / 小時";
+pub const IMAGES_WITH_CHOICE: &str = "已選圖片";
+pub const CHOICES: &str = "勾選次數";
+
+pub fn image_total(count: usize) -> String {
+    format!("{count} 張圖片")
+}
+
 pub fn found(count: usize) -> String {
     format!("命中 {count}")
 }

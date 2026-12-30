@@ -425,6 +425,25 @@ impl<'a> Screen<'a> {
         assert_eq!(label.as_deref(), Some(expected));
     }
 
+    /// Like `assert_label`, but does not draw the window again before it looks.
+    #[track_caller]
+    pub fn assert_drawn(&mut self, id: impl Into<ElementId>, expected: &str) {
+        let label = self
+            .cx
+            .update_window(self.window, |_, window, _| {
+                Some(window.try_find(id)?.label()?.to_string())
+            })
+            .unwrap();
+        assert_eq!(label.as_deref(), Some(expected));
+    }
+
+    /// One step of the work in the background after the other.
+    pub fn tick_until(&mut self, is_done: impl Fn(&mut Self) -> bool) {
+        while !is_done(self) {
+            assert!(self.cx.executor().tick(), "nothing is left to do");
+        }
+    }
+
     /// What was saved last for an image, even when it is not on the disk yet.
     #[track_caller]
     pub fn assert_saved(&self, file: &str, expected: Option<&str>) {

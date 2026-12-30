@@ -1,6 +1,7 @@
 //! What the app draws.
 
 mod canvas;
+pub mod colors;
 pub mod dialog;
 mod filter;
 mod labels;
@@ -9,9 +10,11 @@ mod locked_panel;
 mod main_view;
 mod mode_view;
 mod preload;
+pub mod statistics;
 mod texts;
 mod thumbnails;
 mod tool;
+mod totals;
 pub mod view;
 
 pub use canvas::Canvas;
@@ -23,3 +26,4 @@ pub use main_view::{MainView, show_notice};
 pub use ml_files::ImageFile;
 pub use mode_view::{Badge, Desk, Mark, MarkBox, ModeView, Work};
 pub use tool::{Place, Tool};
+pub use totals::{Count, Totals};

@@ -4,6 +4,7 @@
 mod tests;
 
 use std::path::Path;
+use std::time::Duration;
 
 use ml_files::ImageFile;
 
@@ -65,6 +66,11 @@ pub const CLOSE_PACKING: &str = "還在打包";
 pub const CLOSE_PACKING_WARNING: &str = "現在關閉會取消打包，不會留下沒做完的檔案。";
 pub const GO_ON_PACKING: &str = "繼續打包";
 pub const CANCEL_PACKING_AND_CLOSE: &str = "取消打包並關閉";
+
+pub const IMAGE_TOTAL: &str = "圖片總數";
+pub const TIME_SPENT: &str = "總耗時";
+pub const NO_DATA: &str = "無數據";
+pub const CLOSE: &str = "關閉";
 
 pub const START_OVER: &str = "改用這個格式";
 pub const START_OVER_WARNING: &str =
@@ -210,4 +216,44 @@ pub fn file_size(bytes: u64) -> String {
         KB..MB => format!("{:.1} KB", bytes as f64 / KB as f64),
         _ => format!("{:.1} MB", bytes as f64 / MB as f64),
     }
+}
+
+pub fn still_reading(read: usize, all: usize) -> String {
+    format!("正在讀取標註 {read} / {all}，下面的數字還會變")
+}
+
+pub fn uncounted(images: usize) -> String {
+    format!("{images} 張圖有內容沒有算進去：不是這個模式的格式、讀不到，或有不能顯示的行。")
+}
+
+/// Hours, minutes and whole seconds.
+pub fn time(time: Duration) -> String {
+    let seconds = time.as_secs();
+    let (hours, minutes) = (seconds / 3600, seconds / 60 % 60);
+    format!("{hours:02}:{minutes:02}:{:02}", seconds % 60)
+}
+
+/// After a few minutes the rate still says nothing.
+pub fn per_hour(count: usize, time: Duration) -> String {
+    const HOUR: u128 = 3_600_000;
+    const MIN_TIME: Duration = Duration::from_secs(5 * 60);
+    if time < MIN_TIME {
+        return "—".to_string();
+    }
+    rounded(count as u128 * HOUR, time.as_millis()).to_string()
+}
+
+/// `format!` alone would round 12.25 down to 12.2, because it rounds half to even.
+pub fn percent(part: usize, whole: usize) -> String {
+    let tenths = if whole == 0 {
+        0
+    } else {
+        rounded(part as u128 * 1000, whole as u128)
+    };
+    format!("{}.{}%", tenths / 10, tenths % 10)
+}
+
+/// The quotient, where a half is rounded up.
+fn rounded(dividend: u128, divisor: u128) -> u128 {
+    (dividend * 2 + divisor) / (divisor * 2)
 }
