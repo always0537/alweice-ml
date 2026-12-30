@@ -307,8 +307,8 @@ fn license_files(folder: &Path) -> Result<Vec<PathBuf>, String> {
                 if !is_top || name == "src" || is_license_folder(&path) {
                     folders.push(path);
                 }
-            } else if is_for_licenses
-                || STARTS.iter().any(|start| name.starts_with(start)) && !name.ends_with(".rs")
+            } else if !name.ends_with(".rs")
+                && (is_for_licenses || STARTS.iter().any(|start| name.starts_with(start)))
             {
                 files.push(path);
             }

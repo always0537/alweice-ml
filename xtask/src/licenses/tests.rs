@@ -104,6 +104,7 @@ fn texts_come_from_the_package_and_its_source() {
         ("src/unicode/LICENSE-UNICODE", "unicode"),
         (".licenses/Someone", "in the folder for licenses"),
         ("src/license.rs", "code"),
+        ("src/LicenseProtection/mod.rs", "code"),
         ("tests/LICENSE", "not in the app"),
     ];
     let mut found = texts("MIT", &files);
