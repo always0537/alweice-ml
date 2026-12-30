@@ -72,7 +72,7 @@ pub fn image_list() -> &'static str {
 }
 
 pub fn filtered_list() -> &'static str {
-    text("篩選結果", "Filter results")
+    text("篩選結果", "Filtered")
 }
 
 pub fn no_folder_in_list() -> &'static str {
@@ -271,10 +271,11 @@ pub fn list_title(listed: usize, all: usize) -> &'static str {
 }
 
 pub fn image_count(listed: usize, all: usize) -> String {
-    let images = plural(all, "image", "images");
     if listed < all {
-        text_format!("{listed} 張 / {all} 張", "{listed} of {all} {images}")
+        // Longer English does not fit next to the title.
+        text_format!("{listed} 張 / {all} 張", "{listed} of {all}")
     } else {
+        let images = plural(all, "image", "images");
         text_format!("{all} 張", "{all} {images}")
     }
 }

@@ -135,11 +135,11 @@ pub fn class_settings_hint() -> &'static str {
 }
 
 pub fn enable_all() -> &'static str {
-    text("全選", "Select all")
+    text("全選", "All")
 }
 
 pub fn disable_all() -> &'static str {
-    text("全不選", "Select none")
+    text("全不選", "None")
 }
 
 pub fn no_classes() -> &'static str {
