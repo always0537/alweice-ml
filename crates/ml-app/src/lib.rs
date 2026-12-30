@@ -27,6 +27,7 @@ icon_assets!(
         ImageMinus,
         Package,
         RotateCcw,
+        Settings,
         Trash,
         Type
     ]

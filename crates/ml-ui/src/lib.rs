@@ -12,6 +12,7 @@ mod locked_panel;
 mod main_view;
 mod mode_view;
 mod preload;
+mod settings;
 pub mod statistics;
 mod texts;
 mod thumbnails;

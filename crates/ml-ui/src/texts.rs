@@ -9,7 +9,7 @@ use std::time::Duration;
 use ml_files::ImageFile;
 
 use crate::keys::Command;
-use crate::language::{plural, text, with_key};
+use crate::language::{Language, plural, text, with_key};
 use crate::text_format;
 
 pub fn loading() -> &'static str {
@@ -249,6 +249,44 @@ pub fn no_data() -> &'static str {
 
 pub fn close() -> &'static str {
     text("關閉", "Close")
+}
+
+pub fn settings() -> &'static str {
+    text("設定", "Settings")
+}
+
+pub fn general() -> &'static str {
+    text("一般", "General")
+}
+
+pub fn about() -> &'static str {
+    text("關於", "About")
+}
+
+pub fn language() -> &'static str {
+    text("語言", "Language")
+}
+
+pub fn language_name(language: Language) -> &'static str {
+    match language {
+        Language::Chinese => text("繁體中文", "Traditional Chinese"),
+        Language::English => "English",
+    }
+}
+
+pub fn language_not_saved(reason: &str) -> String {
+    text_format!(
+        "語言已經切換，但沒有存起來，下次啟動會變回去：{reason}",
+        "The language has changed, but it was not saved. The next start brings the old one back: {reason}"
+    )
+}
+
+pub fn version(version: &str) -> String {
+    text_format!("版本 {version}", "Version {version}")
+}
+
+pub fn license() -> &'static str {
+    text("授權：MIT", "License: MIT")
 }
 
 pub fn start_over() -> &'static str {

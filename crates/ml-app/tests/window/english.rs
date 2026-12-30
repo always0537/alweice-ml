@@ -60,6 +60,14 @@ fn the_english_app_has_no_chinese(cx: &mut TestAppContext) {
     let mut screen = Screen::start(&place, cx);
     check(&mut screen, "main-message");
 
+    screen.click("toolbar-settings");
+    for tab in ["settings-general", "settings-about"] {
+        screen.click(tab);
+        check(&mut screen, tab);
+    }
+    screen.press("escape");
+    screen.let_animations_end();
+
     for (folder, mode, filter) in &folders {
         screen.open(folder);
         check(&mut screen, "mode-picker");

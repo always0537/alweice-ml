@@ -13,6 +13,7 @@ mod packing;
 mod panels;
 mod reopening;
 mod restoring;
+mod settings;
 mod thumbnails;
 mod trash;
 mod unsaved;

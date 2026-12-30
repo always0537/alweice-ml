@@ -32,6 +32,7 @@ use crate::dialog::{self, Act};
 use crate::keys::{Keys, set_keys};
 use crate::language::{Language, set_language};
 use crate::mode_view::ModeView;
+use crate::settings;
 use crate::texts;
 use crate::thumbnails::{Empty, List, Picked, Thumbnails};
 
@@ -66,6 +67,7 @@ pub struct Files {
 pub struct MainView {
     modes: Vec<Arc<dyn ModeView>>,
     session: Session,
+    settings_file: PathBuf,
     canvas: Entity<Canvas>,
     thumbnails: Entity<Thumbnails>,
     /// `None` without images.
@@ -151,6 +153,7 @@ impl MainView {
         let mut this = Self {
             modes,
             session: Session::new(data_modes, files.state),
+            settings_file: files.settings,
             canvas: cx.new(|cx| Canvas::new(window, cx)),
             thumbnails,
             working: None,
@@ -209,6 +212,15 @@ impl MainView {
             this.update(cx, |this, cx| this.close_dialog(window, cx))
                 .ok();
         })
+    }
+
+    fn open_settings(&mut self, window: &mut Window, cx: &mut Context<Self>) {
+        settings::open(
+            self.settings_file.clone(),
+            self.dialog_closer(cx),
+            window,
+            cx,
+        );
     }
 
     fn mode(&self) -> Option<&Arc<dyn ModeView>> {
