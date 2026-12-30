@@ -129,6 +129,19 @@ impl<'a> Screen<'a> {
             .unwrap()
     }
 
+    pub fn set_width(&mut self, width: f32) {
+        self.cx
+            .simulate_window_resize(self.window, size(px(width), px(800.0)));
+        self.cx.run_until_parked();
+    }
+
+    pub fn is_inside_the_window(&mut self, id: &'static str) -> bool {
+        self.frame(|window, _| {
+            let right = window.find(id).bounds().right();
+            right <= window.viewport_size().width
+        })
+    }
+
     pub fn press(&mut self, key: &str) {
         self.frame(|window, cx| window.press(key, cx));
         self.cx.run_until_parked();

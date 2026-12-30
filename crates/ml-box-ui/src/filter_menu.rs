@@ -114,7 +114,7 @@ fn button(titles: &[SharedString], is_on: bool, cx: &App) -> impl IntoElement + 
         .items_center()
         .gap_1()
         .w_full()
-        .h_6()
+        .h_8()
         .px_2()
         .rounded(theme.radius)
         .hover(|style| style.bg(theme.secondary_hover))
@@ -140,7 +140,6 @@ impl Render for FilterMenu {
                 .test_support()
         });
         let menu = Combobox::new(&self.choices)
-            .small()
             .appearance(false)
             .px_0()
             .menu_width(MENU_WIDTH)

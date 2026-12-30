@@ -1,6 +1,6 @@
 use gpui_kit::assets::IconName;
 use gpui_kit::component::button::{Button, ButtonVariants};
-use gpui_kit::component::{ActiveTheme, Disableable, Selectable, Sizable};
+use gpui_kit::component::{ActiveTheme, Disableable, Selectable};
 use gpui_kit::prelude::*;
 use gpui_kit::{Context, SharedString, TestSupportExt, div};
 use ml_session::Session;
@@ -26,8 +26,8 @@ impl MainView {
             .flex_none()
             .items_center()
             .gap_1()
-            .px_2()
-            .py_1()
+            .flex_wrap()
+            .p_2()
             .border_b_1()
             .border_color(cx.theme().border)
             .child(
@@ -50,10 +50,22 @@ impl MainView {
                     .as_ref()
                     .and_then(|working| working.toolbar.clone()),
             )
-            .child(div().flex_1())
+            .child(self.right_tools(right_icon, right_text, cx))
+    }
+
+    fn right_tools(
+        &self,
+        panel_icon: IconName,
+        panel_text: &'static str,
+        cx: &mut Context<Self>,
+    ) -> impl IntoElement + use<> {
+        div()
+            .flex()
+            .items_center()
+            .gap_1()
+            .ml_auto()
             .children(self.mode().filter(|_| self.outside.is_none()).map(|mode| {
                 Button::new("toolbar-mode")
-                    .small()
                     .ghost()
                     .label(mode.name().to_string())
                     .tooltip(texts::switch_mode())
@@ -71,8 +83,8 @@ impl MainView {
                     .children(self.settings_badge(cx)),
             )
             .child(
-                tool("toolbar-right-panel", right_text)
-                    .icon(right_icon)
+                tool("toolbar-right-panel", panel_text)
+                    .icon(panel_icon)
                     .on_click(Self::on_free(cx, |this, _, cx| {
                         this.right_open = !this.right_open;
                         cx.notify();
@@ -95,7 +107,7 @@ impl MainView {
             .gap_1()
             .child(
                 tool("toolbar-first", texts::first())
-                    .label("«")
+                    .icon(IconName::ChevronFirst)
                     .disabled(at_start)
                     .on_click(Self::on_free(cx, |this, window, cx| {
                         this.go(Session::first, window, cx)
@@ -103,7 +115,7 @@ impl MainView {
             )
             .child(
                 tool("toolbar-previous", texts::previous(previous.as_deref()))
-                    .label("‹")
+                    .icon(IconName::ChevronLeft)
                     .disabled(at_start)
                     .on_click(Self::on_free(cx, |this, window, cx| {
                         this.go(Session::previous, window, cx)
@@ -120,7 +132,7 @@ impl MainView {
             )
             .child(
                 tool("toolbar-next", texts::next(next.as_deref()))
-                    .label("›")
+                    .icon(IconName::ChevronRight)
                     .disabled(at_end)
                     .on_click(Self::on_free(cx, |this, window, cx| {
                         this.go(Session::next, window, cx)
@@ -128,7 +140,7 @@ impl MainView {
             )
             .child(
                 tool("toolbar-last", texts::last())
-                    .label("»")
+                    .icon(IconName::ChevronLast)
                     .disabled(at_end)
                     .on_click(Self::on_free(cx, |this, window, cx| {
                         this.go(Session::last, window, cx)
@@ -136,7 +148,7 @@ impl MainView {
             )
             .child(
                 tool("toolbar-goto", texts::go_to_button())
-                    .label("#")
+                    .icon(IconName::Hash)
                     .disabled(total == 0)
                     .on_click(Self::on_free(cx, Self::ask_for_image)),
             )
@@ -193,7 +205,6 @@ impl MainView {
 pub fn tool(id: &'static str, text: impl Into<SharedString>) -> Button {
     let text = text.into();
     Button::new(id)
-        .small()
         .ghost()
         .tooltip(text.clone())
         .accessibility_label(text)

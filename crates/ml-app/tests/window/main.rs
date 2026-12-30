@@ -78,6 +78,25 @@ fn both_box_modes_draw_boxes(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
+fn every_tool_fits_into_a_narrow_window(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = place.image_folder("plates", &[CHARACTERS]);
+    let mut screen = Screen::start(&place, cx);
+    screen.open_in(&folder, "mode-char");
+    screen.set_width(1000.0);
+    for tool in [
+        "labels-total",
+        "toolbar-mode",
+        "toolbar-pack",
+        "toolbar-settings",
+        "toolbar-right-panel",
+    ] {
+        assert!(screen.is_inside_the_window(tool), "{tool}");
+    }
+    screen.close();
+}
+
+#[gpui_kit::test]
 fn only_the_character_mode_types_classes(cx: &mut TestAppContext) {
     let place = Place::new();
     let mut screen = Screen::start(&place, cx);
