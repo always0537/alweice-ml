@@ -6,6 +6,7 @@ use gpui_kit::component::button::{Button, ButtonVariants};
 use gpui_kit::component::{Disableable, Selectable, Sizable};
 use gpui_kit::prelude::*;
 use gpui_kit::{App, Context, Entity, Pixels, SharedString, Window, div, px};
+use ml_ui::keys::Command;
 use ml_ui::statistics::{self, Summary};
 
 use crate::board::{Board, Target};
@@ -153,6 +154,7 @@ impl Render for Toolbar {
             CharacterKeys::On => Some((texts::characters_on(), true)),
             CharacterKeys::Paused => Some((texts::characters_paused(), false)),
         };
+        let erase_key = state.shown_key(Command::Erase, Action::ToggleErasing, cx);
         let toggle = |button: Button, is_on| button.selected(is_on).toggled(is_on);
         div()
             .flex()
@@ -183,7 +185,7 @@ impl Render for Toolbar {
                 self.button(
                     "labels-erase",
                     IconName::Eraser,
-                    texts::erase(Some("E")),
+                    texts::erase(erase_key.as_deref()),
                     Action::ToggleErasing,
                 ),
                 gesture.is_erasing(),

@@ -6,9 +6,10 @@ mod tests;
 use std::rc::Rc;
 
 use gpui_kit::{App, Window};
-use ml_box_ui::{BoxWork, Characters};
+use ml_box_ui::{BoxWork, COMMANDS, Characters, FIXED_KEYS};
 use ml_label::{has_single_character_class, is_yolo, parse_class_names};
 use ml_session::{Fit, Mode, ModeId};
+use ml_ui::keys::Command;
 use ml_ui::{Desk, ModeView, Work, text, text_format};
 
 const CLASSES_FILE: &str = "class.name";
@@ -59,5 +60,21 @@ impl Mode for CharMode {
 impl ModeView for CharMode {
     fn start(&self, desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work> {
         BoxWork::start(desk, Characters::Shortcuts, window, cx)
+    }
+
+    fn commands(&self) -> &'static [Command] {
+        COMMANDS
+    }
+
+    fn fixed_keys(&self) -> &'static [&'static str] {
+        const KEYS: &[&str] = &[FIXED_KEYS[0], FIXED_KEYS[1], "ctrl-t"];
+        KEYS
+    }
+
+    fn key_note(&self) -> Option<&'static str> {
+        Some(text(
+            "打字選類別時，英文字母與數字先當成字元，這裡設的同一個鍵沒有作用。",
+            "While typing chooses classes, letters and digits are characters first. The same key set here does nothing.",
+        ))
     }
 }

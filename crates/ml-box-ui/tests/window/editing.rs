@@ -236,3 +236,17 @@ fn the_names_of_the_classes_are_read(cx: &mut TestAppContext) {
     screen.assert_saved("0.txt", Some(&text(&[(0, A)])));
     screen.close();
 }
+
+#[gpui_kit::test]
+fn a_key_that_needs_alt_gr_clears(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let labels = text(&[(0, [10.0, 10.0, 30.0, 30.0])]);
+    let folder = place.image_folder("a", 1, &[("0.txt", &labels)]);
+    place.choose_keys(r#"{"clear": "@"}"#);
+    let mut screen = Screen::open(&place, &folder, cx);
+    screen.press("ctrl-alt-q");
+    screen.assert_saved("0.txt", Some(&labels));
+    screen.press("ctrl-alt-q->@");
+    screen.assert_saved("0.txt", None);
+    screen.close();
+}

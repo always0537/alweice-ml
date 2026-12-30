@@ -16,6 +16,7 @@ use gpui_kit::{
 use ml_label::LabelBox;
 use ml_session::{Label, ReadProblem};
 use ml_ui::dialog::{Act, Buttons, ask, closer};
+use ml_ui::keys::Command;
 use ml_ui::{Canvas, LockedPanel};
 
 use crate::board::{Board, boxes};
@@ -100,7 +101,9 @@ impl Panel {
         let count = SharedString::from(texts::object_count(count));
         let can_clear = !boxes.is_empty() && self.board.can_edit(cx);
         let board = self.board.clone();
-        let clear = SharedString::from(texts::clear_button(Some("U")));
+        let state = self.board.state.read(cx);
+        let clear_key = state.shown_key(Command::Clear, Action::Clear, cx);
+        let clear = SharedString::from(texts::clear_button(clear_key.as_deref()));
         div()
             .flex()
             .flex_none()

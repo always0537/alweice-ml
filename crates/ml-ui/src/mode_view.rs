@@ -8,6 +8,7 @@ use ml_files::ImageFile;
 use ml_session::{Mode, Saver};
 
 use crate::canvas::Canvas;
+use crate::keys::Command;
 use crate::tool::Tool;
 
 /// How a way of labeling looks on screen. It has no state of its own.
@@ -15,6 +16,17 @@ pub trait ModeView: Mode {
     /// Called once each time a folder is opened or the mode changes. The work of
     /// the folder or mode before is dropped by then.
     fn start(&self, desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work>;
+
+    /// What the user can do in this mode, also what the main window does.
+    fn commands(&self) -> &'static [Command];
+
+    /// The ones of `keys::FIXED_KEYS` that only do something in this mode.
+    fn fixed_keys(&self) -> &'static [&'static str];
+
+    /// What the user should know when choosing keys for this mode.
+    fn key_note(&self) -> Option<&'static str> {
+        None
+    }
 }
 
 /// What a mode gets to work with.
@@ -42,7 +54,7 @@ pub struct Desk {
 
 /// The labeling of one folder in one mode.
 ///
-/// Except in `mark`, nothing of the main window is being updated during a call,
+/// Except in `mark` and `takes_key`, nothing of the main window is being updated during a call,
 /// so a work can read and update the canvas.
 pub trait Work {
     /// This image is the current one now. Also called right after the start.
@@ -83,6 +95,12 @@ pub trait Work {
 
     /// Whether the key was for the mode. Otherwise the main window gets it.
     fn key(&self, key: &Keystroke, window: &mut Window, cx: &mut App) -> bool;
+
+    /// Whether `key` would say so now, for a key that is pressed without others. Called
+    /// while the toolbar is drawn, so like `mark` it cannot read the main window.
+    fn takes_key(&self, _key: &str, _: &App) -> bool {
+        false
+    }
 
     /// Opens or closes the filter panel. Returns whether there is one.
     fn toggle_filter(&self, _: &mut App) -> bool {

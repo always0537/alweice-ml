@@ -20,6 +20,7 @@ use std::rc::Rc;
 use gpui_kit::{App, Window};
 use ml_label::{is_bit_string, parse_plates};
 use ml_session::{Fit, Mode, ModeId};
+use ml_ui::keys::Command;
 use ml_ui::{Desk, ModeView, Work};
 
 use crate::work::AttrWork;
@@ -59,5 +60,19 @@ impl Mode for AttrMode {
 impl ModeView for AttrMode {
     fn start(&self, desk: Desk, _: &mut Window, cx: &mut App) -> Rc<dyn Work> {
         Rc::new(AttrWork::start(desk, cx))
+    }
+
+    fn commands(&self) -> &'static [Command] {
+        &[
+            Command::Previous,
+            Command::Next,
+            Command::Brighter,
+            Command::Darker,
+            Command::Clear,
+        ]
+    }
+
+    fn fixed_keys(&self) -> &'static [&'static str] {
+        &["f"]
     }
 }

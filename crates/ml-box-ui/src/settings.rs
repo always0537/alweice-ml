@@ -6,22 +6,46 @@ mod tests;
 use gpui_kit::Keystroke;
 use ml_files::ClassSettings;
 
-use crate::keys::TAKEN_KEYS;
+use ml_ui::keys::{Command, Keys, fixed_key, without_alt_gr};
+
+use crate::keys::is_free;
 
 pub struct Draft {
     /// The classes in the order of their numbers.
     names: Vec<String>,
     /// Also what belongs to classes that are not in the list. It stays.
     settings: ClassSettings,
-    /// The class that did not get the last key, because the key is taken.
-    refused: Option<u32>,
+    /// The keys of the commands.
+    keys: Keys,
+    /// The class that did not get the last key, and that key.
+    refused: Option<(u32, char)>,
+}
+
+/// What the user should know about the shortcut of a class.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Problem {
+    /// The class did not get the key.
+    Refused(User),
+    /// The key is in the file, but it does not choose the class.
+    NoEffect(User),
+    /// The class has the key, so the command does not have it any more.
+    Replaces(Command),
+}
+
+/// What else a key is for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum User {
+    /// One of the keys that are always the same.
+    Fixed(&'static str),
+    Command(Command),
 }
 
 impl Draft {
-    pub fn new(names: Vec<String>, settings: ClassSettings) -> Self {
+    pub fn new(names: Vec<String>, settings: ClassSettings, keys: Keys) -> Self {
         Self {
             names,
             settings,
+            keys,
             refused: None,
         }
     }
@@ -56,15 +80,31 @@ impl Draft {
         self.settings.shortcuts.get(&class).copied()
     }
 
-    /// Whether the key of the class, or the one that it just did not get, does
-    /// something else.
-    pub fn is_taken(&self, class: u32) -> bool {
-        let shortcut = self.shortcut(class);
-        self.refused == Some(class) || shortcut.is_some_and(|key| TAKEN_KEYS.contains(&key))
+    pub fn problem(&self, class: u32) -> Option<Problem> {
+        if let Some((_, key)) = self.refused.filter(|(refused, _)| *refused == class) {
+            return self.user(key).map(Problem::Refused);
+        }
+        let key = self.shortcut(class)?;
+        match self.user(key)? {
+            User::Command(command) if is_free(key, &self.keys) => Some(Problem::Replaces(command)),
+            user => Some(Problem::NoEffect(user)),
+        }
+    }
+
+    fn user(&self, key: char) -> Option<User> {
+        let name = key.to_string();
+        if let Some(command) = self.keys.user_of(&name) {
+            return Some(User::Command(command));
+        }
+        if is_free(key, &self.keys) {
+            return None;
+        }
+        fixed_key(&name).map(User::Fixed)
     }
 
     /// Returns whether the key was one for the shortcut of the class.
     pub fn press(&mut self, class: u32, key: &Keystroke) -> bool {
+        let key = &without_alt_gr(key);
         let modifiers = key.modifiers;
         if modifiers.control || modifiers.alt || modifiers.platform {
             return false;
@@ -82,8 +122,8 @@ impl Draft {
         if !key.is_ascii_lowercase() && !key.is_ascii_digit() {
             return false;
         }
-        if TAKEN_KEYS.contains(&key) {
-            self.refused = Some(class);
+        if !is_free(key, &self.keys) {
+            self.refused = Some((class, key));
             return true;
         }
         self.settings.shortcuts.retain(|_, other| *other != key);

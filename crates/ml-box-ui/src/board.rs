@@ -4,15 +4,17 @@ use std::io;
 use std::path::PathBuf;
 
 use gpui_kit::prelude::*;
-use gpui_kit::{App, Context, Entity, EventEmitter, Pixels, Point, WeakEntity};
+use gpui_kit::{App, Context, Entity, EventEmitter, Keystroke, Pixels, Point, WeakEntity};
 use ml_files::ClassSettings;
 use ml_label::{BoxLabels, LabelBox};
 use ml_session::{Label, LabelSet, Saver};
+use ml_ui::keys::{Command, Keys, key_text};
 use ml_ui::{Canvas, Labels, Place};
 
 use crate::classes::{Classes, add_class, classes_file};
 use crate::edit::{Edit, apply};
 use crate::gesture::{Action, CharacterKeys, Gesture, Picture, Wish};
+use crate::keys::{action, keystroke};
 use crate::paint::in_window;
 use crate::settings::drawing_class;
 use crate::texts;
@@ -107,6 +109,19 @@ impl State {
             root,
             saver,
         }
+    }
+
+    /// What the key does now, as long as there is a picture.
+    pub fn action(&self, key: &Keystroke, cx: &App) -> Option<Action> {
+        let characters = self.gesture.character_keys();
+        action(key, &self.classes, characters, Keys::current(cx))
+    }
+
+    /// The key of the command for the text of its button. `None` while the key does
+    /// something else than `wanted`.
+    pub fn shown_key(&self, command: Command, wanted: Action, cx: &App) -> Option<String> {
+        let key = Keys::current(cx).key(command);
+        (self.action(&keystroke(key), cx) == Some(wanted)).then(|| key_text(key))
     }
 
     /// Call it when the settings change. After that the user can still choose a

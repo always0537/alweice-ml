@@ -22,7 +22,12 @@ fn classes(names: &[&str], shortcuts: &[(u32, char)]) -> Classes {
 }
 
 fn pressed(key: &'static str, classes: &Classes, characters: CharacterKeys) -> Option<Action> {
-    action(&Keystroke::parse(key).unwrap(), classes, characters)
+    action(
+        &Keystroke::parse(key).unwrap(),
+        classes,
+        characters,
+        &Keys::default(),
+    )
 }
 
 fn stroke(key: impl ToString) -> Keystroke {
@@ -53,19 +58,34 @@ fn single_keys_also_work_with_shift_but_not_with_others() {
     for (key, expected) in SINGLE_KEYS {
         let mut stroke = Keystroke::parse(key).unwrap();
         assert_eq!(
-            action(&stroke, &Classes::default(), CharacterKeys::None),
+            action(
+                &stroke,
+                &Classes::default(),
+                CharacterKeys::None,
+                &Keys::default()
+            ),
             Some(expected),
             "{key}"
         );
         stroke.modifiers.shift = true;
         assert_eq!(
-            action(&stroke, &Classes::default(), CharacterKeys::None),
+            action(
+                &stroke,
+                &Classes::default(),
+                CharacterKeys::None,
+                &Keys::default()
+            ),
             Some(expected),
             "shift {key}"
         );
         stroke.key = key.to_ascii_uppercase();
         assert_eq!(
-            action(&stroke, &Classes::default(), CharacterKeys::None),
+            action(
+                &stroke,
+                &Classes::default(),
+                CharacterKeys::None,
+                &Keys::default()
+            ),
             Some(expected),
             "upper case {key}"
         );
@@ -74,7 +94,12 @@ fn single_keys_also_work_with_shift_but_not_with_others() {
             stroke.modifiers.control = modifier == "ctrl";
             stroke.modifiers.alt = modifier == "alt";
             assert_eq!(
-                action(&stroke, &Classes::default(), CharacterKeys::None),
+                action(
+                    &stroke,
+                    &Classes::default(),
+                    CharacterKeys::None,
+                    &Keys::default()
+                ),
                 None,
                 "{modifier} {key}"
             );
@@ -209,7 +234,7 @@ fn characters_do_nothing_until_the_classes_are_read() {
             ..classes(&[], &[(0, 'a'), (1, 'e'), (2, '7')])
         };
         for key in ('a'..='z').chain('0'..='9') {
-            let action = action(&stroke(key), &classes, CharacterKeys::On);
+            let action = action(&stroke(key), &classes, CharacterKeys::On, &Keys::default());
             assert_eq!(action, Some(Action::Nothing), "{names_read:?} {key}");
         }
         for (key, expected) in [
@@ -263,8 +288,8 @@ fn a_pause_makes_every_key_what_it_is_without_characters() {
         };
         for key in &keys {
             assert_eq!(
-                action(key, &classes, CharacterKeys::Paused),
-                action(key, &classes, CharacterKeys::None),
+                action(key, &classes, CharacterKeys::Paused, &Keys::default()),
+                action(key, &classes, CharacterKeys::None, &Keys::default()),
                 "{names_read:?} {key:?}"
             );
         }
@@ -289,8 +314,87 @@ fn other_keys_are_no_characters() {
     let done = classes(&names, &[]);
     for key in names {
         for classes in [&done, &Classes::default()] {
-            let action = action(&stroke(key), classes, CharacterKeys::On);
+            let action = action(&stroke(key), classes, CharacterKeys::On, &Keys::default());
             assert_eq!(action, None, "{key}");
         }
+    }
+}
+
+/// Every command that the modes with boxes know has another key.
+fn chosen_keys() -> Keys {
+    let shortcuts = [
+        ("next", "d"),
+        ("prev", "a"),
+        ("brightUp", "p"),
+        ("brightDown", "o"),
+        ("boxPrev", "w"),
+        ("boxNext", "s"),
+        ("clear", "x"),
+        ("erase", "r"),
+    ];
+    let shortcuts = shortcuts.map(|(id, key)| (id.to_string(), key.to_string()));
+    Keys::new(&shortcuts.into())
+}
+
+#[test]
+fn chosen_keys_replace_the_defaults() {
+    let keys = chosen_keys();
+    let classes = classes(&["car"], &[(4, 'u'), (5, 'd'), (6, 'x'), (7, 'g')]);
+    for characters in [
+        CharacterKeys::None,
+        CharacterKeys::On,
+        CharacterKeys::Paused,
+    ] {
+        for (key, expected) in [
+            ("ctrl-z", Some(Action::Undo)),
+            ("ctrl-y", Some(Action::Redo)),
+            ("ctrl-x", None),
+            ("escape", Some(Action::Leave)),
+            ("g", Some(Action::ToggleCrosshair)),
+            ("h", Some(Action::NextVisibility)),
+            ("delete", Some(Action::Delete)),
+            ("backspace", Some(Action::Delete)),
+            ("i", None),
+            ("x", Some(Action::Clear)),
+            ("shift-x", Some(Action::Clear)),
+            ("w", Some(Action::SelectPrevious)),
+            ("s", Some(Action::SelectNext)),
+            // For the main window, also with a class that wants one of them.
+            ("d", None),
+            ("a", None),
+            ("p", None),
+            ("o", None),
+            ("u", Some(Action::SetClass(4))),
+            ("r", Some(Action::ToggleErasing)),
+            ("e", None),
+            ("up", None),
+            ("down", None),
+        ] {
+            let action = action(&Keystroke::parse(key).unwrap(), &classes, characters, &keys);
+            assert_eq!(action, expected, "{characters:?} {key}");
+        }
+    }
+}
+
+#[test]
+fn a_shortcut_goes_before_erasing_with_another_key() {
+    let classes = classes(&[], &[(2, 'r')]);
+    let action = action(&stroke("r"), &classes, CharacterKeys::None, &chosen_keys());
+    assert_eq!(action, Some(Action::SetClass(2)));
+}
+
+#[test]
+fn characters_go_before_all_chosen_keys() {
+    let keys = chosen_keys();
+    let names = ["d", "x", "w", "r", "7"];
+    let done = classes(&names, &[]);
+    let unread = Classes::default();
+    let on = |key: &str, classes| action(&stroke(key), classes, CharacterKeys::On, &keys);
+    for (class, key) in (0..).zip(names) {
+        assert_eq!(on(key, &done), Some(Action::SetClass(class)), "{key}");
+        assert_eq!(on(key, &unread), Some(Action::Nothing), "{key}");
+        let paused = action(&stroke(key), &done, CharacterKeys::Paused, &keys);
+        let without = action(&stroke(key), &done, CharacterKeys::None, &keys);
+        assert_eq!(paused, without, "{key}");
     }
 }

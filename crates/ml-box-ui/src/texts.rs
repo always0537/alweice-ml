@@ -1,6 +1,9 @@
 //! Every text of this crate that is on the screen, in each language.
 
+use ml_ui::keys::fixed_label;
 use ml_ui::{plural, text, text_format, with_key};
+
+use crate::settings::{Problem, User};
 
 pub fn list() -> &'static str {
     text("標註列表", "Labels")
@@ -147,11 +150,31 @@ pub fn no_classes() -> &'static str {
 }
 
 pub const NO_SHORTCUT: &str = "—";
-pub fn key_taken() -> &'static str {
-    text(
-        "這個按鍵已經有別的功能",
-        "This key already does something else",
-    )
+pub fn shortcut_problem(problem: Problem) -> String {
+    let taken = |user| match user {
+        User::Fixed(key) => {
+            let label = fixed_label(key).unwrap_or_default();
+            text_format!("這個按鍵固定是「{label}」", "This key is always “{label}”")
+        }
+        User::Command(command) => {
+            let label = command.label();
+            text_format!("這個按鍵已經是「{label}」", "This key is already “{label}”")
+        }
+    };
+    match problem {
+        Problem::Refused(user) => taken(user),
+        Problem::NoEffect(user) => {
+            let taken = taken(user);
+            text_format!(
+                "{taken}，這個類別的快捷鍵沒有作用",
+                "{taken}, so the shortcut of this class does nothing"
+            )
+        }
+        Problem::Replaces(command) => {
+            let label = command.label();
+            text_format!("「{label}」會沒有作用", "“{label}” will not work")
+        }
+    }
 }
 
 pub fn save() -> &'static str {

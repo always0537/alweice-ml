@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use gpui_kit::prelude::*;
 use gpui_kit::{AnyView, App, Keystroke, Window};
+use ml_ui::keys::Keys;
 use ml_ui::{Desk, ImageFile, Mark, Tool, Work};
 
 use crate::board::{Board, Change};
@@ -95,7 +96,7 @@ impl Work for AttrWork {
     }
 
     fn key(&self, key: &Keystroke, _: &mut Window, cx: &mut App) -> bool {
-        action(key).is_some_and(|action| self.board.act(action, cx))
+        action(key, Keys::current(cx)).is_some_and(|action| self.board.act(action, cx))
     }
 
     fn toggle_filter(&self, cx: &mut App) -> bool {

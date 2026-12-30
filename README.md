@@ -27,6 +27,8 @@ cargo run --release -p ml-app
 
 The next time you start the app, it opens the same folder at the same image.
 
+To use the app in English, press the gear at the top right (設定) and choose **English**.
+
 ## Working on the code
 
 See [AGENTS.md](AGENTS.md).

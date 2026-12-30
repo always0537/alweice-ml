@@ -7,7 +7,8 @@ use gpui_kit::component::dialog::{Dialog, DialogFooter, DialogId};
 use gpui_kit::component::{Disableable, WindowExt};
 use gpui_kit::prelude::*;
 use gpui_kit::{
-    App, ClickEvent, FocusHandle, KeyDownEvent, SharedString, TestSupportExt, Window, div,
+    AnyElement, App, ClickEvent, FocusHandle, KeyDownEvent, SharedString, TestSupportExt, Window,
+    div,
 };
 
 pub type Act = Rc<dyn Fn(&mut Window, &mut App)>;
@@ -27,12 +28,23 @@ pub struct Buttons {
 
 impl Buttons {
     pub fn add_to(&self, dialog: Dialog, can_confirm: bool) -> Dialog {
+        self.add_with_note(dialog, can_confirm, None)
+    }
+
+    /// `note` goes next to the buttons.
+    pub fn add_with_note(
+        &self,
+        dialog: Dialog,
+        can_confirm: bool,
+        note: Option<AnyElement>,
+    ) -> Dialog {
         let (enter, escape) = (self.confirm.clone(), self.escape.clone());
         dialog
             .close_button(false)
             .overlay_closable(false)
             .footer(
                 DialogFooter::new()
+                    .children(note)
                     .child(
                         Button::new(self.cancel_id)
                             .label(self.cancel_label)

@@ -156,7 +156,12 @@ fn controls_the_canvas(cx: &mut TestAppContext) {
         assert_eq!(screen.shows("canvas-info"), shown);
     }
     screen.click("toolbar-info");
-    for (key, percent) in [("]", 110), ("]", 120), ("[", 110)] {
+    for (key, percent) in [
+        ("]", 110),
+        ("ctrl-alt-9->]", 120),
+        ("ctrl-alt-9", 120),
+        ("[", 110),
+    ] {
         screen.press(key);
         let info = screen.label("canvas-info").unwrap();
         assert!(info.ends_with(&format!("亮度 {percent}%")), "{info}");
@@ -234,4 +239,59 @@ fn closing_writes_the_position(cx: &mut TestAppContext) {
     }
     screen.close();
     assert_eq!(read_last_index(&folder), 12);
+}
+
+#[gpui_kit::test]
+fn the_main_window_uses_the_chosen_keys(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = place.known_folder("a", 6);
+    fs::write(folder.join("004.bmp"), "not an image").unwrap();
+    let settings = r#"{"shortcuts": {"next": "d", "brightUp": "p"}}"#;
+    fs::write(place.settings_file(), settings).unwrap();
+    let mut screen = Screen::start(&place, cx);
+    screen.open(&folder);
+    screen.press("i");
+    let brightness = |screen: &mut Screen, percent: u32| {
+        let info = screen.label("canvas-info").unwrap();
+        assert!(info.ends_with(&format!("亮度 {percent}%")), "{info}");
+    };
+
+    screen.press("right");
+    screen.press("]");
+    assert_at(&mut screen, 1, 6);
+    brightness(&mut screen, 100);
+    screen.press("p");
+    brightness(&mut screen, 110);
+    screen.press("d");
+    screen.repeat("d");
+    assert_at(&mut screen, 3, 6);
+    screen.press("ctrl-alt-left");
+    assert_at(&mut screen, 3, 6);
+
+    // The second key comes before the image of the first one is there.
+    screen.press("home");
+    screen.press_without_waiting("d");
+    screen.press("d");
+    assert_at(&mut screen, 3, 6);
+    screen.press("d");
+    screen.press("d");
+    screen.assert_label("canvas-message", "004.bmp\n無法顯示這張圖片");
+    screen.press("d");
+    assert_at(&mut screen, 6, 6);
+
+    screen.press("home");
+    // The first dialog has a text field, and the second one has none.
+    for button in ["toolbar-goto", "toolbar-mode"] {
+        screen.click(button);
+        screen.press("d");
+        screen.press("escape");
+        assert_at(&mut screen, 1, 6);
+    }
+    screen.press_without_waiting("delete");
+    assert!(screen.shows("moving"));
+    screen.press_without_waiting("d");
+    screen.cx.run_until_parked();
+    screen.assert_label("canvas-picture", "001.bmp");
+    screen.assert_label("toolbar-position", "1 / 5");
+    screen.close();
 }

@@ -15,9 +15,10 @@ use gpui_kit::{
     Window, point, px, size,
 };
 use image::{Rgb, RgbImage};
-use ml_box_ui::{BoxWork, Characters};
+use ml_box_ui::{BoxWork, COMMANDS, Characters, FIXED_KEYS};
 use ml_label::{BoxLabels, LabelBox};
 use ml_session::{Fit, Mode, ModeId, Saver};
+use ml_ui::keys::Command;
 use ml_ui::view::{self, View};
 use ml_ui::{Desk, Files, Language, MainView, ModeView, Work, set_language};
 use tempfile::TempDir;
@@ -39,6 +40,12 @@ impl Place {
 
     pub fn path(&self, name: &str) -> PathBuf {
         self.folder.path().join(name)
+    }
+
+    /// Has to happen before the app starts.
+    pub fn choose_keys(&self, shortcuts: &str) {
+        let settings = format!(r#"{{"shortcuts": {shortcuts}}}"#);
+        fs::write(self.path("settings.json"), settings).unwrap();
     }
 
     /// A folder with images of 100 × 80, named `0.bmp`, `1.bmp` and so on, and
@@ -130,6 +137,14 @@ impl Mode for TestMode {
 }
 
 impl ModeView for TestMode {
+    fn commands(&self) -> &'static [Command] {
+        COMMANDS
+    }
+
+    fn fixed_keys(&self) -> &'static [&'static str] {
+        FIXED_KEYS
+    }
+
     fn start(&self, mut desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work> {
         *self.saver.lock().unwrap() = Some(desk.saver.clone());
         let (lists, list_only) = (self.lists.clone(), desk.list_only);

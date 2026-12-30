@@ -1,5 +1,7 @@
 //! Clearing, undoing and redoing choices, with the keys and the toolbar.
 
+use std::fs;
+
 use gpui_kit::TestAppContext;
 
 use crate::common::{Place, Screen, label_files};
@@ -105,5 +107,21 @@ fn clearing_can_be_undone(cx: &mut TestAppContext) {
         screen.assert_saved("0.txt", Some("0000000"));
         undo(&mut screen);
     }
+    screen.close();
+}
+
+#[gpui_kit::test]
+fn the_chosen_key_clears(cx: &mut TestAppContext) {
+    let place = Place::new();
+    let folder = place.image_folder("a", 1, &[]);
+    let settings = r#"{"shortcuts": {"clear": "d"}}"#;
+    fs::write(place.path("settings.json"), settings).unwrap();
+    let mut screen = Screen::open(&place, &folder, cx);
+    screen.assert_label(CLEAR, "清除屬性選擇 (D)");
+    screen.choose(0);
+    screen.press("u");
+    screen.assert_chosen("1000000");
+    screen.press("d");
+    screen.assert_chosen("0000000");
     screen.close();
 }
