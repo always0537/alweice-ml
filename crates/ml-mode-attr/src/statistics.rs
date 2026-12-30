@@ -35,6 +35,8 @@ pub fn statistics(summary: &Summary<Kind>, plates: &[Plate]) -> Statistics {
     Statistics {
         title: texts::STATISTICS,
         total: (texts::CHOICE_TOTAL, summary.totals.sum),
+        // All images on purpose, also those without a label, like in other labeling
+        // tools that read the same folder.
         per_hour: (texts::IMAGES_PER_HOUR, summary.images),
         uncounted: summary.totals.uncounted,
         empty: None,

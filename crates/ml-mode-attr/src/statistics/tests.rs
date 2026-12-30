@@ -96,3 +96,19 @@ fn items_have_the_color_of_their_place_or_their_own() {
         ]
     );
 }
+
+#[test]
+fn the_rate_is_about_all_images() {
+    let plates = parse_plates(PLATES).unwrap();
+    let labeled = attributes("100010000", &plates);
+    let labels = [Label::Ready(&labeled), Label::Unread, Label::Unread];
+    let summary = Summary {
+        totals: Totals::new(labels, |attributes| count(&plates, attributes)),
+        read: 1,
+        images: 3,
+    };
+    let statistics = statistics(&summary, &plates);
+    assert_eq!(statistics.per_hour, ("圖片 / 小時", 3));
+    // The items with the same name are two.
+    assert_eq!(statistics.total, ("紀錄總數", 3));
+}
