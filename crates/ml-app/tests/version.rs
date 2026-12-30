@@ -26,9 +26,11 @@ fn version_prints_one_line_and_leaves_no_files() {
 
     let output = app.wait_with_output().unwrap();
     assert!(output.status.success(), "{}", output.status);
-    assert_eq!(
-        String::from_utf8(output.stdout).unwrap(),
+    let expected = if cfg!(feature = "test-source") {
+        concat!("alweice-ml ", env!("CARGO_PKG_VERSION"), " test-source\n")
+    } else {
         concat!("alweice-ml ", env!("CARGO_PKG_VERSION"), "\n")
-    );
+    };
+    assert_eq!(String::from_utf8(output.stdout).unwrap(), expected);
     assert_eq!(fs::read_dir(app_data.path()).unwrap().count(), 0);
 }

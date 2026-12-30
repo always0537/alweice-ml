@@ -41,12 +41,19 @@ pub struct Packing {
     closing: Closing,
 }
 
-/// Whether the window closes once the packing has stopped.
+/// What the user wants to do that has to wait until the packing has stopped.
+#[derive(Clone, Copy)]
 enum Closing {
     No,
-    /// The user is being asked in this dialog.
-    Asking(DialogId),
-    Decided,
+    /// The user is being asked in this dialog whether to cancel the packing.
+    Asking(After, DialogId),
+    Decided(After),
+}
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum After {
+    Close,
+    Update,
 }
 
 enum Step {
@@ -267,8 +274,14 @@ impl MainView {
         match packing.closing {
             Closing::No => {}
             // Not the newest one: opening a folder may have asked for its mode since.
-            Closing::Asking(dialog) => window.close_dialog_by_id(dialog, cx),
-            Closing::Decided => self.close(window, cx),
+            Closing::Asking(after, dialog) => {
+                window.close_dialog_by_id(dialog, cx);
+                if after == After::Update {
+                    self.update_answered(window, cx);
+                }
+            }
+            Closing::Decided(After::Close) => self.close(window, cx),
+            Closing::Decided(After::Update) => self.update_answered(window, cx),
         }
     }
 
@@ -279,29 +292,91 @@ impl MainView {
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> bool {
+        self.stop_packing_for(After::Close, window, cx)
+    }
+
+    /// Like `close_after_packing`, for an update. `update_answered` is called when the
+    /// packing is over.
+    pub(super) fn update_after_packing(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
+        self.stop_packing_for(After::Update, window, cx)
+    }
+
+    /// There is only one question at a time.
+    fn stop_packing_for(
+        &mut self,
+        after: After,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> bool {
         let Some(packing) = &mut self.packing else {
             return false;
         };
         if matches!(packing.closing, Closing::No) {
-            packing.closing = Closing::Asking(ask_to_close(window, cx));
+            packing.closing = Closing::Asking(after, ask_to_cancel(after, window, cx));
         }
         true
     }
 
     /// Does nothing when the packing ended before the answer.
-    fn answer_closing(&mut self, closes: bool, window: &mut Window, cx: &mut Context<Self>) {
+    fn answer_closing(&mut self, cancels: bool, window: &mut Window, cx: &mut Context<Self>) {
         let Some(packing) = &mut self.packing else {
             return;
         };
-        let Closing::Asking(dialog) = packing.closing else {
+        let Closing::Asking(after, dialog) = packing.closing else {
             return;
         };
         window.close_dialog_by_id(dialog, cx);
-        if closes {
-            packing.closing = Closing::Decided;
+        if cancels {
+            packing.closing = Closing::Decided(after);
             self.cancel_packing(cx);
         } else {
             packing.closing = Closing::No;
+            if after == After::Update {
+                self.stop_update(window, cx);
+            }
+        }
+    }
+
+    /// Whether the window is about to close, or the user is being asked that.
+    pub(super) fn is_closing_after_packing(&self) -> bool {
+        self.packing.as_ref().is_some_and(|packing| {
+            matches!(
+                packing.closing,
+                Closing::Asking(After::Close, _) | Closing::Decided(After::Close)
+            )
+        })
+    }
+
+    /// The user closes the window while the packing stops for an update already, so
+    /// nobody has to be asked again.
+    pub(super) fn close_instead_of_update(&mut self) {
+        if let Some(packing) = &mut self.packing
+            && matches!(packing.closing, Closing::Decided(After::Update))
+        {
+            packing.closing = Closing::Decided(After::Close);
+        }
+    }
+
+    /// The update does not wait for the packing any more.
+    pub(super) fn forget_update_after_packing(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) {
+        let Some(packing) = &mut self.packing else {
+            return;
+        };
+        match packing.closing {
+            Closing::Asking(After::Update, dialog) => {
+                packing.closing = Closing::No;
+                window.close_dialog_by_id(dialog, cx);
+            }
+            Closing::Decided(After::Update) => packing.closing = Closing::No,
+            _ => {}
         }
     }
 
@@ -353,26 +428,41 @@ fn progress_text(step: &Step) -> String {
     }
 }
 
-fn ask_to_close(window: &mut Window, cx: &mut Context<MainView>) -> DialogId {
+fn ask_to_cancel(after: After, window: &mut Window, cx: &mut Context<MainView>) -> DialogId {
     let this = cx.weak_entity();
-    let answer = |closes| -> Act {
+    let answer = |cancels| -> Act {
         let this = this.clone();
         Rc::new(move |window, cx| {
-            this.update(cx, |this, cx| this.answer_closing(closes, window, cx))
+            this.update(cx, |this, cx| this.answer_closing(cancels, window, cx))
                 .ok();
         })
     };
+    let (id, text, cancel_id, confirm_id, confirm_label) = match after {
+        After::Close => (
+            "pack-close",
+            texts::close_packing_warning(),
+            "pack-close-continue",
+            "pack-close-cancel",
+            texts::cancel_packing_and_close(),
+        ),
+        After::Update => (
+            "update-packing",
+            texts::update_packing_warning(),
+            "update-packing-continue",
+            "update-packing-cancel",
+            texts::cancel_packing_and_update(),
+        ),
+    };
     let buttons = Buttons {
-        cancel_id: "pack-close-continue",
+        cancel_id,
         cancel_label: texts::go_on_packing(),
         cancel: answer(false),
         escape: answer(false),
-        confirm_id: "pack-close-cancel",
-        confirm_label: texts::cancel_packing_and_close(),
+        confirm_id,
+        confirm_label,
         confirm: answer(true),
     };
-    let (title, text) = (texts::close_packing(), texts::close_packing_warning());
-    dialog::ask("pack-close", title, text, buttons, window, cx)
+    dialog::ask(id, texts::still_packing(), text, buttons, window, cx)
 }
 
 fn suggested_name(root: &Path) -> String {

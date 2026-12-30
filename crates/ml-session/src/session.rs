@@ -183,6 +183,18 @@ impl Session {
         self.open_at(prepared.root, prepared.images, mode, prepared.last_index);
     }
 
+    /// Saves the open folder once more as the one opened last: another running app may
+    /// have saved its own since. In the trash, it is the folder of that. Does nothing
+    /// when no folder is open.
+    pub fn remember_folder(&self) {
+        if let Some(open) = self.outside.as_ref().or(self.open.as_ref()) {
+            self.writer.save_state(AppState {
+                last_folder: Some(open.folder.root.clone()),
+                ..AppState::default()
+            });
+        }
+    }
+
     /// Opens the images that were deleted from this folder, starting at the first
     /// one, and keeps the folder for `leave_trash`. The app does not remember the
     /// trash as the folder opened last. Does nothing in the trash and when no

@@ -21,6 +21,8 @@ $setupFailHash = "$target\installer\alweice-ml-0.0.2-fail-hash.exe"
 $setupFailLate = "$target\installer\alweice-ml-0.0.2-fail-late.exe"
 $setupApp = "$target\installer\alweice-ml-$AppVersion-setup.exe"
 
+$updateServer = "$target\test-app-1\debug\update-server.exe"
+
 $appFolder = "$env:LOCALAPPDATA\Programs\Alweice-ML"
 $exe = "$appFolder\alweice-ml.exe"
 $oldExe = "$exe.old"
@@ -159,6 +161,11 @@ function Assert-Reopened {
     Stop-Installed
 }
 
+# The app starts this one, so the test does not have its process.
+function Get-UpdateInstaller {
+    Get-Process -Name 'alweice-ml-0.0.2-setup*'
+}
+
 function Assert-Removed {
     # The uninstaller returns before its copy in the temporary folder is done.
     foreach ($path in $exe, $appFolder, $shortcut, "$localData\update", "HKCU:\$uninstallKey") {
@@ -292,6 +299,36 @@ Test -Installed 'V16 an update while the app closes' {
     Assert-Equal (Install-WhileClosing $setup2) 0 'exit code'
     Assert-Reopened
     Assert-Installed '0.0.2' $hash2
+}
+
+Test -Installed 'S5-V17 the app updates itself' {
+    $urlFile = Join-Path $target 'update-server.txt'
+    if (Test-Path $urlFile) { Remove-Item $urlFile }
+    $server = Start-Process $updateServer -ArgumentList '0.0.2', "`"$setup2`"", "`"$urlFile`"" -PassThru
+    try {
+        Wait-Until 'the update server is ready' { Test-Path $urlFile }
+        $env:ALWEICE_ML_UPDATE_URL = Get-Content $urlFile -Raw
+        $app = Start-Process $exe -ArgumentList '--update' -PassThru
+        # Without reading the handle now, ExitCode can be empty later.
+        $null = $app.Handle
+        # The app goes on for a moment after it started the installer. An installer that
+        # does not wait would find it open and fail.
+        Wait-Until 'the app has ended' { $app.HasExited }
+        Assert-Equal $app.ExitCode 0 'exit code of the app'
+        Wait-Until 'the program is replaced' {
+            # The file can be missing or in use for a moment.
+            try { (Get-FileHash $exe).Hash -eq $hash2 } catch { $false }
+        }
+        Assert-Reopened
+        Wait-Until 'the installer has ended' { -not (Get-UpdateInstaller) }
+        Assert-Installed '0.0.2' $hash2
+        Assert-UserFiles
+    } finally {
+        $server.Kill()
+        $env:ALWEICE_ML_UPDATE_URL = $null
+        # It is not a silent one, so it can still show an error and wait.
+        foreach ($process in @(Get-UpdateInstaller)) { $process.Kill() }
+    }
 }
 
 Test -Installed 'V17 an update while the program file is locked' {

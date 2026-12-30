@@ -40,7 +40,7 @@ impl Screen<'_> {
     }
 
     /// Whether the list is open and has this item.
-    fn has_item(&mut self, title: &str) -> bool {
+    pub fn has_item(&mut self, title: &str) -> bool {
         self.frame(|window, _| item(window, title).is_some())
     }
 

@@ -13,13 +13,14 @@ use gpui_kit::component::{ActiveTheme, Selectable, Sizable, WindowExt};
 use gpui_kit::prelude::*;
 use gpui_kit::{
     AnyElement, App, Context, Div, ElementId, FocusHandle, Pixels, SharedString, Stateful,
-    Subscription, TestSupportExt, Window, div, px,
+    Subscription, TestSupportExt, WeakEntity, Window, div, px,
 };
 use ml_files::save_language;
 
 use crate::dialog::{Act, Buttons, on_enter};
 use crate::keys::{Command, Keys};
 use crate::language::{Language, language, set_language};
+use crate::main_view::{MainView, about_update};
 use crate::mode_view::ModeView;
 use crate::texts;
 
@@ -32,15 +33,17 @@ const MAX_HEIGHT: Pixels = px(480.0);
 const NAME: &str = "Alweice-ML";
 const GITHUB: &str = "https://github.com/always0537/alweice-ml";
 
-/// `file` is where the settings are saved. `close` has to close the dialog.
+/// `file` is where the settings are saved. `main_view` knows about updates. `close` has
+/// to close the dialog.
 pub fn open(
     modes: Vec<Arc<dyn ModeView>>,
     file: PathBuf,
+    main_view: WeakEntity<MainView>,
     close: Act,
     window: &mut Window,
     cx: &mut App,
 ) {
-    let settings = cx.new(|cx| Settings::new(modes, file, window, cx));
+    let settings = cx.new(|cx| Settings::new(modes, file, main_view, window, cx));
     let save: Act = Rc::new({
         let (settings, close) = (settings.clone(), close.clone());
         move |window, cx| {
@@ -114,6 +117,7 @@ impl Tab {
 struct Settings {
     modes: Vec<Arc<dyn ModeView>>,
     file: PathBuf,
+    main_view: WeakEntity<MainView>,
     tab: Tab,
     /// Why the language was not saved.
     language_problem: Option<String>,
@@ -130,6 +134,7 @@ impl Settings {
     fn new(
         modes: Vec<Arc<dyn ModeView>>,
         file: PathBuf,
+        main_view: WeakEntity<MainView>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -142,6 +147,7 @@ impl Settings {
             save_problem: None,
             modes,
             file,
+            main_view,
             tab: Tab::General,
             language_problem: None,
         }
@@ -198,15 +204,23 @@ impl Settings {
             .into_any_element()
     }
 
-    fn about(&self) -> AnyElement {
-        let version = texts::version(env!("CARGO_PKG_VERSION"));
+    fn about(&self, cx: &App) -> AnyElement {
+        let main_view = self.main_view.upgrade();
+        let version = main_view.as_ref().map(|main_view| {
+            let version = texts::version(&main_view.read(cx).version());
+            line("about-version", version).test_support()
+        });
         div()
             .flex()
             .flex_col()
             .items_start()
             .gap_2()
             .child(line("about-name", NAME).test_support())
-            .child(line("about-version", version).test_support())
+            .children(version)
+            .children(main_view.map(|main_view| {
+                let keys_changed = self.draft.is_changed(Keys::current(cx));
+                about_update(&main_view, keys_changed, cx)
+            }))
             .child(line("about-license", texts::license()).test_support())
             .child(
                 // The link of the components cannot be used with the keyboard.
@@ -224,7 +238,7 @@ impl Render for Settings {
         let content = match self.tab {
             Tab::General => self.general(cx),
             Tab::Shortcuts => self.shortcuts(cx),
-            Tab::About => self.about(),
+            Tab::About => self.about(cx),
         };
         div()
             .flex()

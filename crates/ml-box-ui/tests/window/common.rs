@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
@@ -20,7 +20,10 @@ use ml_label::{BoxLabels, LabelBox};
 use ml_session::{Fit, Mode, ModeId, Saver};
 use ml_ui::keys::Command;
 use ml_ui::view::{self, View};
-use ml_ui::{Desk, Files, Language, MainView, ModeView, Work, set_language};
+use ml_ui::{
+    Check, Desk, Files, Language, MainView, ModeView, Problem, Release, Start, Updates, Version,
+    Work, set_language,
+};
 use tempfile::TempDir;
 
 /// The size of the images, unless a test needs another one.
@@ -156,12 +159,55 @@ impl ModeView for TestMode {
     }
 }
 
+/// The app is the newest one until a test says otherwise. Nothing here reaches the
+/// network or starts anything.
+#[derive(Default)]
+pub struct FakeUpdates {
+    has_newer: AtomicBool,
+}
+
+impl FakeUpdates {
+    pub fn publish(&self) {
+        self.has_newer.store(true, Ordering::Relaxed);
+    }
+}
+
+impl Updates for FakeUpdates {
+    fn current(&self) -> &Version {
+        const { &Version::new(1, 2, 3) }
+    }
+
+    fn check(&self) -> Result<Check, Problem> {
+        Ok(if self.has_newer.load(Ordering::Relaxed) {
+            let version = Version::new(1, 3, 0);
+            Check::New(Release { version })
+        } else {
+            Check::UpToDate
+        })
+    }
+
+    fn download(
+        &self,
+        _: &Release,
+        _: &AtomicBool,
+        _: &dyn Fn(u64, u64),
+    ) -> Result<Start, Problem> {
+        assert!(self.has_newer.load(Ordering::Relaxed), "nothing is newer");
+        Ok(Box::new(|| Ok(())))
+    }
+
+    fn is_alone(&self) -> bool {
+        true
+    }
+}
+
 pub struct Screen<'a> {
     pub cx: &'a mut TestAppContext,
     window: AnyWindowHandle,
     folder: PathBuf,
     saver: Arc<Mutex<Option<Saver>>>,
     lists: Arc<AtomicUsize>,
+    pub updates: Arc<FakeUpdates>,
     /// The size of the images.
     image: (u32, u32),
     /// Where the picture is on the canvas.
@@ -213,8 +259,9 @@ impl<'a> Screen<'a> {
             saver: saver.clone(),
             lists: lists.clone(),
         });
+        let updates = Arc::<FakeUpdates>::default();
         let window = cx.open_window(size(px(window.0), px(window.1)), |window, cx| {
-            let view = cx.new(|cx| MainView::new(vec![mode], files, window, cx));
+            let view = cx.new(|cx| MainView::new(vec![mode], files, updates.clone(), window, cx));
             Root::new(view, window, cx)
         });
         cx.run_until_parked();
@@ -224,6 +271,7 @@ impl<'a> Screen<'a> {
             folder: folder.to_path_buf(),
             saver,
             lists,
+            updates,
             image,
             view: View {
                 scale: 1.0,
@@ -499,6 +547,10 @@ impl<'a> Screen<'a> {
             self.cx.executor().advance_clock(Duration::from_secs(1));
             self.cx.run_until_parked();
         }
+    }
+
+    pub fn is_gone(&self) -> bool {
+        self.cx.windows().is_empty()
     }
 
     /// The way the user closes it. Everything is written after that.

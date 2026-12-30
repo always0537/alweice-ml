@@ -4,6 +4,7 @@
 mod common;
 mod deleting;
 mod fake_mode;
+mod fake_updates;
 mod language;
 mod listing;
 mod modes;
@@ -17,5 +18,6 @@ mod settings;
 mod thumbnails;
 mod trash;
 mod unsaved;
+mod updating;
 mod work;
 mod work_time;

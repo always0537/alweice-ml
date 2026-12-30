@@ -61,9 +61,14 @@ impl MainView {
             }))
             .children(self.pack_tools(cx))
             .child(
-                tool("toolbar-settings", texts::settings())
-                    .icon(IconName::Settings)
-                    .on_click(Self::on_free(cx, Self::open_settings)),
+                div()
+                    .relative()
+                    .child(
+                        tool("toolbar-settings", self.settings_text())
+                            .icon(IconName::Settings)
+                            .on_click(Self::on_free(cx, Self::open_settings)),
+                    )
+                    .children(self.settings_badge(cx)),
             )
             .child(
                 tool("toolbar-right-panel", right_text)

@@ -153,11 +153,11 @@ impl MainView {
             if window.window_handle() != own_window {
                 return;
             }
-            let is_moving = this.update(cx, |this, cx| {
+            let is_covered = this.update(cx, |this, cx| {
                 this.touch(cx);
-                this.moving.is_some()
+                this.moving.is_some() || this.updating.is_installing()
             });
-            if is_moving.unwrap_or(false) {
+            if is_covered.unwrap_or(false) {
                 cx.stop_propagation();
                 return;
             }

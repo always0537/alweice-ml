@@ -3,6 +3,7 @@
 pub mod running;
 #[cfg(test)]
 mod tests;
+mod updates;
 
 use std::borrow::Cow;
 use std::path::PathBuf;
@@ -14,7 +15,9 @@ use gpui_kit::{App, AssetSource, Entity, Result, SharedString, Window};
 use ml_mode_attr::AttrMode;
 use ml_mode_box::BoxMode;
 use ml_mode_char::CharMode;
-use ml_ui::{Files, MainView, ModeView};
+use ml_ui::{Files, MainView, ModeView, Updates};
+
+pub use updates::OnlineUpdates;
 
 icon_assets!(
     MoreIcons,
@@ -75,6 +78,17 @@ pub fn settings_file(app_data: impl Into<PathBuf>) -> PathBuf {
     app_data.into().join("Alweice-ML").join("settings.json")
 }
 
-pub fn main_view(files: Files, window: &mut Window, cx: &mut App) -> Entity<MainView> {
-    cx.new(|cx| MainView::new(modes(), files, window, cx))
+/// `local_app_data` is the value of the environment variable `LOCALAPPDATA`. The
+/// uninstaller removes this folder.
+pub fn update_folder(local_app_data: impl Into<PathBuf>) -> PathBuf {
+    local_app_data.into().join("Alweice-ML").join("update")
+}
+
+pub fn main_view(
+    files: Files,
+    updates: Arc<dyn Updates>,
+    window: &mut Window,
+    cx: &mut App,
+) -> Entity<MainView> {
+    cx.new(|cx| MainView::new(modes(), files, updates, window, cx))
 }

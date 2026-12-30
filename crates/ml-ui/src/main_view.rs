@@ -4,9 +4,12 @@ mod moving_files;
 mod notice;
 mod opening;
 mod packing;
+#[cfg(test)]
+mod test_screen;
 mod toolbar;
 mod trash;
 mod unsaved;
+mod updating;
 mod work_time;
 mod working;
 
@@ -35,14 +38,17 @@ use crate::mode_view::ModeView;
 use crate::settings;
 use crate::texts;
 use crate::thumbnails::{Empty, List, Picked, Thumbnails};
+use crate::updates::Updates;
 
 pub use notice::show as show_notice;
+pub use updating::about as about_update;
 
 use moving_files::{Deleted, Moving};
 use opening::Scanning;
 use packing::Packing;
 use toolbar::tool;
 use trash::Outside;
+use updating::Updating;
 use work_time::WorkTime;
 use working::Working;
 
@@ -83,6 +89,7 @@ pub struct MainView {
     scanning: Option<Scanning>,
     moving: Option<Moving>,
     packing: Option<Packing>,
+    updating: Updating,
     /// What was deleted since the folder was opened and can be restored, the last one
     /// at the end.
     deleted: Vec<Deleted>,
@@ -100,6 +107,7 @@ impl MainView {
     pub fn new(
         modes: Vec<Arc<dyn ModeView>>,
         files: Files,
+        updates: Arc<dyn Updates>,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Self {
@@ -145,6 +153,7 @@ impl MainView {
         let quit = cx.on_app_quit(|this, cx| {
             // Nothing waits for it to stop. What it may leave behind is never packed.
             this.cancel_packing(cx);
+            this.updating.cancel_download();
             this.save_place_outside();
             this.save_all_time(cx);
             this.session.finish();
@@ -166,6 +175,7 @@ impl MainView {
             scanning: None,
             moving: None,
             packing: None,
+            updating: Updating::new(updates),
             deleted: Vec::new(),
             lost_labels: Vec::new(),
             time: WorkTime::default(),
@@ -175,17 +185,21 @@ impl MainView {
         };
         this.watch_failed_saves(window, cx);
         Self::count_time(cx);
+        Self::check_after_start(window, cx);
         if let Some(folder) = this.session.folder_to_reopen() {
             this.open_folder(folder, window, cx);
         }
         this
     }
 
-    /// Whether a folder is on its way or files are being moved. Nothing else may
-    /// happen meanwhile: the position of the new folder is read before it opens, so
-    /// moving in the same folder now would be undone.
+    /// Whether a folder is on its way, files are being moved or an update installs.
+    /// Nothing else may happen meanwhile: the position of the new folder is read before
+    /// it opens, so moving in the same folder now would be undone.
     fn is_busy(&self) -> bool {
-        self.system_dialog_open || self.scanning.is_some() || self.moving.is_some()
+        self.system_dialog_open
+            || self.scanning.is_some()
+            || self.moving.is_some()
+            || self.updating.is_installing()
     }
 
     /// A listener for a button or a key that does nothing while the window is busy.
@@ -218,10 +232,16 @@ impl MainView {
         settings::open(
             self.modes.clone(),
             self.settings_file.clone(),
+            cx.weak_entity(),
             self.dialog_closer(cx),
             window,
             cx,
         );
+    }
+
+    /// The version of the app that runs.
+    pub fn version(&self) -> String {
+        self.updating.current().to_string()
     }
 
     fn mode(&self) -> Option<&Arc<dyn ModeView>> {
@@ -441,5 +461,6 @@ impl Render for MainView {
             .child(div().flex_1().min_h_0().child(self.panels(cx)))
             .children(self.scan_screen(cx))
             .children(self.move_screen())
+            .children(self.update_screen(cx))
     }
 }

@@ -42,6 +42,7 @@ const ALLOWED: &[(&str, &[&str])] = &[
             "ml-update",
         ],
     ),
+    ("installer-test-app", &["ml-update"]),
 ];
 
 const WITHOUT_UI: &[&str] = &[

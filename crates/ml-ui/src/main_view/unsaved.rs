@@ -46,14 +46,20 @@ impl MainView {
             return;
         }
         let root = self.session.folder().map(|folder| folder.root.clone());
-        let text = move || format!("{}\n{}", texts::not_saved(), list(&files, root.as_deref()));
+        let text = move || not_saved(&files, root.as_deref());
         notice::show_failed_saves(text, window, cx);
     }
 
-    /// Whether the window can close. It cannot while files are being moved; it
-    /// closes after that. When a zip is being made or something is not saved, asks
-    /// the user.
+    /// Whether the window can close. It cannot while an update installs, which closes
+    /// it itself. It cannot while files are being moved either; it closes after that.
+    /// When a zip is being made or something is not saved, asks the user.
     pub(super) fn may_close(&mut self, window: &mut Window, cx: &mut Context<Self>) -> bool {
+        if self.updating.is_installing() {
+            return false;
+        }
+        self.close_instead_of_update();
+        // Without asking: it can be downloaded again.
+        self.stop_update(window, cx);
         // Before everything else: what is known about the images is not right until
         // their files have arrived.
         if self.close_after_move() {
@@ -62,10 +68,7 @@ impl MainView {
         if self.close_after_packing(window, cx) {
             return false;
         }
-        self.leave_trash(window, cx);
-        self.save_all_time(cx);
-        self.session.finish();
-        if self.failed_saves().is_none() {
+        if self.save_everything(window, cx).is_empty() {
             return true;
         }
         if self.asking_to_close {
@@ -75,6 +78,19 @@ impl MainView {
             self.ask_to_close(window, cx);
         }
         false
+    }
+
+    /// For when the app may end. Waits until everything was tried once, and returns the
+    /// files that could not be saved.
+    pub(super) fn save_everything(
+        &mut self,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Vec<PathBuf> {
+        self.leave_trash(window, cx);
+        self.save_all_time(cx);
+        self.session.finish();
+        self.session.saver().failures()
     }
 
     /// Like the user does it.
@@ -145,6 +161,10 @@ impl MainView {
         let root = self.session.folder().map(|folder| folder.root.as_path());
         (!files.is_empty()).then(|| list(&files, root))
     }
+}
+
+pub(super) fn not_saved(files: &[PathBuf], root: Option<&Path>) -> String {
+    format!("{}\n{}", texts::not_saved(), list(files, root))
 }
 
 /// One file per line, and how many more there are.

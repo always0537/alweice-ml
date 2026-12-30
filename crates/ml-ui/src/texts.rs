@@ -7,6 +7,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use ml_files::ImageFile;
+use ml_update::{Problem, Version};
 
 use crate::keys::Command;
 use crate::language::{Language, plural, text, with_key};
@@ -216,7 +217,7 @@ pub fn packing_cancelled() -> &'static str {
     text("已取消打包", "Packing was cancelled")
 }
 
-pub fn close_packing() -> &'static str {
+pub fn still_packing() -> &'static str {
     text("還在打包", "Still packing")
 }
 
@@ -225,6 +226,17 @@ pub fn close_packing_warning() -> &'static str {
         "現在關閉會取消打包，不會留下沒做完的檔案。",
         "If you close now, packing is cancelled. No unfinished file is left behind.",
     )
+}
+
+pub fn update_packing_warning() -> &'static str {
+    text(
+        "更新要先取消打包，不會留下沒做完的檔案。",
+        "To update, packing has to be cancelled. No unfinished file is left behind.",
+    )
+}
+
+pub fn cancel_packing_and_update() -> &'static str {
+    text("取消打包並更新", "Cancel packing and update")
 }
 
 pub fn go_on_packing() -> &'static str {
@@ -253,6 +265,146 @@ pub fn close() -> &'static str {
 
 pub fn settings() -> &'static str {
     text("設定", "Settings")
+}
+
+pub fn settings_with_update(version: &Version) -> String {
+    text_format!(
+        "設定（有新版本 {version}）",
+        "Settings (version {version} is available)"
+    )
+}
+
+pub fn check_for_updates() -> &'static str {
+    text("檢查更新", "Check for updates")
+}
+
+pub fn checking_for_updates() -> &'static str {
+    text("檢查中…", "Checking…")
+}
+
+pub fn up_to_date() -> &'static str {
+    text("目前為最新版本", "This is the newest version")
+}
+
+pub fn not_checked(reason: &str) -> String {
+    text_format!(
+        "無法檢查更新：{reason}",
+        "Updates could not be checked: {reason}"
+    )
+}
+
+pub fn new_version(version: &Version) -> String {
+    text_format!("有新版本 {version}", "Version {version} is available")
+}
+
+pub fn update_now() -> &'static str {
+    text("立即更新", "Update now")
+}
+
+/// `amount` is how much is there already.
+pub fn downloading(version: &Version, amount: &str) -> String {
+    text_format!(
+        "正在下載 {version}：{amount}",
+        "Downloading {version}: {amount}"
+    )
+}
+
+pub fn downloaded(version: &Version) -> String {
+    text_format!(
+        "已下載 {version}，關掉開著的視窗、等目前的工作做完就會安裝",
+        "Version {version} is downloaded. It is installed once the open dialogs are closed and the current work is done"
+    )
+}
+
+pub fn installing() -> &'static str {
+    text(
+        "正在存檔並啟動安裝…",
+        "Saving everything and starting the installer…",
+    )
+}
+
+pub fn others_open() -> &'static str {
+    text(
+        "還有別的 Alweice-ML 開著",
+        "Another Alweice-ML is still open",
+    )
+}
+
+pub fn close_others() -> &'static str {
+    text(
+        "請先關掉其他的 Alweice-ML 視窗，再按「重試」。",
+        "Close the other Alweice-ML windows first, then press “Try again”.",
+    )
+}
+
+pub fn cancel_update() -> &'static str {
+    text("取消更新", "Cancel the update")
+}
+
+pub fn not_updated(reason: &str) -> String {
+    text_format!("沒有更新：{reason}", "Not updated: {reason}")
+}
+
+pub fn keys_not_saved() -> &'static str {
+    text(
+        "快捷鍵的改動還沒儲存",
+        "The changed shortcuts are not saved yet",
+    )
+}
+
+/// Why a check for updates failed. A check never fails with the last two.
+pub fn check_problem(problem: &Problem) -> String {
+    let text = match problem {
+        Problem::Offline(reason) => {
+            return text_format!(
+                "連不上更新的網站：{reason}",
+                "The site with the updates cannot be reached: {reason}"
+            );
+        }
+        Problem::Io(reason) => reason,
+        Problem::NoKey => no_update_key(),
+        Problem::NotFound => text("找不到已經發佈的版本", "No published version was found"),
+        Problem::Invalid => text(
+            "更新的網站回的內容不對",
+            "The site with the updates gave a wrong answer",
+        ),
+        Problem::NoSpace => disk_full(),
+        Problem::Cancelled => cancel(),
+    };
+    text.to_string()
+}
+
+/// Why an update stopped.
+pub fn update_problem(problem: &Problem) -> String {
+    let text = match problem {
+        Problem::Offline(reason) => {
+            return text_format!("下載中斷：{reason}", "The download broke off: {reason}");
+        }
+        Problem::Io(reason) => reason,
+        Problem::NoKey => no_update_key(),
+        Problem::NotFound => text(
+            "找不到這個版本的安裝檔",
+            "The installer of this version was not found",
+        ),
+        Problem::Invalid => text(
+            "下載的檔案不完整或被改過，沒有安裝",
+            "The downloaded file is incomplete or was changed, so it was not installed",
+        ),
+        Problem::NoSpace => disk_full(),
+        Problem::Cancelled => cancel(),
+    };
+    text.to_string()
+}
+
+fn no_update_key() -> &'static str {
+    text(
+        "這個版本沒有更新用的金鑰，請到下載頁手動安裝",
+        "This version has no key for updates. Install the new one from the download page",
+    )
+}
+
+fn disk_full() -> &'static str {
+    text("磁碟空間不夠", "The disk is full")
 }
 
 pub fn general() -> &'static str {

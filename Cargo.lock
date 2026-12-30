@@ -3877,6 +3877,10 @@ dependencies = [
 name = "installer-test-app"
 version = "0.1.0"
 dependencies = [
+ "base64 0.23.1",
+ "ed25519-dalek",
+ "ml-update",
+ "sha2",
  "windows-sys 0.61.2",
 ]
 
@@ -4513,6 +4517,7 @@ dependencies = [
  "ml-mode-box",
  "ml-mode-char",
  "ml-ui",
+ "ml-update",
  "serde_json",
  "tempfile",
  "windows-sys 0.61.2",
@@ -4607,6 +4612,7 @@ dependencies = [
  "ml-files",
  "ml-image",
  "ml-session",
+ "ml-update",
  "tempfile",
  "zip",
 ]

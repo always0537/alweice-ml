@@ -2,7 +2,7 @@
 
 use std::cell::{Cell, RefCell};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -46,6 +46,7 @@ pub struct Log {
     keys: Arc<Mutex<Vec<String>>>,
     seen: Arc<Mutex<Vec<Vec<usize>>>>,
     takes_i: Arc<AtomicBool>,
+    cancels: Arc<AtomicUsize>,
     /// Of all works, also of those that are gone.
     seats: Arc<Mutex<Vec<WeakEntity<Seat>>>>,
     main_view: Arc<Mutex<Option<WeakEntity<MainView>>>>,
@@ -65,6 +66,11 @@ impl Log {
     /// The visible thumbnails a work was told of since the last time.
     pub fn take_seen(&self) -> Vec<Vec<usize>> {
         std::mem::take(&mut *self.seen.lock().unwrap())
+    }
+
+    /// How many times a tool had to drop what it was doing.
+    pub fn cancels(&self) -> usize {
+        self.cancels.load(Ordering::Relaxed)
     }
 
     /// Whether the works handle `i`, which is also a key of the main window.
@@ -420,7 +426,9 @@ impl Tool for FakeTool {
 
     fn right_click(&self, _: Point, _: &Place, _: &mut Window, _: &mut App) {}
 
-    fn cancel(&self, _: &mut App) {}
+    fn cancel(&self, _: &mut App) {
+        self.log.cancels.fetch_add(1, Ordering::Relaxed);
+    }
 
     fn mouse_left(&self, _: &mut App) {}
 
