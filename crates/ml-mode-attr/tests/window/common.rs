@@ -10,16 +10,15 @@ use gpui_kit::base::Root;
 use gpui_kit::prelude::*;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{
-    AnyWindowHandle, App, Bounds, ElementId, Pixels, ScrollDelta, TestAppContext,
-    VisualTestContext, Window, point, px, size,
+    AnyWindowHandle, App, ElementId, ScrollDelta, TestAppContext, VisualTestContext, Window, point,
+    px, size,
 };
 use image::{Rgb, RgbImage};
 use ml_mode_attr::AttrMode;
 use ml_session::{Fit, Mode, ModeId, Saver};
 use ml_ui::keys::Command;
 use ml_ui::{
-    Check, Desk, Files, Language, MainView, ModeView, Problem, Release, Start, Updates, Version,
-    Work, set_language,
+    Check, Desk, Files, MainView, ModeView, Problem, Release, Start, Updates, Version, Work,
 };
 use tempfile::TempDir;
 
@@ -71,7 +70,6 @@ pub fn label_files(folder: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
 }
 
 struct TestMode {
-    before_start: fn(&Path),
     saver: Arc<Mutex<Option<Saver>>>,
 }
 
@@ -107,7 +105,6 @@ impl ModeView for TestMode {
     }
 
     fn start(&self, desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work> {
-        (self.before_start)(&desk.root);
         *self.saver.lock().unwrap() = Some(desk.saver.clone());
         AttrMode.start(desk, window, cx)
     }
@@ -147,15 +144,6 @@ pub struct Screen<'a> {
 
 impl<'a> Screen<'a> {
     pub fn open(place: &Place, folder: &Path, cx: &'a mut TestAppContext) -> Self {
-        Self::open_after(|_| (), place, folder, cx)
-    }
-
-    pub fn open_after(
-        before_start: fn(&Path),
-        place: &Place,
-        folder: &Path,
-        cx: &'a mut TestAppContext,
-    ) -> Self {
         // The thread that saves is not one of the test.
         cx.executor().allow_parking();
         cx.update(gpui_kit::init);
@@ -167,7 +155,6 @@ impl<'a> Screen<'a> {
         };
         let saver = Arc::new(Mutex::new(None));
         let mode = Arc::new(TestMode {
-            before_start,
             saver: saver.clone(),
         });
         let updates = Arc::new(NoUpdates);
@@ -240,10 +227,6 @@ impl<'a> Screen<'a> {
         self.frame(|window, _| window.try_find(id).is_some())
     }
 
-    pub fn bounds(&mut self, id: impl Into<ElementId>) -> Bounds<Pixels> {
-        self.frame(|window, _| window.find(id).bounds())
-    }
-
     pub fn is_enabled(&mut self, id: impl Into<ElementId>) -> bool {
         self.frame(|window, _| window.find(id).disabled()) != Some(true)
     }
@@ -270,11 +253,6 @@ impl<'a> Screen<'a> {
             })
             .collect();
         assert_eq!(chosen, expected);
-    }
-
-    pub fn set_language(&mut self, language: Language) {
-        self.cx.update(|cx| set_language(language, cx));
-        self.cx.run_until_parked();
     }
 
     #[track_caller]

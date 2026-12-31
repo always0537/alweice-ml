@@ -20,7 +20,15 @@ fn only_the_line_of_the_same_version_passes() {
 #[test]
 fn versions_with_unusual_numbers_fail() {
     check_version_format("0.10.65535").unwrap();
-    for version in ["", "1.2.3.4", "1.02.3", "1.+2.3", "1.2.65536"] {
+    for version in [
+        "",
+        "1.2",
+        "v1.2.3",
+        "1.2.3.4",
+        "1.02.3",
+        "1.+2.3",
+        "1.2.65536",
+    ] {
         assert!(check_version_format(version).is_err(), "{version}");
     }
 }

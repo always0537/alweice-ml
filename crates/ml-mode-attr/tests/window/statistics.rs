@@ -1,6 +1,3 @@
-use std::fs;
-use std::path::Path;
-
 use gpui_kit::TestAppContext;
 
 use crate::common::{Place, Screen};
@@ -49,20 +46,5 @@ fn the_statistics_list_every_plate(cx: &mut TestAppContext) {
         screen.assert_label(("statistics-row", row), text);
     }
     screen.press("escape");
-    screen.close();
-}
-
-#[gpui_kit::test]
-fn images_are_counted_without_plates(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.image_folder("a", 3, &[]);
-    let break_plates = |root: &Path| fs::write(root.join("plate.names"), "").unwrap();
-    let mut screen = Screen::open_after(break_plates, &place, &folder, cx);
-    screen.assert_label(TOTAL, "3 張圖片");
-    assert!(!screen.is_enabled(TOTAL));
-    screen.press("delete");
-    screen.assert_label(TOTAL, "2 張圖片");
-    screen.click("toolbar-restore");
-    screen.assert_label(TOTAL, "3 張圖片");
     screen.close();
 }

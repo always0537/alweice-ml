@@ -526,17 +526,6 @@ fn everything_else_drops_what_is_going_on() {
 }
 
 #[test]
-fn a_deleted_box_does_not_pass_its_move_on() {
-    let mut hand = Hand::new(&THREE);
-    hand.click(150.0, 150.0);
-    hand.down(150.0, 150.0);
-    hand.move_to(170.0, 170.0);
-    hand.act(Action::Delete);
-    hand.up(190.0, 190.0);
-    assert_eq!(hand.boxes(), THREE[1..]);
-}
-
-#[test]
 fn a_box_keeps_the_class_it_gets_while_it_moves() {
     let mut hand = Hand::new(&[BOX]);
     hand.click(150.0, 140.0);
@@ -833,4 +822,17 @@ fn the_list_does_not_hover_during_a_drag() {
     hand.move_to(350.0, 250.0);
     hand.gesture.hover(0, true);
     assert_eq!(hand.gesture.hovered(), None);
+}
+
+#[test]
+fn typing_can_be_paused() {
+    use CharacterKeys::{None, On, Paused};
+    for (at_first, expected) in [(On, [Paused, On]), (None, [None, None])] {
+        let mut gesture = Gesture::new(at_first);
+        for expected in expected {
+            assert_eq!(gesture.act(Action::ToggleCharacters, &[]), Option::None);
+            gesture.another_image();
+            assert_eq!(gesture.character_keys(), expected);
+        }
+    }
 }

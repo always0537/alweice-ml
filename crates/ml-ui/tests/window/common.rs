@@ -16,7 +16,7 @@ use gpui_kit::{
 use image::{ImageFormat, Rgb, RgbImage};
 use ml_files::{AppState, folder_key, load_state, save_state};
 use ml_session::ModeId;
-use ml_ui::{Files, Language, MainView, set_language};
+use ml_ui::{Files, MainView};
 use tempfile::TempDir;
 
 pub use crate::fake_mode::{ALWAYS, MODE_FILE, NEEDS_FILE};
@@ -191,11 +191,6 @@ impl<'a> Screen<'a> {
             thread::yield_now();
             self.cx.run_until_parked();
         }
-    }
-
-    pub fn set_language(&mut self, language: Language) {
-        self.cx.update(|cx| set_language(language, cx));
-        self.cx.run_until_parked();
     }
 
     pub fn close_notice(&mut self, id: &'static str) {

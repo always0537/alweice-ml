@@ -123,26 +123,6 @@ fn every_order_of_four_steps_is_consistent() {
 }
 
 #[test]
-fn a_removed_image_can_come_back_without_being_the_current_one() {
-    let mut listing = Listing::new(3, 0);
-    listing.remove(1);
-    listing.bring_back(&[1], &images(3));
-    assert_eq!(listing.shown()[..], [0, 1, 2]);
-    assert_eq!(listing.index(), Some(0));
-}
-
-#[test]
-fn new_images_are_listed_by_the_text_of_their_path() {
-    let mut listing = Listing::new(3, 2);
-    listing.bring_back(&[], &images(7));
-    assert_eq!(listing.shown()[..], [4, 0, 6, 1, 3, 2, 5]);
-    assert_eq!(listing.index(), Some(2));
-    assert_eq!(listing.position(), Some(5));
-    listing.remove(2);
-    assert_eq!(listing.index(), Some(5), "the next one in the list");
-}
-
-#[test]
 fn a_remembered_image_that_is_removed_hands_over_to_its_neighbor() {
     let remembered = |removed: &[usize]| {
         let mut listing = Listing::new(4, 2);

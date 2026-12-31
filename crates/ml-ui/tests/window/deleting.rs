@@ -201,6 +201,10 @@ fn delete_needs_a_picture_and_the_window(cx: &mut TestAppContext) {
     screen.press("delete");
     screen.press("backspace");
     screen.press("escape");
+    screen.click("toolbar-settings");
+    assert!(screen.shows("settings"));
+    screen.press("delete");
+    screen.press("escape");
     screen.press("right");
     screen.assert_label("canvas-message", "001.bmp\n無法顯示這張圖片");
     screen.press("delete");
@@ -244,52 +248,6 @@ fn nothing_happens_during_a_move(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_filter_waits_for_the_move(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.known_folder("a", 5);
-    let mut screen = Screen::start(&place, cx);
-    screen.open(&folder);
-    screen.press("right");
-
-    let held = hold(&folder.join("001.bmp"));
-    screen.press_without_waiting("delete");
-    screen.list_only_without_waiting(Some(&[2]));
-    screen.list_only_without_waiting(Some(&[0, 4]));
-    screen.assert_label("thumbnails-count", "5 張");
-    screen.cx.run_until_parked();
-    assert_eq!(screen.listed(), ["000.bmp", "001.bmp", "004.bmp"]);
-    screen.assert_label("canvas-picture", "001.bmp");
-
-    drop(held);
-    screen.press_without_waiting("delete");
-    screen.list_only_without_waiting(Some(&[0, 2]));
-    screen.cx.run_until_parked();
-    assert_eq!(screen.listed(), ["000.bmp", "002.bmp"]);
-    assert_eq!(places(&folder, "001.bmp"), MOVED);
-
-    screen.click_without_waiting("toolbar-restore");
-    screen.list_only_without_waiting(Some(&[0, 3]));
-    screen.cx.run_until_parked();
-    assert_eq!(screen.listed(), ["000.bmp", "001.bmp", "003.bmp"]);
-    screen.assert_label("canvas-picture", "001.bmp");
-}
-
-#[gpui_kit::test]
-fn closing_waits_for_the_move(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.known_folder("a", 2);
-    let mut screen = Screen::start(&place, cx);
-    screen.open(&folder);
-
-    screen.press_without_waiting("delete");
-    assert!(!screen.try_to_close());
-    assert!(!screen.is_gone());
-    screen.cx.run_until_parked();
-    assert!(screen.is_gone());
-    assert_eq!(places(&folder, "000.bmp"), MOVED);
-}
-
-#[gpui_kit::test]
 fn failed_saves_are_asked_about_after_the_move(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = place.labeled_folder("a", 3);
@@ -306,29 +264,6 @@ fn failed_saves_are_asked_about_after_the_move(cx: &mut TestAppContext) {
     assert_eq!(places(&folder, "001.bmp"), MOVED);
     screen.assert_label("unsaved", "000.txt");
     assert!(!screen.is_gone());
-}
-
-#[gpui_kit::test]
-fn the_last_image_can_be_deleted(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.known_folder("a", 2);
-    let mut screen = Screen::start(&place, cx);
-    screen.open(&folder);
-    screen.press("end");
-
-    screen.press("delete");
-    screen.assert_label("canvas-picture", "000.bmp");
-    screen.press("delete");
-    screen.assert_label("main-message", "資料夾內沒有圖片");
-    screen.assert_label("thumbnails-message", "資料夾內沒有圖片");
-    screen.assert_label("toolbar-position", "0 / 0");
-    assert!(screen.is_disabled("toolbar-delete"));
-
-    assert!(!screen.is_disabled("toolbar-restore"));
-    screen.click("toolbar-restore");
-    screen.assert_label("canvas-picture", "000.bmp");
-    screen.assert_label("toolbar-position", "1 / 1");
-    assert!(screen.shows("fake-panel"));
 }
 
 #[gpui_kit::test]

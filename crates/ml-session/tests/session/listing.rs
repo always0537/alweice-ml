@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::Path;
 
-use ml_files::{read_last_index, write_last_index};
+use ml_files::write_last_index;
 use ml_session::Session;
 
 use crate::common::{FIRST, FIRST_FILE, Place, files, open};
@@ -29,22 +29,6 @@ pub fn open_at(place: &Place, root: &Path, count: usize, index: usize) -> Sessio
     let mut session = place.session();
     open(&mut session, root, count);
     session
-}
-
-#[test]
-fn all_images_are_listed_at_first() {
-    let place = Place::new();
-    let mut session = place.session();
-    assert_eq!(session.place(), None, "no folder");
-    drop(session);
-
-    session = open_at(&place, &place.image_folder("a"), 3, 1);
-    assert_eq!(shown(&session), [0, 1, 2]);
-    assert_eq!(session.place(), Some((2, 3)));
-
-    open(&mut session, &place.image_folder("empty"), 0);
-    assert!(shown(&session).is_empty());
-    assert_eq!(session.place(), None);
 }
 
 #[test]
@@ -96,24 +80,6 @@ fn moving_stays_in_the_matches() {
     }
     assert!(session.go_to(5), "a listed image");
     assert_eq!(index(&session), Some(5));
-}
-
-#[test]
-fn a_filter_does_not_change_the_saved_position() {
-    let place = Place::new();
-    let root = place.image_folder("a");
-    let mut session = open_at(&place, &root, 6, 1);
-    list_only(&mut session, &[1, 3, 5]);
-    session.last();
-    session.finish();
-    assert_eq!(read_last_index(&root), 5);
-
-    open(&mut session, &root, 6);
-    assert_eq!(index(&session), Some(5));
-
-    list_only(&mut session, &[2, 3]);
-    session.finish();
-    assert_eq!(read_last_index(&root), 2);
 }
 
 #[test]

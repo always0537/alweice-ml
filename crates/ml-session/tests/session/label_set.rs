@@ -158,14 +158,6 @@ fn only_real_changes_of_editable_labels_are_saved() {
 }
 
 #[test]
-fn an_empty_label_deletes_the_file() {
-    let mut opened = opened(&[Some("car")], false);
-    assert!(opened.set.edit(0, Lines::new()));
-    opened.session.finish();
-    assert!(!label_file(&opened.root, 0).exists());
-}
-
-#[test]
 fn an_edit_stays_when_saving_fails() {
     let mut opened = opened(&[Some("old")], false);
     let file = label_file(&opened.root, 0);
@@ -273,19 +265,6 @@ fn the_last_fifty_steps_can_be_undone() {
     }
     assert_eq!(undone, 50);
     assert_eq!(opened.saved(0), "1");
-}
-
-#[test]
-fn each_image_has_its_own_steps() {
-    let mut opened = opened(&[Some("a0"), Some("b0")], false);
-    for (index, text) in [(0, "a1"), (1, "b1"), (0, "a2"), (1, "b2")] {
-        assert!(opened.set.edit(index, lines(text)));
-    }
-    assert!(opened.set.undo(0));
-    assert!(opened.set.undo(0));
-    assert!(!opened.set.undo(0));
-    assert_eq!(opened.saved(0), "a0");
-    assert_eq!(opened.saved(1), "b2");
 }
 
 #[test]

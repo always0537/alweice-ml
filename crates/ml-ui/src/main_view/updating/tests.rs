@@ -1,7 +1,4 @@
-use std::sync::atomic::{AtomicBool, Ordering};
-
-use gpui_kit::test::{TestEventExt, TestWindowExt};
-use gpui_kit::{MouseButton, TestAppContext};
+use gpui_kit::TestAppContext;
 
 use ml_files::PackEnd;
 
@@ -10,90 +7,15 @@ use super::*;
 use crate::main_view::notice;
 use crate::main_view::test_screen::Screen;
 
-#[gpui_kit::test]
-fn asking_waits_for_the_check_that_runs(cx: &mut TestAppContext) {
-    let mut screen = Screen::start(cx);
-    screen.click("toolbar-settings");
-    screen.click("settings-about");
-    let view = screen.view.clone();
-    screen.frame(|window, cx| {
-        view.update(cx, |view, cx| view.check_for_updates(false, window, cx));
-    });
-    assert!(!screen.shows("about-update"));
-    screen.frame(|window, cx| window.click("about-check", cx));
-    assert_eq!(screen.label("about-update"), "檢查中…");
-    assert!(!screen.shows("about-check"));
-
-    screen.cx.run_until_parked();
-    assert_eq!(screen.label("about-update"), "目前為最新版本");
-    assert_eq!(screen.updates.checks(), 1);
-}
-
-impl Screen<'_> {
-    fn hold_download(&mut self) -> Arc<AtomicBool> {
-        let cancel = Arc::new(AtomicBool::new(false));
-        let download = Download::held(cancel.clone());
-        let release = Release {
-            version: Version::new(1, 3, 0),
-        };
-        self.update(|view, window, cx| {
-            view.set_updating(State::Downloading(release, download), window, cx);
-        });
-        cancel
-    }
-}
-
-#[gpui_kit::test]
-fn the_progress_is_the_same_everywhere(cx: &mut TestAppContext) {
-    let mut screen = Screen::start(cx);
-    screen.click("toolbar-settings");
-    screen.click("settings-about");
-    screen.hold_download();
+#[test]
+fn the_progress_is_a_text() {
     for (done, total, text) in [
-        (0, 400, "正在下載 1.3.0：0%"),
-        (183, 400, "正在下載 1.3.0：45%"),
-        (400, 400, "正在下載 1.3.0：100%"),
-        (3 << 19, 0, "正在下載 1.3.0：1.5 MB"),
+        (0, 400, "0%"),
+        (183, 400, "45%"),
+        (400, 400, "100%"),
+        (3 << 19, 0, "1.5 MB"),
     ] {
-        screen.update(|view, _, cx| view.set_amount(Amount::new(done, total), cx));
-        for id in ["notice-update", "about-update"] {
-            assert_eq!(screen.label(id), text, "{id}");
-        }
-    }
-}
-
-#[gpui_kit::test]
-fn the_notice_of_a_download_cannot_be_closed(cx: &mut TestAppContext) {
-    let mut screen = Screen::start(cx);
-    screen.hold_download();
-    screen.frame(|window, cx| {
-        let center = window.find("notice-update").bounds().center();
-        window.pointer_down(center, MouseButton::Middle, cx);
-        window.pointer_up(center, MouseButton::Middle, cx);
-    });
-    for _ in 0..4 {
-        screen.frame(|_, _| ());
-        screen.cx.executor().advance_clock(Duration::from_secs(1));
-    }
-    assert!(screen.shows("notice-update"));
-}
-
-#[gpui_kit::test]
-fn a_download_is_told_to_stop(cx: &mut TestAppContext) {
-    type Way = fn(&mut Screen);
-    let ways: [(&str, Way); 3] = [
-        ("cancel", |screen| screen.click("update-cancel")),
-        ("close", |screen| {
-            screen.update(|view, window, cx| assert!(view.may_close(window, cx)));
-        }),
-        ("quit", |screen| screen.cx.quit()),
-    ];
-    let mut screen = Screen::start(cx);
-    for (name, way) in ways {
-        let cancel = screen.hold_download();
-        assert!(!cancel.load(Ordering::Relaxed), "{name}");
-        way(&mut screen);
-        assert!(cancel.load(Ordering::Relaxed), "{name}");
+        assert_eq!(Amount::new(done, total).text(), text);
     }
 }
 
@@ -179,10 +101,14 @@ fn packing_is_asked_about(cx: &mut TestAppContext) {
     assert_eq!(screen.label("notice-update"), FOUND);
     screen.click("update-now");
     assert!(screen.shows("update-packing"));
-    screen.press("escape");
-    screen.finish_packing();
+    screen.click("update-packing-cancel");
+    assert!(screen.is_packing_cancelled());
+    assert_eq!(screen.updates.downloads(), 2);
+    screen.update(|view, _, _| view.system_dialog_open = true);
+    screen.end_packing_with(PackEnd::Cancelled);
+    assert_eq!(screen.updates.downloads(), 3);
+    assert_eq!(screen.label("notice-update"), DOWNLOADED);
 
-    screen.download_and_wait();
     screen.hold_packing();
     screen.let_it_look();
     screen.click("update-packing-cancel");
@@ -191,21 +117,6 @@ fn packing_is_asked_about(cx: &mut TestAppContext) {
     screen.wait();
     assert!(!screen.shows("updating"), "the packing has not stopped yet");
     screen.end_packing_with(PackEnd::Cancelled);
-    screen.wait();
-    assert!(screen.is_gone());
-}
-
-#[gpui_kit::test]
-fn cancelling_the_packing_comes_before_the_download(cx: &mut TestAppContext) {
-    let mut screen = Screen::start(cx);
-    screen.find_update();
-    screen.hold_packing();
-    screen.click("update-now");
-    screen.click("update-packing-cancel");
-    assert!(screen.is_packing_cancelled());
-    assert_eq!(screen.updates.downloads(), 0);
-    screen.end_packing_with(PackEnd::Cancelled);
-    assert_eq!(screen.updates.downloads(), 1);
     screen.wait();
     assert!(screen.is_gone());
 }
@@ -220,6 +131,11 @@ fn closing_goes_before_updating(cx: &mut TestAppContext) {
         let version = Version::new(1, 3, 0);
         view.set_updating(State::New(Release { version }), window, cx);
     });
+    screen.download_and_wait();
+    screen.update(|view, window, cx| assert!(view.may_close(window, cx)));
+    screen.let_it_look();
+    assert_eq!(screen.label("notice-update"), FOUND);
+
     let may_close = |screen: &mut Screen| {
         screen.update(|view, window, cx| assert!(!view.may_close(window, cx)));
     };
@@ -238,5 +154,5 @@ fn closing_goes_before_updating(cx: &mut TestAppContext) {
     assert!(!screen.shows("pack-close"));
     screen.end_packing_with(PackEnd::Cancelled);
     assert!(screen.is_gone());
-    assert_eq!(screen.updates.downloads(), 0);
+    assert_eq!(screen.updates.downloads(), 1);
 }

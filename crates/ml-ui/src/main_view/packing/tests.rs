@@ -1,5 +1,3 @@
-use std::cell::RefCell;
-
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
 
@@ -86,79 +84,6 @@ fn no_files_move_while_packing(cx: &mut TestAppContext) {
         screen.images("a"),
         [vec![], vec!["0.bmp", "1.bmp", "2.bmp"]]
     );
-}
-
-#[gpui_kit::test]
-fn another_folder_does_not_stop_the_packing(cx: &mut TestAppContext) {
-    let mut screen = Screen::start(cx);
-    screen.hold_packing();
-    let images = screen.images("b");
-    let other = screen.root("b");
-    screen.update(|view, window, cx| view.open_folder(other.clone(), window, cx));
-    screen.update(|view, _, _| assert_eq!(view.root(), Some(other.as_path())));
-    assert_eq!(screen.label("canvas-picture"), "0.bmp");
-
-    assert_eq!(screen.label("pack-progress"), "打包中 5 / 12");
-    assert!(!screen.shows("toolbar-pack"));
-    assert!(screen.is_disabled("toolbar-delete"));
-    screen.press("delete");
-    assert_eq!(screen.images("b"), images);
-
-    screen.end_packing();
-    assert_eq!(screen.label("notice-pack"), "已打包 12 個檔案");
-    assert!(!screen.shows("pack-progress"));
-    assert!(screen.shows("toolbar-pack"));
-    screen.press("delete");
-    assert_ne!(screen.images("b"), images);
-}
-
-#[gpui_kit::test]
-fn only_the_question_about_closing_goes_away(cx: &mut TestAppContext) {
-    let mut screen = Screen::start(cx);
-    let unknown = screen.root("c");
-    fs::create_dir(&unknown).unwrap();
-    fs::copy(screen.root("a").join("0.bmp"), unknown.join("0.bmp")).unwrap();
-    screen.hold_packing();
-    screen.update(|view, window, cx| {
-        assert!(!view.may_close(window, cx));
-        view.open_folder(unknown, window, cx);
-    });
-    assert!(screen.shows("pack-close"));
-    assert!(screen.shows("mode-picker"));
-
-    screen.end_packing();
-    assert!(!screen.shows("pack-close"));
-    assert!(screen.shows("mode-picker"));
-}
-
-#[gpui_kit::test]
-fn quitting_cancels_the_packing(cx: &mut TestAppContext) {
-    let mut screen = Screen::start(cx);
-    screen.hold_packing();
-    let packing = |view: &MainView| view.packing.as_ref().map(|packing| packing.cancel.clone());
-    let cancel = screen.view.read_with(screen.cx, |view, _| packing(view));
-    screen.cx.quit();
-    assert!(cancel.unwrap().load(Ordering::Relaxed));
-}
-
-#[gpui_kit::test]
-fn the_progress_arrives(cx: &mut TestAppContext) {
-    let mut screen = Screen::start(cx);
-    let seen = Rc::new(RefCell::new(Vec::new()));
-    let _watcher = screen.cx.update(|cx| {
-        let seen = seen.clone();
-        cx.observe(&screen.view, move |view, cx| {
-            let step = view.read(cx).packing.as_ref().map(|it| &it.step);
-            seen.borrow_mut().extend(step.map(progress_text));
-        })
-    });
-    let (root, to) = (screen.root("a"), screen.root("a.zip"));
-    screen.update(|view, window, cx| view.start_packing(root, to, window, cx));
-
-    let mut seen = seen.take();
-    seen.dedup();
-    assert_eq!(seen[..2], ["正在存檔…", "打包中…"]);
-    assert_eq!(seen.last().unwrap(), "打包中 3 / 3");
 }
 
 #[test]

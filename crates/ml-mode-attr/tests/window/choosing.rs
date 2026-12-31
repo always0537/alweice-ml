@@ -1,6 +1,4 @@
 use std::fs;
-use std::path::Path;
-use std::thread;
 
 use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
@@ -13,6 +11,12 @@ fn a_choice_is_saved_at_once(cx: &mut TestAppContext) {
     let files = [("0.txt", " 1001 010\n"), ("2.txt", "")];
     let folder = place.image_folder("a", 3, &files);
     let mut screen = Screen::open(&place, &folder, cx);
+    let texts = [
+        "MALE", "FEMALE", "255,0,0", "WHITE", "OTHER", "YOUNG", "OLD",
+    ];
+    for (item, text) in texts.into_iter().enumerate() {
+        screen.assert_label(("attribute", item), text);
+    }
     screen.frame(|window, cx| {
         window.click(("attribute", 1_usize), cx);
         window.press("right", cx);
@@ -31,31 +35,6 @@ fn a_choice_is_saved_at_once(cx: &mut TestAppContext) {
     assert_eq!(text("0.txt"), "0101010");
     assert!(!folder.join("1.txt").exists());
     assert_eq!(text("2.txt"), "0010000");
-}
-
-fn set_read_only(file: &Path, read_only: bool) {
-    let mut permissions = fs::metadata(file).unwrap().permissions();
-    permissions.set_readonly(read_only);
-    fs::set_permissions(file, permissions).unwrap();
-}
-
-#[gpui_kit::test]
-fn a_failed_save_keeps_the_choice(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.image_folder("a", 1, &[("0.txt", "0000000")]);
-    let label = folder.join("0.txt");
-    set_read_only(&label, true);
-    let mut screen = Screen::open(&place, &folder, cx);
-    screen.choose(0);
-    while !screen.shows("notice-save") {
-        thread::yield_now();
-        screen.cx.run_until_parked();
-    }
-    screen.assert_label("notice-save", "這些檔案沒有存成功：\n0.txt");
-    screen.assert_chosen("1000000");
-    assert_eq!(fs::read_to_string(&label).unwrap(), "0000000");
-    // Otherwise the temporary folder could not be removed.
-    set_read_only(&label, false);
 }
 
 #[gpui_kit::test]

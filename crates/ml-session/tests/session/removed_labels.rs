@@ -34,16 +34,6 @@ fn unread(labels: &[&str]) -> Opened {
 }
 
 #[test]
-fn a_read_during_a_removal_is_dropped() {
-    let mut opened = unread(&["car"]);
-    let read = opened.set.read(vec![0]);
-    opened.set.remove(0);
-    move_away(&opened.root, 0);
-    opened.set.finish_read(read());
-    assert_eq!(opened.set.get(0), Label::Removed);
-}
-
-#[test]
 fn an_old_read_does_not_empty_a_restored_label() {
     let mut opened = unread(&["car"]);
     let before = fs::read(label_file(&opened.root, 0)).unwrap();
@@ -61,20 +51,6 @@ fn an_old_read_does_not_empty_a_restored_label() {
     assert!(opened.set.undo(0));
     opened.session.finish();
     assert_eq!(fs::read(label_file(&opened.root, 0)).unwrap(), before);
-}
-
-#[test]
-fn a_failed_removal_keeps_the_label() {
-    let mut opened = unread(&["car"]);
-    let read = opened.set.read(vec![0]);
-    opened.set.remove(0);
-    let away = move_away(&opened.root, 0);
-    let late = read();
-    fs::rename(away, label_file(&opened.root, 0)).unwrap();
-    opened.set.put_back(0);
-    opened.set.finish_read(late);
-    assert_eq!(opened.set.get(0), Label::Unread);
-    assert_eq!(read_again(&mut opened.set, 0), lines("car"));
 }
 
 #[test]

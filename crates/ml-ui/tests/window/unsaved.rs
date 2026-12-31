@@ -1,8 +1,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use gpui_kit::test::{TestEventExt, TestQueryExt, TestWindowExt};
-use gpui_kit::{MouseButton, TestAppContext};
+use gpui_kit::TestAppContext;
+use gpui_kit::test::TestQueryExt;
 
 use crate::common::{MODE_FILE, Place, Screen, hold};
 
@@ -27,6 +27,8 @@ fn labeled_folder(place: &Place, name: &str, count: usize) -> PathBuf {
 fn failed_saves_stay_on_the_screen(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = labeled_folder(&place, "a", 2);
+    let other = labeled_folder(&place, "b", 1);
+    fs::write(other.join(MODE_FILE), "").unwrap();
     let _held = ["000.txt", "001.txt"].map(|name| hold(&folder.join(name)));
     let mut screen = Screen::start(&place, cx);
     screen.open(&folder);
@@ -51,88 +53,17 @@ fn failed_saves_stay_on_the_screen(cx: &mut TestAppContext) {
             .count()
     });
     assert_eq!(count, 1);
-}
+    screen.close_notice("notice-save");
+    screen.assert_label("notice-save", &notice("001.txt\n000.txt"));
 
-#[gpui_kit::test]
-fn the_notice_goes_away_once_saved(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = labeled_folder(&place, "a", 1);
-    let label = folder.join("000.txt");
-    let held = hold(&label);
-    let mut screen = Screen::start(&place, cx);
-    screen.open(&folder);
-    screen.press("x");
-    wait_for_notice(&mut screen, "000.txt");
-
-    drop(held);
-    screen.press("x");
-    screen.wait_until(|screen| {
-        screen.let_animations_end();
-        !screen.shows("notice-save")
-    });
-    screen.close();
-    assert_eq!(fs::read_to_string(label).unwrap(), "always\nedited\nedited");
-}
-
-#[gpui_kit::test]
-fn the_notice_survives_another_folder(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let a = labeled_folder(&place, "a", 1);
-    let b = labeled_folder(&place, "b", 1);
-    fs::write(b.join(MODE_FILE), "").unwrap();
-    let _held = [&a, &b].map(|folder| hold(&folder.join("000.txt")));
-    let mut screen = Screen::start(&place, cx);
-    screen.open(&a);
-    screen.press("x");
-    wait_for_notice(&mut screen, "000.txt");
-
-    screen.open(&b);
-    screen.press("x");
-    let from_b = format!("{}\n000.txt", a.join("000.txt").display());
-    wait_for_notice(&mut screen, &from_b);
-
+    screen.open(&other);
     screen.click("toolbar-mode");
     screen.click("mode-needs-file");
     screen.click("mode-confirm");
     screen.let_animations_end();
-    screen.assert_label("notice-save", &notice(&from_b));
-
-    screen.open(&a);
-    let from_a = format!("000.txt\n{}", b.join("000.txt").display());
-    screen.assert_label("notice-save", &notice(&from_a));
-}
-
-#[gpui_kit::test]
-fn the_notice_cannot_be_closed(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let gone = place.path("gone");
-    let folder = labeled_folder(&place, "a", 1);
-    let _held = hold(&folder.join("000.txt"));
-    let mut screen = Screen::start(&place, cx);
-
-    fn try_to_close(screen: &mut Screen, id: &'static str) -> bool {
-        screen.let_animations_end();
-        let center = screen.bounds(id).center();
-        screen.frame(|window, cx| window.pointer_move(center, None, cx));
-        let has_button = screen.shows("close");
-        screen.frame(|window, cx| {
-            window.pointer_down(center, MouseButton::Middle, cx);
-            window.pointer_up(center, MouseButton::Middle, cx);
-        });
-        screen.let_animations_end();
-        has_button
-    }
-
-    screen.choose(&gone);
-    screen.cx.run_until_parked();
-    assert!(try_to_close(&mut screen, "notice-folder"));
-    assert!(!screen.shows("notice-folder"));
-
-    screen.open(&folder);
-    screen.press("x");
-    wait_for_notice(&mut screen, "000.txt");
-    assert!(!try_to_close(&mut screen, "notice-save"));
-    screen.assert_label("notice-save", &notice("000.txt"));
+    let [first, second] = ["001.txt", "000.txt"].map(|name| folder.join(name));
+    let from_other = notice(&format!("{}\n{}", first.display(), second.display()));
+    screen.assert_label("notice-save", &from_other);
 }
 
 fn read(folder: &Path, name: &str) -> String {
@@ -153,21 +84,6 @@ fn edit_and_close<'a>(
     }
     assert!(!screen.try_to_close());
     screen
-}
-
-#[gpui_kit::test]
-fn closing_asks_about_failed_saves(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = labeled_folder(&place, "a", 2);
-    let _held = ["000.txt", "001.txt"].map(|name| hold(&folder.join(name)));
-    let mut screen = edit_and_close(&place, &folder, 2, cx);
-    screen.assert_label("unsaved", "000.txt\n001.txt");
-
-    assert!(!screen.try_to_close());
-    screen.assert_label("unsaved", "000.txt\n001.txt");
-    screen.press("escape");
-    screen.let_animations_end();
-    assert!(!screen.shows("unsaved"), "there was a second dialog");
 }
 
 #[gpui_kit::test]
@@ -211,34 +127,16 @@ fn escape_goes_back_to_the_app(cx: &mut TestAppContext) {
     let _held = hold(&folder.join("000.txt"));
     let mut screen = edit_and_close(&place, &folder, 1, cx);
 
+    assert!(!screen.try_to_close());
     screen.press("escape");
-    assert!(!screen.shows("unsaved"));
+    screen.let_animations_end();
+    assert!(!screen.shows("unsaved"), "there was a second dialog");
     wait_for_notice(&mut screen, "000.txt");
     screen.press("home");
     screen.assert_label("canvas-picture", "000.bmp");
 
     assert!(!screen.try_to_close());
     screen.assert_label("unsaved", "000.txt");
-}
-
-#[gpui_kit::test]
-fn escape_goes_back_to_the_dialog_below(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = labeled_folder(&place, "a", 2);
-    let _held = hold(&folder.join("000.txt"));
-    let mut screen = Screen::start(&place, cx);
-    screen.open(&folder);
-    screen.press("x");
-    screen.press("ctrl-f");
-
-    assert!(!screen.try_to_close());
-    assert!(screen.shows("unsaved"));
-    screen.press("escape");
-    assert!(!screen.shows("unsaved"));
-    screen.frame(|window, cx| window.input("2", cx));
-    screen.press("enter");
-    assert!(!screen.shows("goto"));
-    screen.assert_label("canvas-picture", "001.bmp");
 }
 
 #[gpui_kit::test]

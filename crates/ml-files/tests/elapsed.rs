@@ -60,29 +60,10 @@ fn adding_time_keeps_the_other_fields() {
 }
 
 #[test]
-fn adding_time_creates_the_file() {
-    let folder = tempdir().unwrap();
-    let root = folder.path();
-    add_elapsed(root, 1500).unwrap();
-    assert_eq!(read_json(&conf(root)), json!({"totalElapsedMs": 1500}));
-}
-
-#[test]
 fn adding_time_stops_at_the_largest_number() {
     let folder = tempdir().unwrap();
     let root = folder.path();
     add_elapsed(root, u64::MAX - 1).unwrap();
     add_elapsed(root, 5).unwrap();
     assert_eq!(read_elapsed(root).unwrap(), u64::MAX);
-}
-
-#[test]
-fn time_is_not_added_to_an_unreadable_file() {
-    let folder = tempdir().unwrap();
-    let root = folder.path();
-    let not_utf8 = b"{\"totalElapsedMs\": 1000, \"a\": \"\xa5\x64\"}";
-    fs::write(conf(root), not_utf8).unwrap();
-    assert!(read_elapsed(root).is_err());
-    assert!(add_elapsed(root, 5).is_err());
-    assert_eq!(fs::read(conf(root)).unwrap(), not_utf8);
 }

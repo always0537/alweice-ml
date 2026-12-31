@@ -1,7 +1,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use ml_files::{read_last_index, write_last_index};
+use ml_files::{
+    ClassSettings, add_elapsed, read_class_settings, read_elapsed, read_last_index,
+    write_class_settings, write_last_index,
+};
 use serde_json::{Value, json};
 use tempfile::tempdir;
 
@@ -76,18 +79,25 @@ fn write_last_index_replaces_a_broken_file() {
 }
 
 #[test]
-fn write_last_index_leaves_an_unreadable_file_alone() {
+fn an_unreadable_file_is_left_alone() {
+    fn try_everything(root: &Path) {
+        assert!(read_class_settings(root).is_err());
+        assert!(read_elapsed(root).is_err());
+        assert!(write_last_index(root, 5).is_err());
+        assert!(write_class_settings(root, &ClassSettings::default()).is_err());
+        assert!(add_elapsed(root, 5).is_err());
+    }
     let folder = tempdir().unwrap();
     let root = folder.path();
     let not_utf8 = b"{\"classShortcuts\": {\"a\": \"\xa5\x64\"}}";
     fs::write(conf(root), not_utf8).unwrap();
-    assert!(write_last_index(root, 5).is_err());
+    try_everything(root);
     assert_eq!(fs::read(conf(root)).unwrap(), not_utf8);
 
     fs::remove_file(conf(root)).unwrap();
     fs::create_dir(conf(root)).unwrap();
     fs::write(conf(root).join("inside.txt"), "keep").unwrap();
-    assert!(write_last_index(root, 5).is_err());
+    try_everything(root);
     assert_eq!(
         fs::read_to_string(conf(root).join("inside.txt")).unwrap(),
         "keep"

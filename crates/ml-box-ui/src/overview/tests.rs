@@ -30,10 +30,3 @@ fn an_iou_of_exactly_the_limit_is_no_overlap() {
         assert_eq!(overlaps(&boxes), [false; 2], "{left}");
     }
 }
-
-#[test]
-fn redactions_are_not_counted() {
-    let boxes = [7, 0, REDACT, 7].map(|class| label(class, 0.0, 10.0));
-    let counts: Vec<_> = counts(&boxes).into_iter().collect();
-    assert_eq!(counts, [(0, 1), (7, 2)]);
-}

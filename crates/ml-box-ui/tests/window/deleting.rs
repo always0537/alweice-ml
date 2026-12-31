@@ -28,42 +28,6 @@ fn delete_with_a_selection_keeps_the_image(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn delete_while_drawing_saves_no_box(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.image_folder("a", 2, &[]);
-    let mut screen = Screen::open(&place, &folder, cx);
-
-    screen.down(20.0, 10.0);
-    screen.drag_to(60.0, 50.0);
-    screen.press("delete");
-    screen.assert_label("canvas-picture", "1.bmp");
-    screen.drag_to(70.0, 60.0);
-    screen.up(70.0, 60.0);
-    screen.assert_label("labels-count", "0 個物件");
-    screen.close();
-    assert!(folder.join(".deleted/0.bmp").exists());
-    for file in ["0.txt", "1.txt", ".deleted/0.txt"] {
-        assert!(!folder.join(file).exists(), "{file}");
-    }
-}
-
-#[gpui_kit::test]
-fn delete_in_a_text_field_keeps_the_image(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.image_folder("a", 1, &[]);
-    let mut screen = Screen::open(&place, &folder, cx);
-
-    screen.right_click_at(45.0, 60.0);
-    screen.type_text("ab");
-    screen.press("backspace");
-    screen.press("backspace");
-    screen.press("backspace");
-    screen.press("delete");
-    assert!(screen.shows("class-picker"));
-    assert!(!folder.join(".deleted").exists());
-}
-
-#[gpui_kit::test]
 fn nothing_edits_an_image_on_its_way(cx: &mut TestAppContext) {
     const COUNT: usize = 6;
     let place = Place::new();

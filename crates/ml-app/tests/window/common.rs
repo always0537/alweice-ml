@@ -134,19 +134,6 @@ impl<'a> Screen<'a> {
         self.frame(|_, cx| cx.theme().font_family.to_string())
     }
 
-    pub fn set_width(&mut self, width: f32) {
-        self.cx
-            .simulate_window_resize(self.window, size(px(width), px(800.0)));
-        self.cx.run_until_parked();
-    }
-
-    pub fn is_inside_the_window(&mut self, id: &'static str) -> bool {
-        self.frame(|window, _| {
-            let right = window.find(id).bounds().right();
-            right <= window.viewport_size().width
-        })
-    }
-
     pub fn press(&mut self, key: &str) {
         self.frame(|window, cx| window.press(key, cx));
         self.cx.run_until_parked();
@@ -154,16 +141,6 @@ impl<'a> Screen<'a> {
 
     pub fn click(&mut self, id: impl Into<ElementId>) {
         self.frame(|window, cx| window.click(id, cx));
-        self.cx.run_until_parked();
-    }
-
-    pub fn pick(&mut self, title: &str) {
-        self.frame(|window, cx| {
-            let at = window.find_all_by_label(title).last().unwrap().bounds();
-            window.pointer_move(at.center(), None, cx);
-            window.pointer_down(at.center(), MouseButton::Left, cx);
-            window.pointer_up(at.center(), MouseButton::Left, cx);
-        });
         self.cx.run_until_parked();
     }
 
@@ -191,10 +168,6 @@ impl<'a> Screen<'a> {
 
     pub fn shows(&mut self, id: impl Into<ElementId>) -> bool {
         self.frame(|window, _| window.try_find(id).is_some())
-    }
-
-    pub fn is_disabled(&mut self, id: &'static str) -> bool {
-        self.frame(|window, _| window.find(id).disabled()) == Some(true)
     }
 
     pub fn is_chosen(&mut self, id: &'static str) -> bool {

@@ -7,8 +7,10 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use common::{Reply, Server, installer_path, public_key, release_files, signature_path, sums_path};
-use ml_update::{Installer, Problem, Release, Source, Url, Version, download};
+use common::{
+    Reply, Server, installer_path, public_key, release_files, sign, signature_path, sums, sums_path,
+};
+use ml_update::{Installer, Problem, Release, Source, Url, Version, download, signed_message};
 use tempfile::tempdir;
 
 const VERSION: &str = "1.2.3";
@@ -155,15 +157,19 @@ fn nothing_is_downloaded_without_a_valid_signature() {
 
 #[test]
 fn an_old_release_cannot_pass_for_a_new_one() {
-    let old = release_files("1.0.0", b"old setup");
-    let moved = old
-        .into_iter()
-        .map(|(path, reply)| (path.replace("1.0.0", VERSION), reply))
-        .collect();
+    let installer = b"old setup";
+    let sums = sums(VERSION, installer);
+    let signature = sign(&signed_message(&Version::new(1, 0, 0), sums.as_bytes()));
+    let files = vec![
+        (sums_path(VERSION), Reply::file(sums)),
+        (signature_path(VERSION), Reply::file(signature)),
+        (installer_path(VERSION), Reply::file(installer)),
+    ];
 
-    let (problem, _) = failed_download(moved);
+    let (problem, requests) = failed_download(files);
 
     assert_eq!(problem, Problem::Invalid);
+    assert_eq!(requests, [sums_path(VERSION), signature_path(VERSION)]);
 }
 
 #[test]

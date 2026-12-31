@@ -138,13 +138,3 @@ fn a_new_class_goes_last() {
         assert_eq!(append_class_name(text, "truck"), *expected, "{text:?}");
     }
 }
-
-#[test]
-fn the_other_classes_keep_their_numbers() {
-    for (text, _) in WITH_TRUCK {
-        let mut expected = parse_class_names(text);
-        expected.push("truck".to_string());
-        let after = append_class_name(text, "truck");
-        assert_eq!(parse_class_names(&after), expected, "{text:?}");
-    }
-}

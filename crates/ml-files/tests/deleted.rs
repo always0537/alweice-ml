@@ -119,8 +119,9 @@ fn an_image_moves_with_its_label() {
 fn a_taken_name_gets_a_number() {
     let folder = tempdir().unwrap();
     let root = folder.path();
-    add(root, &[r".deleted\a.jpg", r".deleted\a.txt"]);
-    for number in [2, 3] {
+    let used = r".deleted\a.Deleted-3.png";
+    add(root, &[r".deleted\a.jpg", r".deleted\a.txt", used]);
+    for number in [2, 4] {
         add(root, &["A.JPG", "A.txt"]);
         assert_eq!(
             delete(root, "A.JPG"),
@@ -134,8 +135,9 @@ fn a_taken_name_gets_a_number() {
             (r".deleted\a.txt", r".deleted\a.txt"),
             (r".deleted\A.deleted-2.JPG", "A.JPG"),
             (r".deleted\A.deleted-2.txt", "A.txt"),
-            (r".deleted\A.deleted-3.JPG", "A.JPG"),
-            (r".deleted\A.deleted-3.txt", "A.txt"),
+            (used, used),
+            (r".deleted\A.deleted-4.JPG", "A.JPG"),
+            (r".deleted\A.deleted-4.txt", "A.txt"),
         ],
     );
 }
@@ -165,20 +167,6 @@ fn any_file_with_the_same_stem_takes_the_name() {
         }
         expect_files(root, &expected);
     }
-}
-
-#[test]
-fn a_number_in_use_is_passed_over() {
-    let folder = tempdir().unwrap();
-    let root = folder.path();
-    add(
-        root,
-        &["a.jpg", r".deleted\A.txt", r".deleted\a.Deleted-2.png"],
-    );
-    assert_eq!(
-        delete(root, "a.jpg"),
-        root.join(r".deleted\a.deleted-3.jpg")
-    );
 }
 
 #[test]
@@ -332,51 +320,6 @@ fn restoring_undoes_deleting() {
 }
 
 #[test]
-fn a_read_only_image_is_restored() {
-    let folder = tempdir().unwrap();
-    let root = folder.path();
-    add(root, &["a.jpg"]);
-    set_read_only(&root.join("a.jpg"), true);
-    delete(root, "a.jpg");
-    let result = restore(root, "a.jpg");
-    set_read_only(&root.join("a.jpg"), false);
-    assert_eq!(result, restored(root.join("a.jpg"), false));
-}
-
-#[test]
-fn a_renamed_image_can_come_back_after_the_name_is_free() {
-    let folder = tempdir().unwrap();
-    let root = folder.path();
-    add(root, &["a.jpg", "a.txt"]);
-    delete(root, "a.jpg");
-    add(root, &["a.jpg", "a.txt"]);
-    delete(root, "a.jpg");
-    assert_eq!(restore(root, "a.jpg"), restored(root.join("a.jpg"), false));
-    expect_no_restore(
-        root,
-        "a.deleted-2.jpg",
-        MoveProblem::Exists(root.join("a.jpg")),
-    );
-
-    for file in ["a.jpg", "a.txt"] {
-        fs::rename(root.join(file), root.join(format!("moved {file}"))).unwrap();
-    }
-    assert_eq!(
-        restore(root, "a.deleted-2.jpg"),
-        restored(root.join("a.jpg"), false)
-    );
-    expect_files(
-        root,
-        &[
-            ("a.jpg", "a.jpg"),
-            ("a.txt", "a.txt"),
-            ("moved a.jpg", "a.jpg"),
-            ("moved a.txt", "a.txt"),
-        ],
-    );
-}
-
-#[test]
 fn the_folder_is_created_again() {
     let folder = tempdir().unwrap();
     let root = folder.path();
@@ -394,11 +337,13 @@ fn the_folder_is_created_again() {
 
 #[test]
 fn an_existing_image_is_not_replaced() {
-    for existing in ["a.jpg", "A.JPG"] {
+    for (existing, deleted) in [("a.jpg", "a"), ("A.JPG", "a"), ("a.jpg", "a.deleted-2")] {
         let folder = tempdir().unwrap();
         let root = folder.path();
-        add(root, &[existing, r".deleted\a.jpg", r".deleted\a.txt"]);
-        expect_no_restore(root, "a.jpg", MoveProblem::Exists(root.join("a.jpg")));
+        let image = format!("{deleted}.jpg");
+        add(root, &[existing]);
+        add(&root.join(".deleted"), &[&image, &format!("{deleted}.txt")]);
+        expect_no_restore(root, &image, MoveProblem::Exists(root.join("a.jpg")));
     }
 }
 

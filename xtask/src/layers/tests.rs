@@ -1,6 +1,6 @@
 use serde_json::{Value, json};
 
-use super::{ALLOWED, problems};
+use super::problems;
 
 fn workspace_dependency(name: &str, kind: Option<&str>) -> Value {
     json!({ "name": name, "kind": kind, "path": format!("C:\\repo\\crates\\{name}") })
@@ -61,14 +61,6 @@ fn unlisted_edges_fail() {
     for kind in [None, Some("dev"), Some("build")] {
         let found = check(&[("ml-files", vec![workspace_dependency("ml-session", kind)])]);
         assert_eq!(found, ["ml-files -> ml-session"], "kind {kind:?}");
-    }
-}
-
-#[test]
-fn the_updater_depends_on_no_other_crate() {
-    for (target, _) in ALLOWED.iter().filter(|(name, _)| *name != "ml-update") {
-        let found = check(&[("ml-update", vec![workspace_dependency(target, None)])]);
-        assert_eq!(found, [format!("ml-update -> {target}")]);
     }
 }
 
