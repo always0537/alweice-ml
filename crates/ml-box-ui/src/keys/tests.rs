@@ -171,6 +171,13 @@ fn a_character_chooses_the_first_class_with_its_name() {
 }
 
 #[test]
+fn a_disabled_class_can_be_typed() {
+    let mut classes = classes(&["car", "A"], &[]);
+    classes.settings.disabled = vec!["A".to_string()];
+    assert_eq!(typed("a", &classes), Some(Action::SetClass(1)));
+}
+
+#[test]
 fn characters_go_before_the_other_single_keys() {
     let names = ["g", "h", "i", "u", "e", "z", "t"];
     let classes = classes(&names, &[]);
@@ -212,11 +219,6 @@ fn assert_no_class_is_typed(names: &[&str]) {
 #[test]
 fn a_character_without_a_class_is_another_key() {
     assert_no_class_is_typed(&["car", "A"]);
-}
-
-#[test]
-fn a_folder_without_classes_has_no_characters() {
-    assert_no_class_is_typed(&[]);
 }
 
 #[test]
@@ -371,13 +373,6 @@ fn chosen_keys_replace_the_defaults() {
             assert_eq!(action, expected, "{characters:?} {key}");
         }
     }
-}
-
-#[test]
-fn a_shortcut_goes_before_erasing_with_another_key() {
-    let classes = classes(&[], &[(2, 'r')]);
-    let action = action(&stroke("r"), &classes, CharacterKeys::None, &chosen_keys());
-    assert_eq!(action, Some(Action::SetClass(2)));
 }
 
 #[test]

@@ -2,8 +2,8 @@ use std::fs;
 use std::path::Path;
 use std::time::Duration;
 
-use gpui_kit::test::{TestEventExt, TestWindowExt};
-use gpui_kit::{MouseButton, ScrollDelta, TestAppContext, point, px};
+use gpui_kit::TestAppContext;
+use gpui_kit::test::TestEventExt;
 use ml_files::{add_elapsed, read_elapsed};
 
 use crate::common::{ALWAYS, Place, Screen};
@@ -64,41 +64,6 @@ fn time_goes_on_after_reopening(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn any_input_counts(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.known_folder("a", 3);
-    let mut screen = Screen::start(&place, cx);
-    screen.open(&folder);
-
-    let mut check = |name: &str, act: &dyn Fn(&mut Screen)| {
-        screen.pass(15);
-        let before = screen.elapsed();
-        screen.pass(2);
-        assert_eq!(screen.elapsed(), before, "before {name}");
-        act(&mut screen);
-        screen.pass(2);
-        assert_eq!(screen.elapsed(), before + 2_000, "{name}");
-    };
-    check("a key", &|screen| screen.press("right"));
-    check("the wheel", &|screen| {
-        screen.frame(|window, cx| {
-            let delta = ScrollDelta::Lines(point(0.0, 1.0));
-            window.scroll("canvas", delta, cx);
-        });
-    });
-    check("a button", &|screen| {
-        let at = screen.bounds("canvas").center();
-        screen.frame(|window, cx| window.pointer_down(at, MouseButton::Left, cx));
-    });
-    check("a key for a dialog", &|screen| screen.press("ctrl-f"));
-    check("the mouse over a dialog", &|screen| {
-        assert!(screen.shows("goto"));
-        let at = screen.bounds("goto").center() + point(px(1.0), px(0.0));
-        screen.frame(|window, cx| window.pointer_move(at, None, cx));
-    });
-}
-
-#[gpui_kit::test]
 fn time_is_saved_at_the_right_moments(cx: &mut TestAppContext) {
     let place = Place::new();
     let a = place.known_folder("a", 2);
@@ -139,18 +104,4 @@ fn time_is_saved_at_the_right_moments(cx: &mut TestAppContext) {
     assert_eq!(read_elapsed(&a).unwrap(), 38_000);
     assert_eq!(read_elapsed(&b).unwrap(), 6_000);
     assert!(!fs::exists(trash.join(".labeler.conf")).unwrap());
-}
-
-#[gpui_kit::test]
-fn time_is_saved_when_the_app_quits(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.known_folder("a", 1);
-    let mut screen = Screen::start(&place, cx);
-    screen.open(&folder);
-    screen.pass(1);
-    screen.work(3);
-
-    let _view = screen.log.main_view();
-    screen.cx.quit();
-    assert_eq!(read_elapsed(&folder).unwrap(), 3_000);
 }

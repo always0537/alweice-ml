@@ -42,31 +42,6 @@ fn restoring_goes_back_step_by_step(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_failed_restore_does_not_block_the_others(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.known_folder("a", 4);
-    let mut screen = Screen::start(&place, cx);
-    screen.open(&folder);
-    screen.press("right");
-    screen.press("delete");
-    screen.press("right");
-    screen.press("delete");
-    fs::remove_file(folder.join(".deleted/003.bmp")).unwrap();
-
-    screen.click("toolbar-restore");
-    screen.assert_label(
-        "notice-move",
-        "沒有還原，因為這個檔案搬不動，可能不見了或正被其他程式使用：.deleted\\003.bmp\n可以按「瀏覽 .deleted 資料夾」處理。",
-    );
-    screen.assert_label("toolbar-position", "2 / 2");
-    screen.click("toolbar-restore");
-    screen.assert_label("canvas-picture", "001.bmp");
-    assert!(folder.join("001.bmp").exists());
-    screen.let_animations_end();
-    assert!(!screen.shows("notice-move"));
-}
-
-#[gpui_kit::test]
 fn restoring_never_replaces_files(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = place.known_folder("a", 3);

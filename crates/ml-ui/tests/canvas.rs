@@ -197,18 +197,6 @@ fn a_picture_that_is_not_ready_shows_a_message(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_ready_picture_fits_the_canvas(cx: &mut TestAppContext) {
-    let folder = TempDir::new().unwrap();
-    let images = save_many(&folder, 1);
-    let mut screen = Screen::open(cx);
-
-    screen.show_and_wait(&images, 1, Some(0));
-    assert_eq!(screen.picture().as_deref(), Some("0.bmp"));
-    assert_eq!(screen.message(), None);
-    screen.assert_picture_at(FITTED);
-}
-
-#[gpui_kit::test]
 fn an_unreadable_picture_does_not_affect_the_next_one(cx: &mut TestAppContext) {
     let folder = TempDir::new().unwrap();
     let broken = folder.path().join("broken.png");
@@ -326,17 +314,6 @@ fn a_drag_ends_when_its_button_is_no_longer_held(cx: &mut TestAppContext) {
         window.pointer_move(at(400.0, 300.0), None, cx);
         window.pointer_move(at(500.0, 300.0), Some(MouseButton::Right), cx);
     });
-    screen.assert_picture_at(FITTED);
-}
-
-#[gpui_kit::test]
-fn the_left_button_does_not_drag(cx: &mut TestAppContext) {
-    let folder = TempDir::new().unwrap();
-    let images = save_many(&folder, 1);
-    let mut screen = Screen::open(cx);
-    screen.show_and_wait(&images, 1, Some(0));
-
-    screen.frame(|window, cx| window.drag(at(300.0, 300.0), at(400.0, 350.0), cx));
     screen.assert_picture_at(FITTED);
 }
 

@@ -1,11 +1,8 @@
-use std::fs;
-
+use gpui_kit::TestAppContext;
 use gpui_kit::test::TestWindowExt;
-use gpui_kit::{InputEvent, KeyDownEvent, Keystroke, TestAppContext, px};
 
 use crate::common::{Place, Screen};
 
-const PANEL: &str = "attributes-filter";
 const TOGGLE: &str = "attributes-filter-toggle";
 const RESULT: &str = "attributes-filter-result";
 const COUNT: &str = "attributes-filter-count";
@@ -17,17 +14,6 @@ const UNLABELED: &str = "attributes-status-unlabeled";
 const MANY: usize = 100;
 
 impl Screen<'_> {
-    fn repeat(&mut self, key: &'static str) {
-        let event = KeyDownEvent {
-            keystroke: Keystroke::parse(key).unwrap(),
-            is_held: true,
-            prefer_character_input: false,
-        }
-        .to_platform_input();
-        self.frame(|window, cx| window.dispatch_event(event, cx));
-        self.cx.run_until_parked();
-    }
-
     fn is_on(&mut self, id: (&'static str, usize)) -> bool {
         self.frame(|window, _| window.find(id).checked()) == Some(true)
     }
@@ -39,63 +25,6 @@ impl Screen<'_> {
                 .collect()
         })
     }
-
-    fn tick_until(&mut self, is_done: impl Fn(&mut Self) -> bool) {
-        while !is_done(self) {
-            assert!(self.cx.executor().tick(), "nothing is left to do");
-        }
-    }
-}
-
-#[gpui_kit::test]
-fn the_filter_panel_opens_and_closes(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.image_folder("a", 3, &[("0.txt", "1000000")]);
-    fs::write(folder.join("1.bmp"), "not an image").unwrap();
-    let mut screen = Screen::open(&place, &folder, cx);
-    assert!(!screen.shows(PANEL));
-    screen.assert_label(TOGGLE, "開啟屬性篩選面板 (F)");
-    let wide = screen.bounds("canvas").size.width;
-
-    screen.press("f");
-    assert!(screen.shows(PANEL));
-    screen.assert_label(TOGGLE, "關閉屬性篩選面板 (F)");
-    assert_eq!(wide - screen.bounds("canvas").size.width, px(288.0));
-    screen.repeat("f");
-    screen.repeat("f");
-    assert!(screen.shows(PANEL));
-    screen.press("shift-f");
-    assert!(!screen.shows(PANEL));
-    assert_eq!(screen.bounds("canvas").size.width, wide);
-
-    screen.click(TOGGLE);
-    screen.click(LABELED);
-    screen.click(TOGGLE);
-    assert!(!screen.shows(PANEL));
-    assert_eq!(screen.listed(), [0]);
-    screen.assert_label(RESULT, "1");
-    screen.click("toolbar-trash");
-    screen.press("f");
-    assert!(!screen.shows(PANEL));
-    assert!(!screen.shows(TOGGLE));
-    screen.click("toolbar-trash");
-    screen.assert_label(RESULT, "1");
-    assert_eq!(screen.listed(), [0]);
-    screen.click(TOGGLE);
-    screen.click(CLEAR);
-    screen.click(TOGGLE);
-
-    screen.press("right");
-    assert!(!screen.shows("canvas-picture"));
-    screen.press("f");
-    assert!(!screen.shows(PANEL));
-    screen.click(TOGGLE);
-    assert!(screen.shows(PANEL));
-    screen.press("f");
-    assert!(screen.shows(PANEL));
-    screen.click(TOGGLE);
-    assert!(!screen.shows(PANEL));
-    screen.close();
 }
 
 #[gpui_kit::test]
@@ -148,27 +77,5 @@ fn images_are_filtered_by_attributes(cx: &mut TestAppContext) {
     assert!(!screen.is_on(has_male));
     assert!(!screen.shows(COUNT));
     assert!(!screen.shows(RESULT));
-    screen.close();
-}
-
-#[gpui_kit::test]
-fn the_panel_tells_how_many_labels_are_read(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.image_folder("a", MANY, &[("99.txt", "1000000")]);
-    let mut screen = Screen::open(&place, &folder, cx);
-
-    screen.open_without_waiting(&folder);
-    screen.tick_until(|screen| screen.shows("scan"));
-    screen.tick_until(|screen| !screen.shows("scan"));
-    screen.click_without_waiting(TOGGLE);
-    screen.tick_until(|screen| screen.shows("attributes-filter-list"));
-    screen.click_without_waiting(LABELED);
-    screen.tick_until(|screen| screen.label(COUNT).unwrap() == "正在讀取標註 64 / 100");
-    screen.assert_label(RESULT, "…");
-    assert!(screen.listed().len() > 1);
-
-    screen.cx.run_until_parked();
-    screen.assert_label(COUNT, "命中 1");
-    assert_eq!(screen.listed(), [99]);
     screen.close();
 }

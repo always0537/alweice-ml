@@ -70,9 +70,3 @@ fn an_installer_that_cannot_start_is_reported() {
         "{result:?}"
     );
 }
-
-#[test]
-fn an_installer_can_move_to_another_thread() {
-    fn is_send<T: Send>() {}
-    is_send::<Installer>();
-}

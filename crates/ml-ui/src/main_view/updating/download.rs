@@ -123,14 +123,3 @@ impl MainView {
         }
     }
 }
-
-#[cfg(test)]
-impl Download {
-    pub fn held(cancel: Arc<AtomicBool>) -> Self {
-        Self {
-            cancel,
-            amount: Amount::Percent(0),
-            _task: Task::ready(()),
-        }
-    }
-}

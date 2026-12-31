@@ -7,8 +7,8 @@ use ml_ui::{Check, Problem, Release, Start, Updates, Version};
 
 type Download = dyn FnMut(&dyn Fn(u64, u64)) -> Result<Start, Problem> + Send;
 
-pub const CURRENT: Version = Version::new(1, 2, 3);
-pub const NEWER: Version = Version::new(1, 3, 0);
+const CURRENT: Version = Version::new(1, 2, 3);
+const NEWER: Version = Version::new(1, 3, 0);
 
 pub fn newer() -> Check {
     Check::New(Release { version: NEWER })
@@ -17,7 +17,6 @@ pub fn newer() -> Check {
 pub struct FakeUpdates {
     current: Version,
     answer: Mutex<Result<Check, Problem>>,
-    checks: AtomicUsize,
     download: Mutex<Box<Download>>,
     downloads: AtomicUsize,
     has_others: AtomicBool,
@@ -25,22 +24,17 @@ pub struct FakeUpdates {
 
 impl Default for FakeUpdates {
     fn default() -> Self {
-        Self::with_answer(Ok(Check::UpToDate))
-    }
-}
-
-impl FakeUpdates {
-    pub fn with_answer(answer: Result<Check, Problem>) -> Self {
         Self {
             current: CURRENT,
-            answer: Mutex::new(answer),
-            checks: AtomicUsize::new(0),
+            answer: Mutex::new(Ok(Check::UpToDate)),
             download: Mutex::new(Box::new(|_| panic!("this test does not download anything"))),
             downloads: AtomicUsize::new(0),
             has_others: AtomicBool::new(false),
         }
     }
+}
 
+impl FakeUpdates {
     pub fn set_answer(&self, answer: Result<Check, Problem>) {
         *self.answer.lock().unwrap() = answer;
     }
@@ -67,10 +61,6 @@ impl FakeUpdates {
     pub fn downloads(&self) -> usize {
         self.downloads.load(Ordering::Relaxed)
     }
-
-    pub fn checks(&self) -> usize {
-        self.checks.load(Ordering::Relaxed)
-    }
 }
 
 impl Updates for FakeUpdates {
@@ -79,7 +69,6 @@ impl Updates for FakeUpdates {
     }
 
     fn check(&self) -> Result<Check, Problem> {
-        self.checks.fetch_add(1, Ordering::Relaxed);
         self.answer.lock().unwrap().clone()
     }
 

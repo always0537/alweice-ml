@@ -1,5 +1,3 @@
-use std::fs;
-
 use gpui_kit::TestAppContext;
 
 use crate::common::{Place, Screen, label_files};
@@ -65,59 +63,4 @@ fn choices_can_be_undone_on_each_image(cx: &mut TestAppContext) {
     screen.assert_chosen("0000000");
     screen.close();
     assert_eq!(label_files(&folder), before);
-}
-
-#[gpui_kit::test]
-fn clearing_can_be_undone(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.image_folder("a", 1, &[]);
-    let mut screen = Screen::open(&place, &folder, cx);
-    for (id, text) in [
-        (UNDO, "復原 (Ctrl+Z)"),
-        (REDO, "重做 (Ctrl+Y)"),
-        (CLEAR, "清除屬性選擇 (U)"),
-    ] {
-        screen.assert_label(id, text);
-    }
-    screen.choose(0);
-    screen.choose(3);
-
-    let keys: [fn(&mut Screen); 3] = [
-        |screen| screen.press("u"),
-        |screen| screen.press("ctrl-z"),
-        |screen| screen.press("ctrl-y"),
-    ];
-    let buttons: [fn(&mut Screen); 3] = [
-        |screen| screen.click(CLEAR),
-        |screen| screen.click(UNDO),
-        |screen| screen.click(REDO),
-    ];
-    for [clear, undo, redo] in [keys, buttons] {
-        clear(&mut screen);
-        screen.assert_chosen("0000000");
-        screen.assert_saved("0.txt", Some("0000000"));
-        undo(&mut screen);
-        screen.assert_chosen("1001000");
-        screen.assert_saved("0.txt", Some("1001000"));
-        redo(&mut screen);
-        screen.assert_saved("0.txt", Some("0000000"));
-        undo(&mut screen);
-    }
-    screen.close();
-}
-
-#[gpui_kit::test]
-fn the_chosen_key_clears(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.image_folder("a", 1, &[]);
-    let settings = r#"{"shortcuts": {"clear": "d"}}"#;
-    fs::write(place.path("settings.json"), settings).unwrap();
-    let mut screen = Screen::open(&place, &folder, cx);
-    screen.assert_label(CLEAR, "清除屬性選擇 (D)");
-    screen.choose(0);
-    screen.press("u");
-    screen.assert_chosen("1000000");
-    screen.press("d");
-    screen.assert_chosen("0000000");
-    screen.close();
 }

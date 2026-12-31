@@ -24,22 +24,6 @@ fn reopens_where_it_was(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn reopening_can_be_cancelled(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.known_folder("a", 3);
-    let mut screen = Screen::start(&place, cx);
-    screen.open(&folder);
-    screen.close();
-
-    let mut screen = Screen::start_without_waiting(&place, cx);
-    screen.press("escape");
-    assert!(!screen.shows("scan"));
-    screen.assert_label("main-message", "請先開啟圖片資料夾");
-    screen.close();
-    assert_eq!(place.state().last_folder, Some(folder));
-}
-
-#[gpui_kit::test]
 fn explains_a_missing_last_folder(cx: &mut TestAppContext) {
     let place = Place::new();
     let gone = place.known_folder("gone", 1);

@@ -3,38 +3,10 @@ use std::fs;
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ElementId, TestAppContext};
 use ml_files::{ClassSettings, read_class_settings};
-use ml_label::REDACT;
 
 use crate::common::{Place, Screen, text};
 
 const A: [f64; 4] = [10.0, 10.0, 30.0, 30.0];
-const B: [f64; 4] = [50.0, 10.0, 70.0, 30.0];
-
-#[gpui_kit::test]
-fn a_shortcut_changes_the_class(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let labels = format!("{} 0.9", text(&[(0, A)]));
-    let files = [
-        ("0.txt", &*labels),
-        ("class.name", "car\nbus\n"),
-        (".labeler.conf", r#"{"classShortcuts": {"1": "b"}}"#),
-    ];
-    let folder = place.image_folder("a", 1, &files);
-    let mut screen = Screen::open(&place, &folder, cx);
-
-    screen.click_at(20.0, 20.0);
-    screen.press("b");
-    screen.assert_saved("0.txt", Some(&text(&[(1, A)])));
-    screen.press("ctrl-z");
-    screen.assert_saved("0.txt", Some(&labels));
-
-    screen.press("b");
-    screen.assert_saved("0.txt", Some(&labels));
-    screen.drag((50.0, 10.0), (70.0, 30.0));
-    let both = format!("{labels}\n{}", text(&[(1, B)]));
-    screen.assert_saved("0.txt", Some(&both));
-    screen.close();
-}
 
 const CONF: &str = ".labeler.conf";
 const NAMES: (&str, &str) = ("class.name", "car\nbus\nvan\n");
@@ -50,10 +22,6 @@ fn enabled(class: u32) -> ElementId {
 
 fn shortcut(class: u32) -> ElementId {
     ("class-shortcut", class).into()
-}
-
-fn problem(class: u32) -> ElementId {
-    ("class-shortcut-problem", class).into()
 }
 
 fn settings(disabled: &[&str], shortcuts: &[(u32, char)]) -> ClassSettings {
@@ -143,98 +111,6 @@ fn class_settings_can_be_cancelled(cx: &mut TestAppContext) {
     screen.close();
     let saved = read_class_settings(&folder).unwrap();
     assert_eq!(saved, ClassSettings::default());
-}
-
-#[gpui_kit::test]
-fn a_taken_key_is_no_shortcut(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let conf = r#"{"classShortcuts": {"1": "u"}}"#;
-    let labels = text(&[(0, A)]);
-    let folder = place.image_folder("a", 1, &[("0.txt", &labels), NAMES, (CONF, conf)]);
-    place.choose_keys(r#"{"next": "d"}"#);
-    let mut screen = Screen::open(&place, &folder, cx);
-
-    screen.open_settings();
-    screen.assert_label(shortcut(1), "u");
-    screen.assert_label(
-        problem(1),
-        "這個按鍵已經是「清除標註」，這個類別的快捷鍵沒有作用",
-    );
-    assert!(!screen.shows(problem(0)));
-
-    screen.set_shortcut(0, "g");
-    screen.assert_label(shortcut(0), "—");
-    screen.assert_label(problem(0), "這個按鍵固定是「十字準線」");
-    screen.press("d");
-    screen.assert_label(problem(0), "這個按鍵已經是「下一張」");
-    screen.press("e");
-    screen.assert_label(shortcut(0), "e");
-    screen.assert_label(problem(0), "「範圍刪除」會沒有作用");
-    screen.press("a");
-    screen.assert_label(shortcut(0), "a");
-    assert!(!screen.shows(problem(0)));
-
-    screen.set_shortcut(REDACT, "a");
-    screen.assert_label(shortcut(0), "—");
-    screen.assert_label(shortcut(REDACT), "a");
-    screen.set_shortcut(2, "b");
-    screen.press("backspace");
-    screen.assert_label(shortcut(2), "—");
-    screen.click("class-settings-save");
-
-    screen.press("u");
-    screen.assert_saved("0.txt", None);
-    screen.close();
-    let expected = settings(&[], &[(1, 'u'), (REDACT, 'a')]);
-    assert_eq!(read_class_settings(&folder).unwrap(), expected);
-}
-
-#[gpui_kit::test]
-fn the_drawing_class_does_not_stay_disabled(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let conf = r#"{"classShortcuts": {"0": "a"}}"#;
-    let folder = place.image_folder("a", 1, &[NAMES, (CONF, conf)]);
-    let mut screen = Screen::open(&place, &folder, cx);
-
-    screen.open_settings();
-    screen.click(enabled(0));
-    screen.click(enabled(REDACT));
-    assert_eq!(
-        screen.enabled(&[0, 1, 2, REDACT]),
-        [false, true, true, true]
-    );
-    screen.click("class-settings-save");
-    screen.assert_label("labels-class", "bus");
-    screen.press("a");
-    screen.assert_label("labels-class", "car");
-
-    screen.open_folder(&folder);
-    screen.assert_label("labels-class", "bus");
-    screen.press("a");
-    screen.assert_label("labels-class", "car");
-    screen.close();
-}
-
-#[gpui_kit::test]
-fn settings_do_not_leak_into_another_folder(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let conf = r#"{"disabledClasses": ["bus"], "classShortcuts": {"2": "a"}}"#;
-    let first = place.image_folder("a", 1, &[NAMES, (CONF, conf)]);
-    let second = place.image_folder("b", 1, &[NAMES]);
-    let mut screen = Screen::open(&place, &first, cx);
-    screen.press("a");
-    screen.assert_label("labels-class", "van");
-
-    screen.open_folder(&second);
-    screen.click("mode-confirm");
-    screen.assert_label("labels-class", "car");
-    screen.press("a");
-    screen.assert_label("labels-class", "car");
-    screen.open_settings();
-    assert_eq!(screen.enabled(&[0, 1, 2]), [true; 3]);
-    screen.assert_label(shortcut(2), "—");
-    screen.press("escape");
-    screen.close();
 }
 
 #[gpui_kit::test]

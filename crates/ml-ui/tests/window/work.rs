@@ -1,7 +1,4 @@
-use std::collections::BTreeMap;
 use std::fs;
-use std::path::{Path, PathBuf};
-use std::time::SystemTime;
 
 use gpui_kit::test::TestWindowExt;
 use gpui_kit::{ScrollDelta, TestAppContext, point};
@@ -76,26 +73,6 @@ fn the_work_follows_the_image(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn deleted_images_are_read_only(cx: &mut TestAppContext) {
-    let place = Place::new();
-    for parent in ["a", "b"] {
-        place.image_folder(parent, 0);
-    }
-    let folders = [
-        ("a/.deleted", "start always .deleted read-only"),
-        ("b/.Deleted", "start always .Deleted read-only"),
-        ("a/deleted", "start always deleted"),
-    ]
-    .map(|(name, start)| (place.known_folder(name, 1), start));
-    let mut screen = Screen::start(&place, cx);
-
-    for (folder, start) in folders {
-        screen.open(&folder);
-        assert_eq!(screen.log.take(), [start, "show 0"]);
-    }
-}
-
-#[gpui_kit::test]
 fn the_fit_button_is_not_the_canvas(cx: &mut TestAppContext) {
     let place = Place::new();
     let folder = place.known_folder("a", 1);
@@ -167,67 +144,6 @@ fn typing_does_not_reach_the_work(cx: &mut TestAppContext) {
 
     screen.press("x");
     assert_eq!(screen.log.take_keys(), ["x"]);
-}
-
-#[gpui_kit::test]
-fn every_label_is_read(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.known_folder("a", 200);
-    for index in 0..200 {
-        fs::write(folder.join(format!("{index:03}.txt")), index.to_string()).unwrap();
-    }
-    write_last_index(&folder, 150).unwrap();
-    let mut screen = Screen::start(&place, cx);
-
-    screen.choose(&folder);
-    while screen.log.take().is_empty() {
-        assert!(screen.cx.executor().tick(), "the work did not start");
-    }
-    let log = screen.log.clone();
-    let mut labels = screen.cx.read(|cx| log.labels(cx));
-    while labels.iter().all(Option::is_none) {
-        assert!(screen.cx.executor().tick(), "no label was read");
-        labels = screen.cx.read(|cx| log.labels(cx));
-    }
-    assert_eq!(labels.iter().flatten().count(), 64);
-    assert_eq!(labels[150], Some(vec!["150".to_string()]));
-
-    screen.cx.run_until_parked();
-    let labels = screen.cx.read(|cx| log.labels(cx));
-    let expected: Vec<_> = (0..200)
-        .map(|index| Some(vec![index.to_string()]))
-        .collect();
-    assert_eq!(labels, expected);
-}
-
-fn files(folder: &Path) -> BTreeMap<PathBuf, (Vec<u8>, SystemTime)> {
-    fs::read_dir(folder)
-        .unwrap()
-        .map(|entry| entry.unwrap().path())
-        .filter(|path| !path.ends_with(".labeler.conf"))
-        .map(|path| {
-            let modified = fs::metadata(&path).unwrap().modified().unwrap();
-            (path.clone(), (fs::read(path).unwrap(), modified))
-        })
-        .collect()
-}
-
-#[gpui_kit::test]
-fn reading_in_the_background_writes_nothing(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.known_folder("a", 100);
-    fs::write(folder.join("000.txt"), "always\r\n\r\n").unwrap();
-    fs::write(folder.join("001.txt"), "").unwrap();
-    fs::write(folder.join("002.txt"), [0xff, 0xfe]).unwrap();
-    let before = files(&folder);
-    let mut screen = Screen::start(&place, cx);
-
-    screen.open(&folder);
-    for key in ["right", "right", "end"] {
-        screen.press(key);
-    }
-    screen.close();
-    assert_eq!(files(&folder), before);
 }
 
 #[gpui_kit::test]

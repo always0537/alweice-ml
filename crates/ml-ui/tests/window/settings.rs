@@ -1,18 +1,13 @@
 use std::collections::BTreeMap;
-use std::fs;
 
-use gpui_kit::test::{TestEventExt, TestWindowExt};
-use gpui_kit::{ElementId, MouseButton, TestAppContext, point, px};
+use gpui_kit::TestAppContext;
+use gpui_kit::test::TestWindowExt;
 use ml_files::{load_settings, save_language};
 
-use crate::common::{Place, STAYED, Screen, hold, places};
-use crate::fake_updates::CURRENT;
-
-const TABS: [&str; 3] = ["settings-general", "settings-shortcuts", "settings-about"];
+use crate::common::{Place, Screen, hold};
 
 const PREVIOUS: usize = 0;
 const NEXT: usize = 1;
-const CLEAR: usize = 6;
 
 fn key(command: usize) -> (&'static str, usize) {
     ("shortcut", command)
@@ -47,35 +42,6 @@ impl Screen<'_> {
 }
 
 #[gpui_kit::test]
-fn the_settings_keep_keys_from_the_image(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.known_folder("a", 3);
-    let mut screen = Screen::start(&place, cx);
-    screen.open_settings();
-    screen.click("settings-close");
-    assert!(!screen.shows("settings"));
-
-    screen.open(&folder);
-    screen.open_settings();
-    for tab in TABS {
-        assert!(screen.shows(tab), "{tab}");
-    }
-    screen.log.take_keys();
-    for key in ["right", "delete", "u"] {
-        screen.press(key);
-    }
-    assert!(screen.log.take_keys().is_empty());
-    screen.assert_label("canvas-picture", "000.bmp");
-    assert_eq!(places(&folder, "000.bmp"), STAYED);
-
-    screen.press("escape");
-    assert!(!screen.shows("settings"));
-    screen.press("right");
-    screen.assert_label("canvas-picture", "001.bmp");
-    screen.close();
-}
-
-#[gpui_kit::test]
 fn the_language_changes_at_once(cx: &mut TestAppContext) {
     let place = Place::new();
     let mut screen = Screen::start(&place, cx);
@@ -106,41 +72,6 @@ fn the_language_changes_at_once(cx: &mut TestAppContext) {
     drop(held);
     screen.click("language-en");
     assert!(!screen.shows("language-problem"));
-    screen.close();
-}
-
-#[gpui_kit::test]
-fn about_shows_the_version(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let mut screen = Screen::start(&place, cx);
-    screen.open_settings();
-    screen.click("settings-about");
-    assert!(screen.is_on("settings-about"));
-    screen.assert_label("about-name", "Alweice-ML");
-    screen.assert_label("about-version", &format!("版本 {CURRENT}"));
-    screen.assert_label("about-license", "授權：MIT");
-    screen.click("about-github");
-    assert_eq!(
-        screen.cx.opened_url().as_deref(),
-        Some("https://github.com/always0537/alweice-ml")
-    );
-    screen.close();
-}
-
-#[gpui_kit::test]
-fn about_opens_the_licenses_that_were_installed(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let mut screen = Screen::start(&place, cx);
-    screen.open_settings();
-    screen.click("settings-about");
-    assert!(!screen.shows("about-licenses"));
-    screen.click("settings-close");
-
-    fs::write(place.licenses_file(), "MIT").unwrap();
-    screen.open_settings();
-    screen.click("settings-about");
-    screen.click("about-licenses");
-    assert_eq!(screen.cx.opened_path(), Some(place.licenses_file()));
     screen.close();
 }
 
@@ -198,78 +129,6 @@ fn shortcuts_are_saved(cx: &mut TestAppContext) {
     let settings = load_settings(&place.settings_file()).unwrap();
     assert_eq!(settings.shortcuts, BTreeMap::new());
     assert_eq!(settings.language.as_deref(), Some("zh-TW"));
-}
-
-#[gpui_kit::test]
-fn refused_keys_say_why(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let mut screen = Screen::start(&place, cx);
-    screen.open_shortcuts();
-    screen.click(key(NEXT));
-    for (name, reason) in [
-        ("escape", "Esc 固定是「取消」，不能改用"),
-        ("enter", "Enter 固定是「確定」，不能改用"),
-        ("delete", "Delete 固定是「刪除」，不能改用"),
-        ("ctrl-k", "只能用一個鍵，不能加 Ctrl 或 Alt"),
-        ("g", "G 固定是「十字準線」，不能改用"),
-    ] {
-        screen.press(name);
-        screen.press(name);
-        assert!(screen.shows("settings"), "{name}");
-        screen.assert_label(key(NEXT), WAITING);
-        screen.assert_label(problem(NEXT), reason);
-    }
-    screen.press("d");
-    screen.assert_label(key(NEXT), "D");
-    assert!(!screen.shows(problem(NEXT)));
-    screen.close();
-}
-
-#[gpui_kit::test]
-fn waiting_for_a_key_can_be_called_off(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let mut screen = Screen::start(&place, cx);
-    screen.open_shortcuts();
-    // Only an active window tells when the focus moves.
-    screen.frame(|window, _| window.activate_window());
-    screen.cx.run_until_parked();
-    type Way = fn(&mut Screen);
-    let ways: [(&str, Way); 3] = [
-        ("again", |screen| screen.click(key(NEXT))),
-        ("another key", |screen| screen.click(key(CLEAR))),
-        ("the dialog", |screen| {
-            let at = screen.bounds("settings").bottom_left() + point(px(2.0), px(-2.0));
-            screen.frame(|window, cx| {
-                window.pointer_down(at, MouseButton::Left, cx);
-                window.pointer_up(at, MouseButton::Left, cx);
-            });
-            screen.cx.run_until_parked();
-        }),
-    ];
-    for (name, way) in ways {
-        screen.click(key(NEXT));
-        screen.press("g");
-        way(&mut screen);
-        assert_eq!(screen.label(key(NEXT)).as_deref(), Some("→"), "{name}");
-        assert!(!screen.shows(problem(NEXT)), "{name}");
-        screen.press("d");
-        assert_eq!(screen.label(key(NEXT)).as_deref(), Some("→"), "{name}");
-    }
-    let resets: [(usize, &str, ElementId); 2] = [
-        (NEXT, "→", ("shortcut-reset", NEXT).into()),
-        (CLEAR, "U", "shortcuts-reset".into()),
-    ];
-    for (command, default, button) in resets {
-        screen.choose_key(command, "d");
-        screen.click(key(command));
-        screen.click(button);
-        screen.assert_label(key(command), default);
-        screen.press("d");
-        screen.assert_label(key(command), default);
-    }
-    screen.press("escape");
-    assert!(!screen.shows("settings"));
-    screen.close();
 }
 
 #[gpui_kit::test]

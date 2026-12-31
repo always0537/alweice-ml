@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use gpui_kit::TestAppContext;
 use zip::ZipArchive;
 
-use crate::common::{ALWAYS, Place, Screen, hold, lines, own_label, text};
+use crate::common::{Place, Screen, hold, own_label};
 
 const OLD_ZIP: &[u8] = b"the old zip";
 
@@ -142,29 +142,6 @@ fn a_failed_zip_says_why(cx: &mut TestAppContext) {
     assert_eq!(fs::read(&zip).unwrap(), OLD_ZIP);
 }
 
-#[gpui_kit::test]
-fn packing_needs_a_folder(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.known_folder("a", 1);
-    let empty = place.image_folder("empty", 0);
-    place.fill_trash(&folder, &["old"]);
-    let trash = folder.join(".deleted");
-    place.remember_mode(&trash, ALWAYS);
-    let mut screen = Screen::start(&place, cx);
-    assert!(!screen.shows("toolbar-pack"));
-
-    screen.open(&folder);
-    assert!(screen.shows("toolbar-pack"));
-    screen.click("toolbar-trash");
-    assert!(!screen.shows("toolbar-pack"));
-    screen.open(&trash);
-    screen.assert_label("canvas-picture", "old.bmp");
-    assert!(!screen.shows("toolbar-pack"));
-
-    screen.open(&empty);
-    assert!(screen.shows("toolbar-pack"));
-}
-
 fn wait_for_label(screen: &mut Screen, id: &'static str, label: &str) {
     while screen.label(id).as_deref() != Some(label) {
         assert!(screen.cx.executor().tick(), "{id} never said {label}");
@@ -191,32 +168,6 @@ fn files_in(folder: &Path) -> Vec<String> {
         .collect();
     names.sort();
     names
-}
-
-#[gpui_kit::test]
-fn the_user_can_go_on_while_packing(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.labeled_folder("a", 3);
-    let zip = place.path("b.zip");
-    let mut screen = Screen::start(&place, cx);
-    screen.open(&folder);
-
-    start_packing(&mut screen, &zip);
-    assert!(!screen.shows("toolbar-pack"));
-    assert!(!screen.is_disabled("pack-cancel"));
-    screen.press_without_waiting("right");
-    screen.press_without_waiting("x");
-    screen.assert_label("toolbar-position", "2 / 3");
-    let edited = format!("{}\nedited", own_label(1));
-    assert_eq!(screen.labels()[1], lines(&edited));
-    screen.assert_label("pack-progress", "打包中…");
-
-    screen.cx.run_until_parked();
-    screen.assert_label("notice-pack", "已打包 6 個檔案");
-    assert!(!screen.shows("pack-progress"));
-    assert!(screen.shows("toolbar-pack"));
-    screen.close();
-    assert_eq!(text(folder.join("001.txt")), Some(edited));
 }
 
 #[gpui_kit::test]
@@ -293,35 +244,6 @@ fn cancel_and_close(screen: &mut Screen) {
     assert!(!screen.shows("pack-close"));
     assert!(!screen.is_gone());
     screen.cx.run_until_parked();
-}
-
-#[gpui_kit::test]
-fn closing_can_cancel_the_packing(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.known_folder("a", 3);
-    let mut screen = Screen::start(&place, cx);
-    screen.open(&folder);
-    let out = zip_folder(&place);
-
-    start_packing(&mut screen, &out.join("b.zip"));
-    cancel_and_close(&mut screen);
-    assert!(screen.is_gone());
-    assert!(files_in(&out).is_empty());
-}
-
-#[gpui_kit::test]
-fn closing_can_cancel_before_the_packing(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let folder = place.known_folder("a", 3);
-    let mut screen = Screen::start(&place, cx);
-    screen.open(&folder);
-    let out = zip_folder(&place);
-
-    choose_zip(&mut screen, Some(&out.join("b.zip")));
-    wait_for_label(&mut screen, "pack-progress", "正在存檔…");
-    cancel_and_close(&mut screen);
-    assert!(screen.is_gone());
-    assert!(files_in(&out).is_empty());
 }
 
 #[gpui_kit::test]

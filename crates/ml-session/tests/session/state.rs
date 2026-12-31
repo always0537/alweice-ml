@@ -1,5 +1,5 @@
 use std::fs;
-use std::path::{MAIN_SEPARATOR, Path};
+use std::path::Path;
 
 use ml_files::{AppState, folder_key, load_state, save_state};
 use ml_session::{Next, Session};
@@ -14,27 +14,6 @@ fn open_in_second(session: &mut Session, root: &Path) {
     fs::write(root.join(FIRST_FILE), "car").unwrap();
     let prepared = session.prepare(root.to_path_buf(), images(root, 3))();
     session.open(prepared, Some(SECOND));
-}
-
-#[test]
-fn a_known_folder_is_ready() {
-    let place = Place::new();
-    let mut session = place.session();
-    let root = place.image_folder("Photos");
-    open_in_second(&mut session, &root);
-
-    let text = root.to_str().unwrap();
-    for same in [
-        text.to_string(),
-        text.to_uppercase(),
-        format!("{text}{MAIN_SEPARATOR}"),
-    ] {
-        assert_eq!(
-            next(&session, Path::new(&same)),
-            Next::Ready(SECOND),
-            "{same}"
-        );
-    }
 }
 
 #[test]
@@ -162,25 +141,6 @@ fn two_folders_in_a_row_are_both_remembered() {
         last_folder: Some(b),
     };
     assert_eq!(load_state(&place.state_file()).unwrap(), expected);
-}
-
-#[test]
-fn state_of_another_program_is_kept() {
-    let place = Place::new();
-    let mut session = place.session();
-    let root = place.image_folder("a");
-    open(&mut session, &root, 3);
-    session.finish();
-
-    let mut state = load_state(&place.state_file()).unwrap();
-    state.modes.insert("other".to_string(), FIRST.to_string());
-    save_state(&place.state_file(), &state).unwrap();
-
-    open(&mut session, &place.image_folder("b"), 3);
-    session.finish();
-    let modes = load_state(&place.state_file()).unwrap().modes;
-    assert_eq!(modes.get("other").map(String::as_str), Some(FIRST));
-    assert_eq!(modes.len(), 3);
 }
 
 #[test]

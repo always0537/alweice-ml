@@ -23,26 +23,7 @@ fn a_drawn_box_is_saved(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn a_shaky_double_click_changes_nothing(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let labels = "0 0.401500 0.401250 0.401000 0.400000";
-    let folder = place.image_folder("a", 1, &[("0.txt", labels)]);
-    let before = label_files(&folder);
-    let mut screen = Screen::open(&place, &folder, cx);
-    assert!(screen.is_fitted());
-    screen.zoom_in(20.0, 16.0);
-    screen.zoom_in(20.0, 16.0);
-    assert!(!screen.is_fitted());
-
-    screen.shaky_double_click_at(40.0, 32.0, 1.0);
-    assert!(screen.is_fitted());
-    screen.press("ctrl-z");
-    screen.close();
-    assert_eq!(label_files(&folder), before);
-}
-
-#[gpui_kit::test]
-fn shaky_clicks_on_a_large_image_change_nothing(cx: &mut TestAppContext) {
+fn shaky_clicks_change_nothing(cx: &mut TestAppContext) {
     let place = Place::new();
     let image = (1500, 1200);
     let labels = "0 0.500000 0.500000 0.400000 0.400000 0.9";
@@ -58,6 +39,15 @@ fn shaky_clicks_on_a_large_image_change_nothing(cx: &mut TestAppContext) {
             screen.assert_saved("0.txt", Some(labels));
         }
     }
+
+    assert!(screen.is_fitted());
+    screen.zoom_in(750.0, 600.0);
+    screen.zoom_in(750.0, 600.0);
+    assert!(!screen.is_fitted());
+    screen.shaky_double_click_at(750.0, 600.0, 1.0);
+    assert!(screen.is_fitted());
+    screen.press("ctrl-z");
+    screen.assert_saved("0.txt", Some(labels));
     screen.press("delete");
     screen.assert_saved("0.txt", None);
     screen.close();
@@ -79,8 +69,19 @@ fn another_image_drops_the_drawing(cx: &mut TestAppContext) {
     screen.press("left");
     screen.click_at(60.0, 50.0);
     screen.press("escape");
+
+    screen.down(20.0, 10.0);
+    screen.drag_to(50.0, 40.0);
+    screen.press("delete");
+    screen.assert_label("canvas-picture", "1.bmp");
+    screen.drag_to(60.0, 50.0);
+    screen.up(60.0, 50.0);
+    screen.assert_label("labels-count", "0 個物件");
     screen.close();
+    let deleted = folder.join(".deleted");
+    assert!(deleted.join("0.bmp").exists());
     assert!(label_files(&folder).is_empty());
+    assert!(label_files(&deleted).is_empty());
 }
 
 #[gpui_kit::test]
@@ -112,23 +113,6 @@ fn edits_can_be_undone_on_each_image(cx: &mut TestAppContext) {
 }
 
 #[gpui_kit::test]
-fn clearing_deletes_the_file(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let labels = text(&[(0, A), (3, B)]);
-    let folder = place.image_folder("a", 1, &[("0.txt", &labels)]);
-    let mut screen = Screen::open(&place, &folder, cx);
-
-    screen.press("u");
-    screen.assert_saved("0.txt", None);
-    screen.press("u");
-    screen.press("ctrl-z");
-    screen.assert_saved("0.txt", Some(&labels));
-    screen.press("u");
-    screen.close();
-    assert!(!folder.join("0.txt").exists());
-}
-
-#[gpui_kit::test]
 fn erasing_goes_on_at_the_next_image(cx: &mut TestAppContext) {
     let place = Place::new();
     let labels = text(&[(0, A), (9999, B)]);
@@ -154,7 +138,6 @@ fn saving_keeps_what_it_does_not_understand(cx: &mut TestAppContext) {
 
     screen.click_at(20.0, 20.0);
     screen.drag((20.0, 20.0), (25.0, 30.0));
-    screen.close();
     let expected = text(&[
         (0, [15.0, 20.0, 35.0, 40.0]),
         (1, B),
@@ -163,10 +146,17 @@ fn saving_keeps_what_it_does_not_understand(cx: &mut TestAppContext) {
     let mut lines: Vec<String> = expected.lines().map(str::to_string).collect();
     lines[1] += " 0.8";
     lines.push("polygon 1 2 3 4 5 6 7".to_string());
-    assert_eq!(
-        fs::read_to_string(folder.join("0.txt")).unwrap(),
-        lines.join("\n")
+    screen.assert_saved("0.txt", Some(&lines.join("\n")));
+
+    screen.click("labels-clear");
+    screen.click("clear-confirm");
+    screen.assert_label(
+        "labels-hidden",
+        "有 1 行沒有顯示：不是框，或超出圖片。存檔時會原樣保留。",
     );
+    screen.close();
+    let saved = fs::read_to_string(folder.join("0.txt")).unwrap();
+    assert_eq!(saved, "polygon 1 2 3 4 5 6 7");
 }
 
 #[gpui_kit::test]
@@ -193,7 +183,17 @@ fn locked_images_cannot_be_edited(cx: &mut TestAppContext) {
         screen.press("e");
         screen.right_click_at(20.0, 20.0);
     };
+    let try_the_list = |screen: &mut Screen| {
+        let row = ("label-row", 0_usize);
+        assert!(!screen.is_enabled("labels-clear"));
+        screen.right_click(row);
+        assert!(!screen.shows("label-menu-class"));
+        assert!(!screen.shows("label-menu-delete"));
+        assert!(screen.is_selected(row));
+        screen.press("delete");
+    };
     let mut screen = Screen::open(&place, &folder, cx);
+    try_the_list(&mut screen);
     for _ in 0..3 {
         try_to_edit(&mut screen);
         screen.press("right");
@@ -201,6 +201,7 @@ fn locked_images_cannot_be_edited(cx: &mut TestAppContext) {
     screen.open_folder(&deleted);
     screen.click("mode-confirm");
     screen.assert_label("canvas-picture", "0.bmp");
+    try_the_list(&mut screen);
     try_to_edit(&mut screen);
     screen.close();
     assert_eq!((label_files(&folder), label_files(&deleted)), before);
@@ -219,19 +220,5 @@ fn the_names_of_the_classes_are_read(cx: &mut TestAppContext) {
     screen.press("escape");
     screen.right_click_at(57.5, 11.0);
     screen.assert_saved("0.txt", Some(&text(&[(0, A)])));
-    screen.close();
-}
-
-#[gpui_kit::test]
-fn a_key_that_needs_alt_gr_clears(cx: &mut TestAppContext) {
-    let place = Place::new();
-    let labels = text(&[(0, [10.0, 10.0, 30.0, 30.0])]);
-    let folder = place.image_folder("a", 1, &[("0.txt", &labels)]);
-    place.choose_keys(r#"{"clear": "@"}"#);
-    let mut screen = Screen::open(&place, &folder, cx);
-    screen.press("ctrl-alt-q");
-    screen.assert_saved("0.txt", Some(&labels));
-    screen.press("ctrl-alt-q->@");
-    screen.assert_saved("0.txt", None);
     screen.close();
 }

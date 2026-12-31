@@ -31,17 +31,24 @@ pub fn installer_path(version: &str) -> String {
     format!("/releases/download/v{version}/alweice-ml-{version}-setup.exe")
 }
 
-pub fn release_files(version: &str, installer: &[u8]) -> Vec<(String, Reply)> {
+pub fn sums(version: &str, installer: &[u8]) -> String {
     let hash: String = Sha256::digest(installer)
         .iter()
         .map(|byte| format!("{byte:02x}"))
         .collect();
-    let sums = format!("{hash}  alweice-ml-{version}-setup.exe\n");
-    let signed = format!("alweice-ml release v{version}\n{sums}");
-    let signature = STANDARD.encode(test_key().sign(signed.as_bytes()).to_bytes());
+    format!("{hash}  alweice-ml-{version}-setup.exe\n")
+}
+
+pub fn sign(message: &[u8]) -> String {
+    STANDARD.encode(test_key().sign(message).to_bytes()) + "\n"
+}
+
+pub fn release_files(version: &str, installer: &[u8]) -> Vec<(String, Reply)> {
+    let sums = sums(version, installer);
+    let signature = sign(format!("alweice-ml release v{version}\n{sums}").as_bytes());
     vec![
         (sums_path(version), Reply::file(sums)),
-        (signature_path(version), Reply::file(signature + "\n")),
+        (signature_path(version), Reply::file(signature)),
         (installer_path(version), Reply::file(installer)),
     ]
 }

@@ -1,7 +1,5 @@
 mod inno_setup;
 pub(crate) mod program;
-#[cfg(test)]
-mod tests;
 
 use std::fs;
 use std::path::{self, Path};

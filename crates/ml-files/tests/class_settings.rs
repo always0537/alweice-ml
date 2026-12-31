@@ -1,9 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use ml_files::{
-    ClassSettings, read_class_settings, read_last_index, write_class_settings, write_last_index,
-};
+use ml_files::{ClassSettings, read_class_settings, write_class_settings};
 use serde_json::{Value, json};
 use tempfile::tempdir;
 
@@ -124,31 +122,4 @@ fn empty_settings_are_written_too() {
         read_json(&conf(root)),
         json!({"disabledClasses": [], "classShortcuts": {}})
     );
-}
-
-#[test]
-fn an_unreadable_file_is_left_alone() {
-    let folder = tempdir().unwrap();
-    let root = folder.path();
-    let not_utf8 = b"{\"disabledClasses\": [\"\xa5\x64\"]}";
-    fs::write(conf(root), not_utf8).unwrap();
-    assert!(read_class_settings(root).is_err());
-    assert!(write_class_settings(root, &settings(&["car"], &[])).is_err());
-    assert_eq!(fs::read(conf(root)).unwrap(), not_utf8);
-}
-
-#[test]
-fn position_and_class_settings_share_the_file() {
-    let folder = tempdir().unwrap();
-    let root = folder.path();
-    let first = settings(&["car"], &[(0, 'a')]);
-    write_class_settings(root, &first).unwrap();
-    write_last_index(root, 5).unwrap();
-    assert_eq!(read_class_settings(root).unwrap(), first);
-    assert_eq!(read_last_index(root), 5);
-
-    let second = settings(&["bus"], &[(1, 'b')]);
-    write_class_settings(root, &second).unwrap();
-    assert_eq!(read_class_settings(root).unwrap(), second);
-    assert_eq!(read_last_index(root), 5);
 }

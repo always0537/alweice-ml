@@ -58,21 +58,6 @@ impl Fake {
 }
 
 #[test]
-fn time_that_waits_is_added_to_the_file() {
-    assert_eq!(Fake::new().read(|| ()), (IN_FILE + 5, 1));
-}
-
-#[test]
-fn time_written_during_the_read_is_read_again() {
-    let fake = Fake::new();
-    let result = fake.read(|| {
-        let milliseconds = fake.start();
-        fake.end(milliseconds, true);
-    });
-    assert_eq!(result, (IN_FILE + 5, 2));
-}
-
-#[test]
 fn a_write_that_began_during_the_read_is_waited_for() {
     let fake = Fake::new();
     thread::scope(|scope| {

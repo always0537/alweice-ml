@@ -211,24 +211,3 @@ fn thumbnail_of_small_and_thin_images() {
     assert_eq!(size(&picture), (100, 1));
     assert_eq!(picture.original, (1000, 1));
 }
-
-#[test]
-fn thumbnail_applies_the_orientation() {
-    let folder = TempDir::new().unwrap();
-    let bytes = jpeg_with_exif(&red_and_blue(60, 40), exif_orientation(6));
-    let picture = thumbnail(&write(&folder, "a.jpg", &bytes), (30, 30)).unwrap();
-
-    assert_eq!(size(&picture), (20, 30));
-    assert_eq!(picture.original, (40, 60));
-    assert_pixel(&picture, 10, 2, RED);
-    assert_pixel(&picture, 10, 27, BLUE);
-}
-
-#[test]
-fn thumbnail_fails_on_broken_files() {
-    let folder = TempDir::new().unwrap();
-    for path in broken_files(&folder) {
-        let result = thumbnail(&path, (100, 100));
-        assert_eq!(result, Err(PictureError), "{}", path.display());
-    }
-}

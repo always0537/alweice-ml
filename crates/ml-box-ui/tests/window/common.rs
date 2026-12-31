@@ -2,9 +2,9 @@ use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
 
 use gpui_kit::base::Root;
 use gpui_kit::prelude::*;
@@ -21,8 +21,7 @@ use ml_session::{Fit, Mode, ModeId, Saver};
 use ml_ui::keys::Command;
 use ml_ui::view::{self, View};
 use ml_ui::{
-    Check, Desk, Files, Language, MainView, ModeView, Problem, Release, Start, Updates, Version,
-    Work, set_language,
+    Check, Desk, Files, MainView, ModeView, Problem, Release, Start, Updates, Version, Work,
 };
 use tempfile::TempDir;
 
@@ -41,11 +40,6 @@ impl Place {
 
     pub fn path(&self, name: &str) -> PathBuf {
         self.folder.path().join(name)
-    }
-
-    pub fn choose_keys(&self, shortcuts: &str) {
-        let settings = format!(r#"{{"shortcuts": {shortcuts}}}"#);
-        fs::write(self.path("settings.json"), settings).unwrap();
     }
 
     pub fn image_folder(&self, name: &str, count: usize, files: &[(&str, &str)]) -> PathBuf {
@@ -106,7 +100,6 @@ pub fn text(boxes: &[(u32, [f64; 4])]) -> String {
 struct TestMode {
     characters: Characters,
     saver: Arc<Mutex<Option<Saver>>>,
-    lists: Arc<AtomicUsize>,
 }
 
 impl Mode for TestMode {
@@ -140,13 +133,8 @@ impl ModeView for TestMode {
         FIXED_KEYS
     }
 
-    fn start(&self, mut desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work> {
+    fn start(&self, desk: Desk, window: &mut Window, cx: &mut App) -> Rc<dyn Work> {
         *self.saver.lock().unwrap() = Some(desk.saver.clone());
-        let (lists, list_only) = (self.lists.clone(), desk.list_only);
-        desk.list_only = Rc::new(move |matches, cx| {
-            lists.fetch_add(1, Ordering::Relaxed);
-            list_only(matches, cx);
-        });
         BoxWork::start(desk, self.characters, window, cx)
     }
 }
@@ -196,7 +184,6 @@ pub struct Screen<'a> {
     window: AnyWindowHandle,
     folder: PathBuf,
     saver: Arc<Mutex<Option<Saver>>>,
-    lists: Arc<AtomicUsize>,
     pub updates: Arc<FakeUpdates>,
     image: (u32, u32),
     view: View,
@@ -240,11 +227,9 @@ impl<'a> Screen<'a> {
             licenses: place.path("licenses.txt"),
         };
         let saver = Arc::new(Mutex::new(None));
-        let lists = Arc::new(AtomicUsize::new(0));
         let mode = Arc::new(TestMode {
             characters,
             saver: saver.clone(),
-            lists: lists.clone(),
         });
         let updates = Arc::<FakeUpdates>::default();
         let window = cx.open_window(size(px(window.0), px(window.1)), |window, cx| {
@@ -257,7 +242,6 @@ impl<'a> Screen<'a> {
             window: window.into(),
             folder: folder.to_path_buf(),
             saver,
-            lists,
             updates,
             image,
             view: View {
@@ -429,11 +413,6 @@ impl<'a> Screen<'a> {
         self.cx.run_until_parked();
     }
 
-    pub fn hover(&mut self, id: impl Into<ElementId>) {
-        self.frame(|window, cx| window.hover(id, cx));
-        self.cx.run_until_parked();
-    }
-
     pub fn right_click(&mut self, id: impl Into<ElementId>) {
         self.frame(|window, cx| window.right_click(id, cx));
         self.cx.run_until_parked();
@@ -479,44 +458,10 @@ impl<'a> Screen<'a> {
     }
 
     #[track_caller]
-    pub fn assert_drawn(&mut self, id: impl Into<ElementId>, expected: &str) {
-        let label = self
-            .cx
-            .update_window(self.window, |_, window, _| {
-                Some(window.try_find(id)?.label()?.to_string())
-            })
-            .unwrap();
-        assert_eq!(label.as_deref(), Some(expected));
-    }
-
-    pub fn set_language(&mut self, language: Language) {
-        self.cx.update(|cx| set_language(language, cx));
-        self.cx.run_until_parked();
-    }
-
-    pub fn lists(&self) -> usize {
-        self.lists.load(Ordering::Relaxed)
-    }
-
-    pub fn tick_until(&mut self, is_done: impl Fn(&mut Self) -> bool) {
-        while !is_done(self) {
-            assert!(self.cx.executor().tick(), "nothing is left to do");
-        }
-    }
-
-    #[track_caller]
     pub fn assert_saved(&self, file: &str, expected: Option<&str>) {
         let saver = self.saver.lock().unwrap().clone().unwrap();
         let text = saver.read(&self.folder.join(file)).unwrap();
         assert_eq!(text.as_deref(), expected, "{file}");
-    }
-
-    pub fn let_animations_end(&mut self) {
-        for _ in 0..4 {
-            self.frame(|_, _| ());
-            self.cx.executor().advance_clock(Duration::from_secs(1));
-            self.cx.run_until_parked();
-        }
     }
 
     pub fn is_gone(&self) -> bool {

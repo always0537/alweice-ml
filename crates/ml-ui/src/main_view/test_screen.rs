@@ -119,13 +119,11 @@ pub struct Screen<'a> {
 impl<'a> Screen<'a> {
     pub fn start(cx: &'a mut TestAppContext) -> Self {
         let folder = TempDir::new().unwrap();
-        let roots = ["a", "b"].map(|name| folder.path().join(name));
-        for root in &roots {
-            fs::create_dir(root).unwrap();
-            for index in 0..3 {
-                let file = root.join(format!("{index}.bmp"));
-                RgbImage::new(40, 20).save(file).unwrap();
-            }
+        let root = folder.path().join("a");
+        fs::create_dir(&root).unwrap();
+        for index in 0..3 {
+            let file = root.join(format!("{index}.bmp"));
+            RgbImage::new(40, 20).save(file).unwrap();
         }
         let files = Files {
             state: folder.path().join("state.json"),
@@ -133,11 +131,8 @@ impl<'a> Screen<'a> {
             licenses: folder.path().join("licenses.txt"),
         };
         let state = AppState {
-            last_folder: Some(roots[0].clone()),
-            modes: roots
-                .iter()
-                .map(|root| (folder_key(root), MODE.to_string()))
-                .collect(),
+            last_folder: Some(root.clone()),
+            modes: [(folder_key(&root), MODE.to_string())].into(),
         };
         save_state(&files.state, &state).unwrap();
 

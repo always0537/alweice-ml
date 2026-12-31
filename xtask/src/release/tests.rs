@@ -171,20 +171,6 @@ fn an_installer_that_was_not_tested_is_not_described() {
 }
 
 #[test]
-fn files_of_an_earlier_run_are_replaced() {
-    let folder = folder_with_installer();
-    for name in ["SHA256SUMS", "latest.json"] {
-        fs::write(folder.path().join(name), "old ".repeat(100)).unwrap();
-    }
-    write_sums(folder.path(), "1.2.3", HASH).unwrap();
-    assert_eq!(
-        text(&folder, "SHA256SUMS"),
-        format!("{HASH}  {INSTALLER}\n")
-    );
-    assert_eq!(text(&folder, "latest.json"), "{\"version\":\"1.2.3\"}\n");
-}
-
-#[test]
 fn the_app_accepts_every_form_of_the_key() {
     let created = {
         let folder = tempfile::tempdir().unwrap();

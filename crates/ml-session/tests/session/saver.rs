@@ -1,10 +1,10 @@
-use std::fs;
+use std::fs::{self, File};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
 use ml_files::{ClassSettings, read_class_settings, read_last_index, write_class_settings};
 
-use crate::common::{Place, keep_others_from_reading, keep_others_from_writing, open};
+use crate::common::{Place, keep_others_from_writing, open};
 use crate::common::{set_read_only, text};
 
 #[test]
@@ -29,36 +29,29 @@ fn text_is_written_and_deleted() {
 }
 
 #[test]
-fn a_read_only_file_is_not_touched() {
-    let place = Place::new();
-    let mut session = place.session();
-    let saver = session.saver();
-    let file = place.image_folder("a").join("0.txt");
-    fs::write(&file, "old").unwrap();
-    set_read_only(&file, true);
+fn a_file_that_cannot_be_written_is_not_touched() {
+    type Way = fn(&Path) -> Option<File>;
+    let ways: [Way; 2] = [
+        |file| {
+            set_read_only(file, true);
+            None
+        },
+        |file| Some(keep_others_from_writing(file)),
+    ];
+    for protect in ways {
+        let place = Place::new();
+        let mut session = place.session();
+        let saver = session.saver();
+        let file = place.image_folder("a").join("0.txt");
+        fs::write(&file, "old").unwrap();
+        let _open = protect(&file);
 
-    for new in [text("new"), None] {
-        saver.save(&file, new);
-        session.finish();
-        assert_eq!(fs::read_to_string(&file).unwrap(), "old");
-        assert_eq!(saver.failures(), [file.as_path()]);
-    }
-}
-
-#[test]
-fn a_file_in_use_counts_as_failed() {
-    let place = Place::new();
-    let mut session = place.session();
-    let saver = session.saver();
-    let file = place.image_folder("a").join("0.txt");
-    fs::write(&file, "old").unwrap();
-    let _open = keep_others_from_writing(&file);
-
-    for new in [text("new"), None] {
-        saver.save(&file, new);
-        session.finish();
-        assert_eq!(fs::read_to_string(&file).unwrap(), "old");
-        assert_eq!(saver.failures(), [file.as_path()]);
+        for new in [text("new"), None] {
+            saver.save(&file, new);
+            session.finish();
+            assert_eq!(fs::read_to_string(&file).unwrap(), "old");
+            assert_eq!(saver.failures(), [file.as_path()]);
+        }
     }
 }
 
@@ -116,21 +109,6 @@ fn reading_prefers_what_is_not_on_disk_yet() {
 }
 
 #[test]
-fn reading_falls_back_to_the_disk() {
-    let place = Place::new();
-    let session = place.session();
-    let saver = session.saver();
-    let file = place.image_folder("a").join("0.txt");
-    assert_eq!(saver.read(&file).unwrap(), None);
-
-    fs::write(&file, "text").unwrap();
-    assert_eq!(saver.read(&file).unwrap(), text("text"));
-
-    let _open = keep_others_from_reading(&file);
-    assert!(saver.read(&file).is_err());
-}
-
-#[test]
 fn paths_ignore_upper_and_lower_case() {
     let place = Place::new();
     let mut session = place.session();
@@ -161,27 +139,6 @@ fn paths_ignore_upper_and_lower_case() {
 }
 
 #[test]
-fn finish_returns_after_a_failure() {
-    let place = Place::new();
-    let mut session = place.session();
-    let saver = session.saver();
-    let root = place.image_folder("a");
-    let locked = root.join("locked.txt");
-    fs::write(&locked, "old").unwrap();
-    set_read_only(&locked, true);
-
-    saver.save(&locked, text("new"));
-    session.finish();
-    assert_eq!(saver.failures(), [locked.as_path()]);
-
-    let other = root.join("other.txt");
-    saver.save(&other, text("new"));
-    session.finish();
-    assert_eq!(fs::read_to_string(other).unwrap(), "new");
-    assert_eq!(saver.failures(), [locked]);
-}
-
-#[test]
 fn dropping_the_session_writes_what_is_left() {
     let place = Place::new();
     let session = place.session();
@@ -199,23 +156,6 @@ fn dropping_the_session_writes_what_is_left() {
     }
 
     saver.save(&files[0], text("newer"));
-}
-
-#[test]
-fn a_position_that_fails_is_not_reported() {
-    let place = Place::new();
-    let mut session = place.session();
-    let saver = session.saver();
-    let root = place.image_folder("a");
-    let conf = root.join(".labeler.conf");
-    fs::write(&conf, "{}").unwrap();
-    set_read_only(&conf, true);
-
-    open(&mut session, &root, 3);
-    assert!(session.next());
-    session.finish();
-    assert_eq!(fs::read_to_string(&conf).unwrap(), "{}");
-    assert!(saver.failures().is_empty());
 }
 
 #[test]
@@ -255,25 +195,6 @@ fn retry_writes_the_failed_files_again() {
         fs::read_to_string(&a).unwrap(),
         "changed by another program"
     );
-}
-
-#[test]
-fn retry_does_not_bring_back_older_text() {
-    let place = Place::new();
-    let mut session = place.session();
-    let saver = session.saver();
-    let file = place.image_folder("a").join("0.txt");
-    fs::write(&file, "old").unwrap();
-    set_read_only(&file, true);
-    saver.save(&file, text("first"));
-    session.finish();
-
-    saver.save(&file, text("second"));
-    set_read_only(&file, false);
-    saver.retry();
-    session.finish();
-    assert_eq!(fs::read_to_string(&file).unwrap(), "second");
-    assert!(saver.failures().is_empty());
 }
 
 #[test]

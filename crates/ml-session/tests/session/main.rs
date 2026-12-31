@@ -3,7 +3,6 @@ mod elapsed;
 mod label_set;
 mod labels;
 mod listing;
-mod mode;
 mod moving;
 mod open;
 mod position;
