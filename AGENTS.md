@@ -64,6 +64,11 @@ cargo xtask installer target/release/alweice-ml.exe <version>
 Every change tests the crates it touches, the crates that use them, and always `ml-app` and `xtask`. To keep that small:
 
 - **Test a behavior in the crate that has it.** A UI test opens only the part of that crate and puts a stand-in in place of the others, like `fake_mode.rs` in the tests of `ml-ui`.
+- **Write a unit test when it can see the behavior.** A test of one part of the UI with stand-ins for the others is one too. A larger test connects several real parts. It is only for a serious problem, for the one normal run from start to end that each main feature keeps, or, in `ml-app`, for whether the parts are connected. Serious problems are:
+  - **Data loss:** labels, images or settings are lost, damaged or saved to the wrong place, or a zip file misses some.
+  - **Security:** the app installs or runs something that we did not sign, writes outside the folders it should use, or gives away the user's data or a key.
+  - **No way back:** the app does not start, or a failed update leaves no working version.
+  - **Without asking:** the app deletes, overwrites or updates something that the user did not agree to, or cannot be stopped.
 - **`ml-app` only tests that the parts are connected,** because its tests run for every change. The details of a mode belong in the crate of that mode.
 - **Keep the shared crates small:** `ml-files`, `ml-label`, `ml-session`, `ml-ui` and `ml-box-ui`. Add something there only if it is the job of that crate in the table above, or if several crates need it. The rest stays in the crate that needs it.
 - **In `crates/`, only `ml-app` may read files outside its own crate.** Otherwise a change to such a file would not run the test that reads it. A test in `xtask` checks `include_str!`, `include_bytes!` and `#[path]`.
