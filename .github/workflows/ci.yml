@@ -18,14 +18,24 @@ concurrency:
 jobs:
   check:
     runs-on: windows-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           persist-credentials: false
+          fetch-depth: 2
       - run: rustup show
+        timeout-minutes: 5
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        timeout-minutes: 8
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
       - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+        timeout-minutes: 5
         with:
           tool: cargo-nextest@0.9.154
       - run: cargo xtask ci
+        timeout-minutes: 25
+        env:
+          # GitHub checks out the merge into main, so its first parent is main.
+          ML_TEST_BASE: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'prd/') && 'HEAD^1' || '' }}

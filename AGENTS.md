@@ -19,8 +19,8 @@ Alweice-ML is a Windows desktop app for labeling images, written in Rust with GP
 | `crates/ml-app/` | The program: lists the modes, decides where the state and settings files are and where updates come from, tells whether another window of the app is open and opens its own |
 | `xtask/` | The checks behind `cargo xtask`, such as the one that every text is in both languages, and the commands that build the installer with the licenses of the packages in the app, check a release and sign it |
 | `installer/` | The Inno Setup script of the installer, its test, and `test-app/`, a small program that stands in for the app in that test; with the feature `update` it can update itself, from the `update-server` next to it |
-| `.github/workflows/ci.yml` | Runs the same checks on pull requests and `main` |
-| `.github/workflows/installer.yml` | Builds the installer and runs `installer/test.ps1` on pull requests that can change it, and for every release |
+| `.github/workflows/ci.yml` | Runs the same checks: on pull requests for the crates that they can affect; for every crate on `main`, for a release and on pull requests from a branch that starts with `prd/` |
+| `.github/workflows/installer.yml` | Builds the installer and runs `installer/test.ps1` on pull requests that change the installer, the updater or the build settings, and for every release |
 | `.github/workflows/release.yml` | Tests, builds and signs a version when its tag is pushed, and stops at a draft |
 | `.github/release-notes.md` | The text on the download page of every version, in English and Chinese |
 | `docs/release.md` | How the maintainer sets up and makes a release |
@@ -42,13 +42,13 @@ Install the test runner once; `rust-toolchain.toml` takes care of the rest:
 cargo install cargo-nextest --version 0.9.154 --locked
 ```
 
-Run every check before you open a pull request. CI runs the same command:
+Run the checks before you open a pull request. CI runs the same command:
 
 ```
 cargo xtask ci
 ```
 
-It stops at the first step that fails. To run the tests of one crate, use `cargo nextest run -p <crate>`.
+It stops at the first step that fails. It only runs Clippy and the tests for the crates that your changes since `origin/main` can affect, uncommitted ones included, and its first line tells which and why. To run them for every crate, add `--all`. To run the tests of one crate, use `cargo nextest run -p <crate>`.
 
 To build the installer, give `cargo xtask installer` the program and its version. It downloads the Inno Setup compiler the first time and prints where the installer is:
 
@@ -58,6 +58,23 @@ cargo xtask installer target/release/alweice-ml.exe <version>
 ```
 
 **Do not run `installer/test.ps1` on your own computer.** It installs and removes the app and changes the registry; it is made for a GitHub runner.
+
+## Where tests go
+
+Every change tests the crates it touches, the crates that use them, and always `ml-app` and `xtask`. To keep that small:
+
+- **Test a behavior in the crate that has it.** A UI test opens only the part of that crate and puts a stand-in in place of the others, like `fake_mode.rs` in the tests of `ml-ui`.
+- **`ml-app` only tests that the parts are connected,** because its tests run for every change. The details of a mode belong in the crate of that mode.
+- **Keep the shared crates small:** `ml-files`, `ml-label`, `ml-session`, `ml-ui` and `ml-box-ui`. Add something there only if it is the job of that crate in the table above, or if several crates need it. The rest stays in the crate that needs it.
+- **In `crates/`, only `ml-app` may read files outside its own crate.** Otherwise a change to such a file would not run the test that reads it. A test in `xtask` checks `include_str!`, `include_bytes!` and `#[path]`.
+
+`xtask/src/select.rs` decides what to test. A change to a `Cargo.toml`, to `Cargo.lock`, to the toolchain or to the selection itself tests everything, and so does a file it does not know.
+
+Always testing `ml-app` and `xtask` together also gives the packages from outside the same features as a build of the whole workspace, so CI can use the cache from `main`.
+
+A plan with several pull requests collects them in a branch like `prd/08`. The pull request that brings that branch into `main` tests everything.
+
+If the checks fail on `main`, fix that before you merge anything else.
 
 ## Licenses of packages
 
@@ -86,7 +103,7 @@ The build uses the file as it is, so you can also replace it with your own icon.
 
 1. Crates may only depend on each other as the table in `xtask/src/layers.rs` allows. `cargo xtask check-layers` checks this.
 2. Depend on `gpui-kit` only, never on `gpui` directly. `gpui-kit` pins the `gpui` version it works with.
-3. Put a test at the lowest level that can see the behavior: `tests.rs` next to the module for unit tests, `crates/<crate>/tests/` for tests that need a temporary folder or a UI without a window. Do not write speed tests.
+3. Put a test at the lowest level that can see the behavior: `tests.rs` next to the module for unit tests, `crates/<crate>/tests/` for tests that need a temporary folder or a UI without a window. See [Where tests go](#where-tests-go) for which crate. Do not write speed tests.
 4. Tests generate the images they need; do not commit image files. Tests never touch the real `%APPDATA%\Alweice-ML`.
 5. This repo is public. Keep out any company's name, logo, data, e-mail addresses or internal paths.
 6. Write docs, comments and commit messages in English. Write on-screen text in Traditional Chinese and in English, side by side, with `text` or `text_format!` of `ml-ui`; `cargo xtask check-texts` checks this. Make the text while drawing and do not keep it, or it stays the same when the language changes. The one exception to English docs is `.github/release-notes.md`, which also has a part in Chinese for the people who install the app. Commit titles are imperative and at most 72 characters.
