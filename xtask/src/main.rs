@@ -6,6 +6,9 @@ mod licenses;
 mod metadata;
 mod modes;
 mod release;
+mod select;
+#[cfg(test)]
+mod test_repo;
 mod texts;
 
 use std::env;
@@ -19,7 +22,9 @@ const USAGE: &str = "\
 Usage: cargo xtask <command>
 
 Commands:
-  ci            Run every check, stopping at the first failure
+  ci [--all]    Run the checks, stopping at the first failure. Only tests the
+                crates that the changes since `origin/main` can affect, or
+                with --all every crate
   check-layers  Check which crates depend on which
   check-licenses
                 Check that every package in the app has a license we allow, and
@@ -45,7 +50,8 @@ fn main() -> ExitCode {
     let args: Vec<String> = env::args().skip(1).collect();
     let args: Vec<&str> = args.iter().map(String::as_str).collect();
     let result = match args.as_slice() {
-        ["ci"] => ci::run(&ci::steps()),
+        ["ci"] => ci::check(&select::from_changes()),
+        ["ci", "--all"] => ci::check(&select::everything()),
         ["check-layers"] => layers::check(),
         ["check-licenses"] => licenses::check(),
         ["check-modes"] => modes::check(),

@@ -6,6 +6,7 @@ use ml_update::{Check, Problem, Release};
 use tempfile::TempDir;
 
 use super::*;
+use crate::test_repo::{commit, git};
 
 #[test]
 fn only_the_tag_of_the_version_passes() {
@@ -31,37 +32,6 @@ fn a_release_needs_a_public_key() {
     let error = require_public_key(None).unwrap_err();
     assert!(error.contains("no public key"), "{error}");
     assert!(error.contains("never update"), "{error}");
-}
-
-fn git(repo: &Path, args: &[&str]) -> String {
-    let output = Command::new("git")
-        .current_dir(repo)
-        .args(args)
-        .output()
-        .unwrap();
-    assert!(output.status.success(), "git {args:?}: {output:?}");
-    String::from_utf8(output.stdout)
-        .unwrap()
-        .trim_end()
-        .to_string()
-}
-
-fn commit(repo: &Path) -> String {
-    git(
-        repo,
-        &[
-            "-c",
-            "user.name=Test",
-            "-c",
-            "user.email=test@example.com",
-            "-c",
-            "commit.gpgsign=false",
-            "commit",
-            "--allow-empty",
-            "--message=Test",
-        ],
-    );
-    git(repo, &["rev-parse", "HEAD"])
 }
 
 #[test]

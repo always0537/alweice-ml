@@ -6,14 +6,23 @@ on:
       - 'installer/**'
       - '.cargo/**'
       - 'Cargo.toml'
-      - 'Cargo.lock'
       - 'rust-toolchain.toml'
       - 'LICENSE'
-      - 'crates/ml-app/**'
+      - 'crates/ml-app/Cargo.toml'
+      - 'crates/ml-app/build.rs'
+      - 'crates/ml-app/src/main.rs'
+      - 'crates/ml-app/src/running.rs'
+      - 'crates/ml-app/src/updates.rs'
       - 'crates/ml-ui/src/main_view/updating.rs'
       - 'crates/ml-ui/src/main_view/updating/**'
       - 'crates/ml-update/**'
-      - 'xtask/**'
+      - 'xtask/Cargo.toml'
+      - 'xtask/licenses/**'
+      - 'xtask/src/installer.rs'
+      - 'xtask/src/installer/**'
+      - 'xtask/src/licenses.rs'
+      - 'xtask/src/main.rs'
+      - 'xtask/src/metadata.rs'
       - '.github/workflows/installer.yml'
   workflow_call:
     outputs:
@@ -35,7 +44,7 @@ defaults:
 jobs:
   installer:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 120
     outputs:
       sha256: ${{ steps.hash.outputs.sha256 }}
     steps:
@@ -43,26 +52,33 @@ jobs:
         with:
           persist-credentials: false
       - run: rustup show
+        timeout-minutes: 5
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        timeout-minutes: 8
       - name: Read the version
         run: |
           $metadata = cargo metadata --no-deps --format-version 1 | ConvertFrom-Json
           $version = ($metadata.packages | Where-Object name -eq 'ml-app').version
           "APP_VERSION=$version" >> $env:GITHUB_ENV
       - name: Build the app
+        timeout-minutes: 60
         run: cargo build --release -p ml-app
       # Nothing else builds this feature.
       - name: Check the test app that updates itself
+        timeout-minutes: 5
         run: cargo clippy -p installer-test-app --features update --all-targets -- -D warnings
       - name: Build test app 0.0.1 and the server for its update
+        timeout-minutes: 5
         run: cargo build -p installer-test-app --features update --target-dir target/test-app-1
         env:
           TEST_APP_VERSION: 0.0.1
       - name: Build test app 0.0.2
+        timeout-minutes: 5
         run: cargo build -p installer-test-app --target-dir target/test-app-2
         env:
           TEST_APP_VERSION: 0.0.2
       - name: Build the installers
+        timeout-minutes: 10
         run: |
           $PSNativeCommandUseErrorActionPreference = $true
           $testApp1 = 'target/test-app-1/debug/installer-test-app.exe'
@@ -79,6 +95,7 @@ jobs:
           $hash = (Get-FileHash "target/installer/alweice-ml-${env:APP_VERSION}-setup.exe" -Algorithm SHA256).Hash
           "sha256=$hash" >> $env:GITHUB_OUTPUT
       - name: Test the installers
+        timeout-minutes: 10
         run: installer/test.ps1 -AppVersion $env:APP_VERSION
       # Not on pull requests: anyone can open one, and the file would look like
       # an installer of ours.
