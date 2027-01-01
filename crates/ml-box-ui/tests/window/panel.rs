@@ -54,6 +54,8 @@ fn the_panel_lists_the_boxes(cx: &mut TestAppContext) {
     assert!(!screen.shows(stat(REDACT)));
     let overlaps = [0_usize, 1, 2, 3].map(|index| screen.shows(("label-overlap", index)));
     assert_eq!(overlaps, [true, false, false, true]);
+    let tops = [0, 3, 1, 2].map(|index| screen.bounds(row(index)).top());
+    assert!(tops.is_sorted_by(|above, below| above < below), "{tops:?}");
 
     screen.press("right");
     screen.assert_rows(&[], None);

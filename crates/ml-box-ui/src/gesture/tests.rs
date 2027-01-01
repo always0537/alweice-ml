@@ -771,6 +771,20 @@ fn the_arrow_keys_go_around() {
 }
 
 #[test]
+fn the_arrow_keys_follow_the_list() {
+    let mut hand = Hand::new(&[THREE[0], THREE[1], THREE[2], THREE[1]]);
+    for (action, expected) in [
+        (Action::SelectNext, [1, 3, 0, 2, 1]),
+        (Action::SelectPrevious, [2, 0, 3, 1, 2]),
+    ] {
+        for index in expected {
+            hand.act(action);
+            assert_eq!(hand.gesture.selected(), Some(index), "{action:?}");
+        }
+    }
+}
+
+#[test]
 fn a_class_goes_to_the_selected_box_or_to_the_boxes_to_come() {
     let mut hand = Hand::new(&[BOX, [300.0, 100.0, 400.0, 180.0]]);
     let classes = |hand: &Hand| -> Vec<u32> {

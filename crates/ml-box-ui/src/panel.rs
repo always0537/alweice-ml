@@ -21,7 +21,7 @@ use crate::board::{Board, boxes};
 use crate::classes::Classes;
 use crate::colors::class_color;
 use crate::gesture::Action;
-use crate::overview::{counts, overlaps};
+use crate::overview::{counts, overlapping_first, overlaps};
 use crate::paint::dot;
 use crate::texts;
 
@@ -31,6 +31,7 @@ pub struct Panel {
     scroll: UniformListScrollHandle,
     shown: (usize, Option<usize>),
     overlaps: Vec<bool>,
+    order: Vec<usize>,
     _subscriptions: [Subscription; 3],
 }
 
@@ -58,6 +59,7 @@ impl Panel {
             scroll: UniformListScrollHandle::new(),
             shown: (0, None),
             overlaps: Vec::new(),
+            order: Vec::new(),
             _subscriptions: subscriptions,
         }
     }
@@ -73,19 +75,29 @@ impl Panel {
         if now == self.shown {
             return;
         }
-        if now.0 != self.shown.0 {
+        let is_another_image = now.0 != self.shown.0;
+        self.shown = now;
+        if is_another_image {
             self.scroll.scroll_to_item(0, ScrollStrategy::Top);
             self.compare(cx);
         }
-        self.shown = now;
-        if let Some(selected) = now.1 {
-            self.scroll
-                .scroll_to_item(selected, ScrollStrategy::Nearest);
+        self.scroll_to_selected();
+    }
+
+    fn scroll_to_selected(&self) {
+        let (_, selected) = self.shown;
+        if let Some(row) = self.order.iter().position(|index| Some(*index) == selected) {
+            self.scroll.scroll_to_item(row, ScrollStrategy::Nearest);
         }
     }
 
     fn compare(&mut self, cx: &App) {
         self.overlaps = overlaps(self.boxes(cx));
+        let order = overlapping_first(&self.overlaps);
+        if order != self.order {
+            self.order = order;
+            self.scroll_to_selected();
+        }
     }
 
     fn header(&self, boxes: &[LabelBox], cx: &Context<Self>) -> impl IntoElement + use<> {
@@ -182,7 +194,8 @@ impl Panel {
         cx: &mut Context<Self>,
     ) -> Vec<impl IntoElement + use<>> {
         range
-            .filter_map(|index| {
+            .filter_map(|row| {
+                let index = *self.order.get(row)?;
                 let class = self.boxes(cx).get(index)?.class;
                 Some(self.row(index, class, cx))
             })

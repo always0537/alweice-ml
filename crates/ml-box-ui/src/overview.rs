@@ -23,6 +23,13 @@ pub fn overlaps(boxes: &[LabelBox]) -> Vec<bool> {
     overlaps
 }
 
+pub fn overlapping_first(overlaps: &[bool]) -> Vec<usize> {
+    let (mut order, others): (Vec<_>, Vec<_>) =
+        (0..overlaps.len()).partition(|index| overlaps[*index]);
+    order.extend(others);
+    order
+}
+
 pub fn counts(boxes: &[LabelBox]) -> BTreeMap<u32, usize> {
     let mut counts = BTreeMap::new();
     for label in boxes.iter().filter(|label| label.class != REDACT) {

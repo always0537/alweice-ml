@@ -23,6 +23,17 @@ fn boxes_on_almost_the_same_area_overlap() {
 }
 
 #[test]
+fn overlapping_boxes_come_first_in_the_list() {
+    for (overlaps, expected) in [
+        (vec![], vec![]),
+        (vec![false; 3], vec![0, 1, 2]),
+        (vec![false, true, false, true], vec![1, 3, 0, 2]),
+    ] {
+        assert_eq!(overlapping_first(&overlaps), expected);
+    }
+}
+
+#[test]
 fn an_iou_of_exactly_the_limit_is_no_overlap() {
     for left in 0..90 {
         let left = f64::from(left) * 10.0;
