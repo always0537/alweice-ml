@@ -3875,7 +3875,7 @@ dependencies = [
 
 [[package]]
 name = "installer-test-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -4509,7 +4509,7 @@ dependencies = [
 
 [[package]]
 name = "ml-app"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "gpui-kit",
  "image",
@@ -4526,7 +4526,7 @@ dependencies = [
 
 [[package]]
 name = "ml-box-ui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "gpui-kit",
  "image",
@@ -4539,7 +4539,7 @@ dependencies = [
 
 [[package]]
 name = "ml-files"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "serde_json",
  "tempfile",
@@ -4549,7 +4549,7 @@ dependencies = [
 
 [[package]]
 name = "ml-image"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "image",
  "tempfile",
@@ -4557,11 +4557,11 @@ dependencies = [
 
 [[package]]
 name = "ml-label"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "ml-mode-attr"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "gpui-kit",
  "image",
@@ -4574,7 +4574,7 @@ dependencies = [
 
 [[package]]
 name = "ml-mode-box"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "gpui-kit",
  "ml-box-ui",
@@ -4585,7 +4585,7 @@ dependencies = [
 
 [[package]]
 name = "ml-mode-char"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "gpui-kit",
  "ml-box-ui",
@@ -4596,7 +4596,7 @@ dependencies = [
 
 [[package]]
 name = "ml-session"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "ml-files",
  "tempfile",
@@ -4604,7 +4604,7 @@ dependencies = [
 
 [[package]]
 name = "ml-ui"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "async-channel",
  "gpui-kit",
@@ -4619,7 +4619,7 @@ dependencies = [
 
 [[package]]
 name = "ml-update"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
@@ -9221,7 +9221,7 @@ checksum = "ec7a2a501ed189703dba8b08142f057e887dfc4b2cc4db2d343ac6376ba3e0b9"
 
 [[package]]
 name = "xtask"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "base64 0.23.1",
  "ed25519-dalek",
