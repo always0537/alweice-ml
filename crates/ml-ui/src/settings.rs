@@ -29,7 +29,7 @@ const WIDTH: Pixels = px(560.0);
 const MAX_HEIGHT: Pixels = px(480.0);
 
 const NAME: &str = "Alweice-ML";
-const LOGO: &[u8] = include_bytes!("../assets/alweice-mark-white.svg");
+const LOGO: &[u8] = include_bytes!("../assets/alweice-ml-mark-white.svg");
 const LOGO_SIZE: Pixels = px(72.0);
 const GITHUB: &str = "https://github.com/always0537/alweice-ml";
 

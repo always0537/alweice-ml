@@ -96,7 +96,7 @@ A release starts with a version tag. Only the maintainer makes one: see [docs/re
 
 ## The icon
 
-`crates/ml-app/assets/icon.ico` is the logo in every size that Windows asks for. `xtask/src/icon.rs` draws it: the white logo in `crates/ml-ui/assets/alweice-mark-white.svg` on a teal square. After a change to either file, draw it again and commit the new file:
+`crates/ml-app/assets/icon.ico` is the logo in every size that Windows asks for. `xtask/src/icon.rs` draws it from `icon.svg` next to it. After a change to that file, draw it again and commit the new file:
 
 ```
 cargo xtask icon
