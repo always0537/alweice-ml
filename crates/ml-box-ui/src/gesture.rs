@@ -9,6 +9,7 @@ use ml_ui::Place;
 use ml_ui::view::Point;
 
 use crate::edit::Edit;
+use crate::overview::{overlapping_first, overlaps};
 use crate::shape::{Handle, ROUNDING, Rect, box_at};
 use crate::tag::{tag_area, tag_text};
 
@@ -375,15 +376,15 @@ impl Gesture {
                 Some(Wish::Edit(Edit::Remove(vec![self.selected?])))
             }
             Action::SelectPrevious => {
-                let last = boxes.len().checked_sub(1)?;
-                let previous = self.selected.and_then(|index| index.checked_sub(1));
-                self.select(previous.unwrap_or(last));
+                let (order, row) = self.listed(boxes);
+                let previous = row.and_then(|row| row.checked_sub(1));
+                self.select(*previous.map_or(order.last(), |row| order.get(row))?);
                 None
             }
             Action::SelectNext => {
-                let last = boxes.len().checked_sub(1)?;
-                let next = self.selected.filter(|index| *index < last);
-                self.select(next.map_or(0, |index| index + 1));
+                let (order, row) = self.listed(boxes);
+                let next = row.and_then(|row| order.get(row + 1));
+                self.select(*next.or(order.first())?);
                 None
             }
             Action::ToggleErasing => {
@@ -401,6 +402,12 @@ impl Gesture {
             }
             Action::Nothing => None,
         }
+    }
+
+    fn listed(&self, boxes: &[LabelBox]) -> (Vec<usize>, Option<usize>) {
+        let order = overlapping_first(&overlaps(boxes));
+        let row = order.iter().position(|index| Some(*index) == self.selected);
+        (order, row)
     }
 
     pub fn set_drawing_class(&mut self, class: u32) {
